@@ -1,0 +1,2 @@
+// Test-only vehicle for dom-selftest.js (fake VEHICLE_CATALOG).
+var VEHICLE_CATALOG = { 'sample-kia-stinger-33t': { mass_kg: 1855, drive: 'rwd', gearbox: { type: 'auto', ratios: [3.665, 2.396, 1.61, 1.19, 1, 0.826, 0.643, 0.556], final: 3.538 }, tire: '255/35R19', grip: 'street', cd: 0.30, frontalArea_m2: 2.3, limiter_kmh: 270, launchControl: { rpm: 4000 }, rated: { zeroTo100_s: 4.9, topSpeed_kmh: 270 }, sources: ['https://example.org/x'], estimated: ['cd', 'rated.topSpeed_kmh'] } };

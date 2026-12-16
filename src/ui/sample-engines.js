@@ -1,0 +1,33 @@
+// Fallback specs used only when data/engines.js (ENGINE_CATALOG) is missing or empty. Schema: docs/CONTRAT.md §3.2.
+// Figures typed from memory for page testing; every uncertain field is listed in `estimated`.
+var SAMPLE_ENGINES = [
+  { id: 'sample-kia-stinger-33t', make: 'Kia', model: 'Stinger GT', years: '2018-2023', code: 'Lambda II T-GDi',
+    label: 'Kia Stinger GT 3.3T · V6 biturbo',
+    layoutKey: 'v6-60', cylinders: 6, bore: 92.0, stroke: 83.8, compression: 10.0, displacement_cc: 3342,
+    valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'direct', idle: 700, redline: 6500, position: 'front',
+    induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 90 }],
+    exhaust: { layout: 'dual', headers: 'log', crossover: 'none' },
+    firingOrder: '1-2-3-4-5-6',
+    rated: { power_kW: 272, power_rpm: 6000, torque_Nm: 510, torque_rpm: 1300 },
+    sources: ['https://en.wikipedia.org/wiki/Kia_Stinger'],
+    estimated: ['idle', 'boost_kPa', 'exhaust'] },
+  { id: 'sample-ford-coyote-50', make: 'Ford', model: 'Mustang GT', years: '2018-2023', code: 'Coyote 5.0',
+    label: 'Ford Mustang GT 5.0 · V8 atmosphérique',
+    layoutKey: 'v8-cross', cylinders: 8, bore: 93.0, stroke: 92.7, compression: 12.0, displacement_cc: 4951,
+    valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'dual', idle: 700, redline: 7400, position: 'front',
+    induction: [],
+    exhaust: { layout: 'dual', headers: 'unequal', crossover: 'none' },
+    rated: { power_kW: 343, power_rpm: 7000, torque_Nm: 569, torque_rpm: 4600 },
+    sources: ['https://en.wikipedia.org/wiki/Ford_Coyote_engine'],
+    estimated: ['idle', 'compression', 'exhaust'] },
+  { id: 'sample-subaru-fa24', make: 'Subaru', model: 'BRZ', years: '2022-', code: 'FA24D',
+    label: 'Subaru BRZ 2.4 · 4 à plat atmosphérique',
+    layoutKey: 'f4', cylinders: 4, bore: 94.0, stroke: 86.0, compression: 12.5, displacement_cc: 2387,
+    valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'dual', idle: 750, redline: 7400, position: 'front',
+    induction: [],
+    exhaust: { layout: 'single', headers: 'unequal', crossover: 'none' },
+    firingOrder: '1-3-2-4',
+    rated: { power_kW: 174, power_rpm: 7000, torque_Nm: 250, torque_rpm: 3700 },
+    sources: ['https://en.wikipedia.org/wiki/Subaru_BRZ'],
+    estimated: ['idle', 'exhaust'] }
+];
