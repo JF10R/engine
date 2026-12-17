@@ -669,7 +669,10 @@
     else if (target === 0) { if (!(tel && tel.speed_kmh >= 0.5)) autoHold = true; }
     else if (autoHold && ped >= Math.min(0.2, target)) { autoHold = false; go = true; if (!bh) brk = 0; }
     var bOn = bh || autoHold;
-    brk = bOn ? Math.min(1, brk + dt * 8) : Math.max(0, brk - dt * 8);
+    // Brake-and-throttle launch: releasing the brake at rest with the throttle down drops brake to 0 at once,
+    // so powerful cars do not push through a fading brake and disarm the clock (vehicle.js).
+    if (!bOn && brk > 0 && controls.loadMode === 'drive' && ped >= 0.2 && !(tel && tel.speed_kmh >= 0.5)) brk = 0;
+    else brk = bOn ? Math.min(1, brk + dt * 8) : Math.max(0, brk - dt * 8);
     if (go) { brkSent = brk; lastSent = ped; lastSendAt = now; sendControls({ brake: brk, pedal: ped }); }
     else {
       if (Math.abs(brk - brkSent) > 0.01 || (brk === (bOn ? 1 : 0) && brk !== brkSent)) { brkSent = brk; sendControls({ brake: brk }); }

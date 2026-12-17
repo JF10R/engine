@@ -141,6 +141,13 @@ ok(lastSent('brake') === 1 && reg['flag-hold'].classList.contains('on'), 'at res
   ok(ri > 0 && rs[0].pedal === 0 && rs[0].brake === 1, 'standing start with the pedal still ramping down: pedal 0 and brake 1 sent before the reset: ' + JSON.stringify(rs));
   feed({ speed_kmh: 0 }); run(12);
   ok(lastSent('brake') === 1 && lastSent('pedal') === 0 && reg['flag-hold'].classList.contains('on'), 'after a standing start: held at rest');
+  // Brake-and-throttle launch: releasing the user's brake at rest with the throttle down drops brake to 0 at once
+  reg['brake'].fire('pointerdown'); reg['gas'].fire('pointerdown'); run(15);
+  ok(lastSent('brake') === 1 && lastSent('pedal') >= 0.9, 'brake and throttle held at rest: brake 1, pedal near 1');
+  const k0 = sent.length; reg['brake'].fire('pointerup'); run(1);
+  const rel = sent.slice(k0).filter((c) => 'brake' in c);
+  ok(rel.length === 1 && rel[0].brake === 0, 'releasing user brake at rest with throttle down drops brake to 0 at once: ' + JSON.stringify(rel));
+  reg['gas'].fire('pointerup'); run(30);
 }
 reg['loadmode-hold'].checked = true; reg['loadmode-hold'].fire('change');
 ok(reg['brake'].hidden === true && reg['drive-console'].hidden === true && reg['times-panel'].hidden === true && reg['seg-shift-wrap'].hidden === true && reg['drive-flags'].hidden === true && reg['row-hold'].hidden === false, 'hold mode: drive-only parts hidden, hold slider shown');
