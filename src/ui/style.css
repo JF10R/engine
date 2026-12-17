@@ -203,7 +203,7 @@ details > .body { padding: 8px 0 6px; }
 .flag.on { color: var(--bench); background: var(--redline); border-color: var(--redline); }
 .flag.on::before { background: currentColor; }
 
-.spectrum, .engine-view { position: relative; flex: 1 1 auto; min-height: clamp(108px, 16vh, 185px); background: var(--inset); border: 1px solid var(--rule); }
+.spectrum, .engine-view { position: relative; flex: 1 1 auto; min-height: clamp(108px, 13.5vh, 185px); background: var(--inset); border: 1px solid var(--rule); }
 .spectrum canvas, .engine-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .pedal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
@@ -325,5 +325,5 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
   .cell .lbl { font-size: 12px; }
   .cell .val { font-size: 22px; line-height: 1.1; }
   .panels { margin-bottom: 8px; }
-  .spectrum, .engine-view { min-height: clamp(104px, 17vh, 142px); }
+  .spectrum, .engine-view { min-height: clamp(80px, 13vh, 142px); }
 }
