@@ -121,6 +121,30 @@ details > .body { padding: 8px 0 6px; }
 .honest { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--steel); }
 .engine-name { margin: 10px 0 0; font: 600 22px/1.1 var(--font-label); letter-spacing: .03em; }
 
+/* ---- engine picker: button shows the choice, an in-flow panel searches (no popover: .col scrolls and would clip it) ---- */
+.picker-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; width: 100%; padding: 8px 10px;
+  text-align: left; background: var(--inset); border: 1px solid var(--rule); border-radius: 2px; cursor: pointer; }
+.picker-btn:hover { border-color: var(--steel); background: var(--plate); }
+.picker-btn[aria-expanded="true"] { border-color: var(--intake); }
+.picker-name { grid-column: 1; font: 600 16px/1.15 var(--font-label); letter-spacing: .03em; overflow-wrap: anywhere; }
+.picker-facts { grid-column: 1; font: 12px/1.3 var(--font-mono); color: var(--steel); overflow-wrap: anywhere; }
+.picker-cue { grid-column: 2; grid-row: 1 / span 2; font: 600 13px/1 var(--font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--steel); white-space: nowrap; }
+.picker-btn:hover .picker-cue { color: var(--ink); }
+.picker-panel { margin: 6px 0 0; padding: 8px; background: var(--inset); border: 1px solid var(--intake); border-radius: 2px; }
+.picker-panel > .lbl { display: block; margin-bottom: 5px; }
+.picker-panel input[type="text"]:hover { border-color: var(--steel); }
+.picker-hint { margin: 6px 0 0; color: var(--exhaust); }
+.picker-hint:empty { display: none; }
+.picker-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(50vh, 420px); overflow-y: auto; overscroll-behavior: contain;
+  border-top: 1px solid var(--rule); }
+.picker-list li { padding: 7px 8px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.picker-list li:hover { background: var(--plate); }
+.picker-list li.active { background: var(--plate); outline: 2px solid var(--intake); outline-offset: -2px; }
+.opt-name { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.est.cur { color: var(--intake); border-color: var(--intake); }   /* blue = selection */
+.opt-facts { display: block; margin-top: 1px; font: 12px/1.3 var(--font-mono); color: var(--steel); }
+.picker-keys { margin: 6px 0 0; font-size: 12px; }
+
 /* ---- bench ---- */
 .gauges { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; background: var(--inset); border: 1px solid var(--rule); padding: 8px; }
 .gauge { position: relative; aspect-ratio: 1 / 1; min-width: 0; }

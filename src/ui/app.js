@@ -240,11 +240,12 @@
   function findEngines(q) {
     var n = norm(q).trim();
     if (!n) return [];
-    var exact = CATALOG.filter(function (s) { return norm(s.label) === n; });
+    var exact = CATALOG.filter(function (s) { return norm(s.label || s.id) === n; });
     if (exact.length) return exact;
     var toks = n.split(/\s+/);
     return CATALOG.filter(function (s) {
-      var h = norm(s.label + ' ' + (s.make || '') + ' ' + (s.model || '') + ' ' + (s.code || ''));
+      var L = LAYOUTS[s.layoutKey];   // layout label: "boxer", "en ligne", "vr6"
+      var h = norm((s.label || s.id) + ' ' + (s.make || '') + ' ' + (s.model || '') + ' ' + (s.code || '') + ' ' + (L ? L.label : ''));
       var hc = h.replace(/[^a-z0-9]/g, '');   // "c63" finds "C 63", "gtr" finds "GT-R"
       return toks.every(function (t) { return h.indexOf(t) >= 0 || hc.indexOf(t.replace(/[^a-z0-9]/g, '')) >= 0; });
     });
@@ -254,7 +255,8 @@
     if (typeof VEHICLE_CATALOG !== 'undefined' && VEHICLE_CATALOG && VEHICLE_CATALOG[s.id]) spec.vehicle = VEHICLE_CATALOG[s.id]; else delete spec.vehicle;
     tune = defaultTune();
     initInd();
-    $('engine-input').value = s.label || s.id;
+    $('engine-pick-name').textContent = s.label || s.id;
+    $('engine-pick-facts').textContent = factsOf(s, false);
     try { cal = ES.calibrate(spec, LAYOUTS); } catch (e) { cal = { refGain: 1, refLevel: 1 }; setStatus('Calibration : ' + (e && e.message || e)); }
     renderSheet();
     renderVehicle();
@@ -265,6 +267,82 @@
     sendControls({ holdRpm: controls.holdRpm });
     store('banc-moteur:last', s.id);
     dirty = true;
+  }
+
+  // ---------- engine picker: a button shows the choice, a combobox panel searches the catalogue ----------
+  function factsOf(s, withPower) {
+    var L = LAYOUTS[s.layoutKey], l = s.induction || [], r = s.rated || {};
+    var asp = l.length ? l.map(function (i) { return i.type === 'turbo' ? (i.count === 2 ? 'biturbo' : 'turbo') : 'compresseur'; }).join(' + ') : 'atmo';
+    var f = [L ? L.label : (s.cylinders ? s.cylinders + ' cylindres' : null), s.displacement_cc ? fmt(s.displacement_cc / 1000, 1) + ' L' : null, asp];
+    if (withPower && r.power_kW) f.push(fmt(r.power_kW * 1.35962) + ' ch');
+    return f.filter(Boolean).join(' · ');
+  }
+  var openPicker = function () {};
+  function buildPicker() {
+    var root = $('engine-picker'), btn = $('engine-pick'), panel = $('engine-panel'), input = $('engine-input'), list = $('engine-list'), hint = $('engine-hint');
+    // Rows are built once; filtering only hides them, so 100 entries stay cheap.
+    var opts = CATALOG.map(function (s, i) {
+      var cur = el('span', { class: 'est cur', text: 'actuel' });
+      var li = el('li', { id: 'engine-opt-' + i, role: 'option', 'aria-selected': 'false' },
+        [el('span', { class: 'opt-name', text: s.label || s.id }, [cur]), el('span', { class: 'opt-facts', text: factsOf(s, true) })]);
+      li.addEventListener('click', function () { choose(s); });
+      list.appendChild(li);
+      return { li: li, s: s, cur: cur };
+    });
+    var shown = [], active = -1, activeLi = null;
+    function setActive(k) {
+      if (activeLi) { activeLi.classList.remove('active'); activeLi.setAttribute('aria-selected', 'false'); activeLi = null; }
+      active = shown.length ? clamp(k, 0, shown.length - 1) : -1;
+      if (active < 0) { input.removeAttribute('aria-activedescendant'); return; }
+      var li = activeLi = shown[active].li;
+      li.classList.add('active'); li.setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', li.getAttribute('id'));
+      if (li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    }
+    function filter() {
+      var q = input.value, typed = !!norm(q).trim(), m = typed ? findEngines(q) : CATALOG, ci = 0;
+      shown = [];
+      opts.forEach(function (o) { var on = m.indexOf(o.s) >= 0; o.li.hidden = !on; if (on) { if (o.s === spec) ci = shown.length; shown.push(o); } });
+      hint.textContent = !typed ? '' : shown.length ? shown.length + (shown.length > 1 ? ' résultats' : ' résultat') : 'Aucun moteur ne correspond à « ' + q.trim() + ' ».';
+      setActive(typed ? 0 : ci);   // typing: Enter takes the best match; empty: start on the current engine
+    }
+    function isOpen() { return !panel.hidden; }
+    function open() {
+      if (!isOpen()) {
+        opts.forEach(function (o) { o.cur.hidden = o.s !== spec; });
+        panel.hidden = false;
+        btn.setAttribute('aria-expanded', 'true'); input.setAttribute('aria-expanded', 'true');
+        input.value = '';
+        filter();
+      }
+      input.focus();
+    }
+    // toButton: focus goes back to the button (choice, Escape), so the driving keys work at once.
+    function close(toButton) {
+      if (!isOpen()) return;
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false'); input.setAttribute('aria-expanded', 'false');
+      hint.textContent = '';
+      if (toButton) btn.focus(); else if (document.activeElement === input) input.blur();
+    }
+    function choose(s) { close(true); if (s !== spec) selectEngine(s); }
+    function inside(n) { for (; n; n = n.parentNode) if (n === root) return true; return false; }
+    openPicker = open;
+    btn.addEventListener('click', function () { if (isOpen()) close(true); else open(); });
+    btn.addEventListener('keydown', function (e) { if (e.repeat && e.key === 'Enter') e.preventDefault(); });   // a held Enter must not reopen it
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      var k = e.key, step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[k];
+      if (step) { e.preventDefault(); setActive(active < 0 ? 0 : active + step); }
+      else if (k === 'Enter') { e.preventDefault(); if (shown[active]) choose(shown[active].s); }
+      else if (k === 'Escape') { e.preventDefault(); close(true); }
+      else if (k === 'Tab') setTimeout(function () { if (!inside(document.activeElement)) close(false); }, 0);   // after the focus moved
+    });
+    // A click on a row must not blur the field first; the list itself (its scrollbar) keeps the default.
+    list.addEventListener('mousedown', function (e) { if (e.target !== list) e.preventDefault(); });
+    // Outside click closes on "click", not "pointerdown": the in-flow panel collapsing mid-press would move the target under the pointer.
+    document.addEventListener('click', function (e) { if (isOpen() && !inside(e.target)) close(false); });
   }
 
   // ---------- generic field builder (Réglages) ----------
@@ -503,7 +581,10 @@
     g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     function textual(t) { return t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|search|number|email|url)$/.test(t.type))); }
     document.addEventListener('keydown', function (e) {
-      if (e.ctrlKey || e.metaKey || e.altKey || textual(e.target)) return;
+      if (textual(e.target)) return;
+      // Picker shortcuts: "/" (e.key, so AZERTY layouts work) or Ctrl+K; only these two keys are taken.
+      if ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); openPicker(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space') { gasKey = true; e.preventDefault(); }
       else if (e.repeat) return;
       else if (e.key === 'b' || e.key === 'B') { if (prevVariant !== curVariant) setVariant(prevVariant); }
@@ -672,20 +753,8 @@
     buildPedal();
     buildDrive();
 
-    var dl = $('engine-list');
-    CATALOG.forEach(function (s) { dl.appendChild(el('option', { value: s.label || s.id })); });
+    buildPicker();
     $('engine-count').textContent = CATALOG.length + (CATALOG.length > 1 ? ' moteurs' : ' moteur') + (usingSamples ? ' (échantillon de secours : catalogue absent)' : ' au catalogue');
-    var input = $('engine-input'), hint = $('engine-hint');
-    function pickFrom(q, exactOnly) {
-      var m = findEngines(q);
-      if (exactOnly && !(m.length === 1 && norm(m[0].label) === norm(q).trim())) return;
-      if (!m.length) { hint.textContent = 'Aucun moteur ne correspond à « ' + q + ' ».'; input.value = spec ? spec.label : ''; return; }
-      hint.textContent = m.length > 1 ? m.length + ' résultats : le premier est choisi.' : '';
-      if (m[0] !== spec) selectEngine(m[0]); else input.value = spec.label;
-    }
-    input.addEventListener('input', function () { pickFrom(input.value, true); });
-    input.addEventListener('change', function () { pickFrom(input.value, false); });
-    input.addEventListener('focus', function () { input.select(); });
 
     $('reset').addEventListener('click', function () {
       tune = defaultTune(); initInd(); lastCtl = null; syncFields(); updateHoldRange(); rebuild();

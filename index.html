@@ -26,11 +26,22 @@
     <!-- Moteur -->
     <section class="col col-engine" aria-labelledby="h-engine">
       <h2 id="h-engine">Moteur</h2>
-      <label class="lbl" for="engine-input">Choisir un moteur</label>
-      <input type="search" id="engine-input" list="engine-list" autocomplete="off" spellcheck="false" placeholder="ex. stinger, v8, boxer">
-      <datalist id="engine-list"></datalist>
-      <p class="lbl" id="engine-count" style="margin:6px 0 0"></p>
-      <p class="lbl" id="engine-hint" style="margin:2px 0 0;color:var(--exhaust)" aria-live="polite"></p>
+      <!-- Picker: the button shows the choice; the panel (combobox + listbox) searches. app.js closes it and gives focus back to the button. -->
+      <div class="picker" id="engine-picker">
+        <button type="button" class="picker-btn" id="engine-pick" aria-expanded="false" aria-controls="engine-panel" aria-keyshortcuts="/ Control+K">
+          <span class="picker-name" id="engine-pick-name">—</span>
+          <span class="picker-facts" id="engine-pick-facts"></span>
+          <span class="picker-cue">Changer <kbd>/</kbd></span>
+        </button>
+        <div class="picker-panel" id="engine-panel" hidden>
+          <label class="lbl" for="engine-input">Chercher un moteur</label>
+          <input type="text" id="engine-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="engine-list" aria-describedby="engine-keys" autocomplete="off" spellcheck="false" placeholder="marque, modèle, code, v8, boxer…">
+          <p class="lbl picker-hint" id="engine-hint" aria-live="polite"></p>
+          <ul class="picker-list" id="engine-list" role="listbox" aria-label="Moteurs du catalogue" tabindex="-1"></ul>
+          <p class="note picker-keys" id="engine-keys">Flèches pour parcourir, Entrée pour choisir, Échap pour fermer.</p>
+        </div>
+        <p class="lbl" id="engine-count" style="margin:6px 0 0"></p>
+      </div>
       <p class="engine-name" id="engine-name"></p>
       <dl class="sheet" id="sheet"></dl>
       <h3 id="sources-title">Sources</h3>
