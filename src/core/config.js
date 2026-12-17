@@ -234,6 +234,8 @@ function esConfig(ES) {
       n: n, bore: bore, stroke: stroke, rod: 1.65 * stroke, cr: cr, vdCyl: vdCyl, vdTotal: vdTotal,
       fire: lay.fire.slice(), bank: lay.bank.slice(),
       idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
+      // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)
+      tqCap: boosted && !Array.isArray(tune.induction) && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
       inertia: spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : K.jBase + K.jPerL * vdL,   // crank+flywheel+clutch at the crank
       cam: { sc: sc, durI: durI, durE: durE, ivo: ivo, ivc: ivo + durI, evo: evo, evc: evo + durE, overlap: overlap, vvtI: vvtShift * 4 / 7, vvtE: vvtShift * 3 / 7,
         nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc) * dve * (1 + 0.5 * camDur / 240) },

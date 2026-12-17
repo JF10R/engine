@@ -330,7 +330,19 @@ function esSim(ES) {
     var ped = S.pedalS, omega = S.omega, ind = S.ind, io = ind.io, IK = ES.IK, P0 = K.P0, pin = N.pin, pout = N.pout, Zend = N.Zend, pT = N.pT, ob = N.ob;
     var oFlow = N.oFlow, oCda = N.oCda, oI1 = N.oI1, oI2 = N.oI2, nt = ind.turbos, tOrf = S.turbOrf, lift = ped < 0.02 ? 1 : 0;
     S.tauB = 0;
-    var rq = (ped - IK.reqLo) / (IK.reqHi - IK.reqLo); S.boostReq = rq < 0 ? 0 : rq > 1 ? 1 : rq;
+    var rq = (ped - IK.reqLo) / (IK.reqHi - IK.reqLo); rq = rq < 0 ? 0 : rq > 1 ? 1 : rq;
+    // factory ECU mid-range torque limit: trims boost request below 0.85 * npp when torque exceeds rated torque, releasing to full boost by 0.90 * npp
+    var tCap = S.cfg.tqCap, rpmC = omega * 9.549296585513721, npp = S.cfg.npp;
+    var capW = tCap > 0 ? 1 - ES.smoothstep(0.80 * npp, 0.90 * npp, rpmC) : 0;
+    if (capW > 0 && rq > 0 && S.tq > 0) {
+      var te = (tCap - S.tq) / tCap;
+      S.tqLim += (te < 0 ? 2.5 : 1.5) * te * S.dt;
+      if (S.tqLim < 0.25) S.tqLim = 0.25; else if (S.tqLim > 1) S.tqLim = 1;
+    } else if (S.tqLim < 1) {
+      S.tqLim += 3 * (1 - S.tqLim) * S.dt;
+      if (S.tqLim > 1) S.tqLim = 1;
+    }
+    S.boostReq = rq * (1 - capW * (1 - S.tqLim));
     var e = S.compIn;
     if (e >= 0) {
       var cv = S.chargeVol, Z = Zend[e], aIn = P0 + 2 * pin[e], Pv = N.vP[cv];
@@ -369,7 +381,7 @@ function esSim(ES) {
     var ei = S.blIn;
     if (ei >= 0) {
       var eo = S.blOut, Zi = Zend[ei], Zo = Zend[eo], ai = P0 + 2 * pin[ei], ao = P0 + 2 * pin[eo], Ti = pT[ei >> 1];
-      io[0] = ai; io[1] = ao; io[22] = Zi; io[23] = Zo; io[6] = omega; io[7] = Ti;
+      io[0] = ai; io[1] = ao; io[22] = Zi; io[23] = Zo; io[6] = omega; io[7] = Ti; io[24] = S.boostReq;
       ind.blower();
       var mp = io[17]; S.tauB = io[18];
       if (mp > 1e-6) S.tOutF += S.aTout * (io[13] - S.tOutF);
@@ -410,7 +422,7 @@ function esSim(ES) {
     if (A.uRef !== Bn.uRef) { var fu = Bn.uRef / A.uRef; Bn.idleU *= fu; Bn.lnU += Math.log(fu); Bn.lnD += Math.log(fu); }
     // §11: shafts and induction node state carry over when the new config has the same shafts; else turbo idle
     if (A.ind && Bn.ind) {
-      var isc = ['pinF', 'mPrev', 'bovU', 'bpU', 'tOutF', 'Tchg'];
+      var isc = ['pinF', 'mPrev', 'bovU', 'bpU', 'tOutF', 'Tchg', 'tqLim'];
       for (i = 0; i < isc.length; i++) Bn[isc[i]] = A[isc[i]];
       Bn.ind.copyFrom(A.ind);
     }

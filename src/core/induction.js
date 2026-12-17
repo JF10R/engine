@@ -234,12 +234,13 @@ function esInduction(ES) {
         var vdot = b.Vc * wc / TWO_PI * IK.blowerFill, al = vdot * (1 + b.depth * Math.sin(b.lobes * th)) / (R * Tin), lk = b.leak + st[3] * b.relK;
         m = (al * aIn - lk * (aOut - aIn)) / (1 + al * Zi + lk * (Zi + Zo));
         var Pin = aIn - Zi * m, Pout = aOut + Zo * m;
-        // relief: the wastegate's PI and lag on the outlet pressure over the full target; opens the next sample's leak
-        var tg = b.boost_kPa * 1000, pf = st[4] + aWg * (Pout - st[4]), er = (pf - P0 - tg) / tg, Ir = st[2] + IK.wgKi * er * dt; Ir = Ir < 0 ? 0 : Ir > 1 ? 1 : Ir; st[2] = Ir; st[4] = pf;
+        // relief: the wastegate's PI and lag on the outlet pressure over the requested target (tg * boostReq); opens the next sample's leak
+        var tg = b.boost_kPa * 1000, tReq = tg * io[24]; if (tReq < 0.05 * tg) tReq = 0.05 * tg;
+        var pf = st[4] + aWg * (Pout - st[4]), er = (pf - P0 - tReq) / tg, Ir = st[2] + IK.wgKi * er * dt; Ir = Ir < 0 ? 0 : Ir > 1 ? 1 : Ir; st[2] = Ir; st[4] = pf;
         var gr = IK.wgKp * er + Ir; gr = gr < 0 ? 0 : gr > 1 ? 1 : gr; st[3] += aWg * (gr - st[3]);
         PR = Pin > 0 ? Pout / Pin : 1;
         if (b.kind === 'roots') P = Pout > Pin ? vdot * (Pout - Pin) / IK.rootsEta : 0;
-        else P = PR > 1 && m > 0 ? m * CP * Tin * (Math.pow(PR, IK.expC) - 1) / IK.etaC : 0;
+        else { var mP = vdot * Pin / (R * Tin); P = PR > 1 && mP > 0 ? mP * CP * Tin * (Math.pow(PR, IK.expC) - 1) / IK.etaC : 0; }
       }
       io[17] = m; io[18] = wCrank > 1 ? P / wCrank : 0; io[19] = wc / RPM; io[20] = PR;
       io[13] = Tin; if (m > 1e-6) io[13] = Tin + P / (m * CP);   // outlet temperature from the drive power
