@@ -1,0 +1,24 @@
+{
+  "tree": "scratch/pcut",
+  "seconds": 2,
+  "engines": {
+    "test-i4": {
+      "samples": 96000,
+      "L": "3d2c6839a7b15cc7b2b9c08ae26f3ac57995469c1d1be224defd17abe85778b9",
+      "R": "301edaa27e78ebea91bddf7c2ec29adbc72a6bd43ab63b21faf38c1aacffa8d2",
+      "peak": 0.11339212208986282
+    },
+    "test-v8": {
+      "samples": 96000,
+      "L": "19a337b4b609f79a4a37c49b69fe285eef40583a98bf4c8b53e05c4374e6a152",
+      "R": "4da758ac3d88635540fbbe74fd284d453f7b64f6ae9c8ee7438e6c13c3de1b20",
+      "peak": 0.07156524062156677
+    },
+    "test-i4:lift-swap": {
+      "samples": 96128,
+      "L": "90e64e7eff955756de8c3e8e880679613490ef2eab181e10bc2afc9d09f0b7e3",
+      "R": "6944085ecb9600e296460c52632ea9e9c88d15269d60290412909d5ec1abbedf",
+      "peak": 0.6386434435844421
+    }
+  }
+}

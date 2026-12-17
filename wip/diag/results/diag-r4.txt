@@ -1,0 +1,48 @@
+#### exhaust lot, page dynamics (reference)
+  1->2 at 2.57 s, pedal 1.0, 363 ms | level before -28.3 dBFS | hole -2.3 dB | loudest after 5.8 dB vs before, 4.0 vs settled | sample peak 5.2 dB vs before | rpm 7041 -> 5442
+         -21 |   -2 |    4    8   15 | 7011 0.58 94 1.00 egt 1238 bp 19 air 384 
+           0 |    1 |    4    9   15 | 7012 0.59 94 0.77 egt 1239 bp 19 air 387  *
+         107 |    2 |    4    9   10 | 6356 0.68 96 0.77 egt 1283 bp 18 air 377  *
+         203 |    4 |    6    9    7 | 5935 0.76 97 0.77 egt 1312 bp 19 air 373  *
+         256 |    9 |    8   10    6 | 5755 0.80 98 0.77 egt 1323 bp 18 air 366  *
+         299 |    7 |   10   12    5 | 5626 0.84 98 0.77 egt 1330 bp 18 air 361  *
+         341 |    6 |   10   12    5 | 5508 0.88 98 0.77 egt 1337 bp 18 air 357  *
+         384 |   -0 |    9   12    7 | 5457 0.88 99 0.89 egt 1337 bp 18 air 354 
+         448 |    1 |    7   13   10 | 5476 0.93 99 1.00 egt 1317 bp 17 air 352 
+         491 |    2 |    7   13   11 | 5540 0.99 99 1.00 egt 1306 bp 17 air 354 
+#### exhaust lot, flat dynamics
+  1->2 at 2.57 s, pedal 1.0, 363 ms | level before -36.8 dBFS | hole -3.1 dB | loudest after 6.1 dB vs before, 3.5 vs settled | sample peak 4.4 dB vs before | rpm 7041 -> 5442
+         -21 |   -3 |    4    8   15 | 7011 0.58 94 1.00 egt 1238 bp 19 air 384 
+           0 |   -0 |    4    9   15 | 7012 0.59 94 0.77 egt 1239 bp 19 air 387  *
+         107 |    1 |    4    9   10 | 6356 0.68 96 0.77 egt 1283 bp 18 air 377  *
+         203 |    3 |    6    9    7 | 5935 0.76 97 0.77 egt 1312 bp 19 air 373  *
+         256 |    8 |    8   10    6 | 5755 0.80 98 0.77 egt 1323 bp 18 air 366  *
+         299 |    8 |   10   12    5 | 5626 0.84 98 0.77 egt 1330 bp 18 air 361  *
+         341 |    6 |   10   12    5 | 5508 0.88 98 0.77 egt 1337 bp 18 air 357  *
+         384 |    1 |    9   12    7 | 5457 0.88 99 0.89 egt 1337 bp 18 air 354 
+         448 |    2 |    7   13   10 | 5476 0.93 99 1.00 egt 1317 bp 17 air 352 
+         491 |    3 |    7   13   11 | 5540 0.99 99 1.00 egt 1306 bp 17 air 354 
+#### exhaust lot, jet noise off, flat dynamics
+  1->2 at 2.57 s, pedal 1.0, 363 ms | level before -36.8 dBFS | hole -3.0 dB | loudest after 6.2 dB vs before, 3.5 vs settled | sample peak 4.5 dB vs before | rpm 7041 -> 5442
+         -21 |   -3 |    4    8   15 | 7011 0.58 94 1.00 egt 1238 bp 19 air 384 
+           0 |   -0 |    4    9   15 | 7012 0.59 94 0.77 egt 1239 bp 19 air 387  *
+         107 |    1 |    4    9   10 | 6356 0.68 96 0.77 egt 1283 bp 18 air 377  *
+         203 |    3 |    6    9    7 | 5935 0.76 97 0.77 egt 1312 bp 19 air 373  *
+         256 |    8 |    8   10    6 | 5755 0.80 98 0.77 egt 1323 bp 18 air 366  *
+         299 |    8 |   10   12    5 | 5626 0.84 98 0.77 egt 1330 bp 18 air 361  *
+         341 |    6 |   10   12    5 | 5508 0.88 98 0.77 egt 1337 bp 18 air 357  *
+         384 |    1 |    9   12    7 | 5457 0.88 99 0.89 egt 1337 bp 18 air 354 
+         448 |    2 |    7   13   10 | 5476 0.93 99 1.00 egt 1317 bp 17 air 352 
+         491 |    3 |    7   13   11 | 5540 0.99 99 1.00 egt 1306 bp 17 air 354 
+#### exhaust lot, shift retard zero, flat dynamics
+  1->2 at 2.57 s, pedal 1.0, 501 ms | level before -36.8 dBFS | hole -2.7 dB | loudest after 5.0 dB vs before, 4.5 vs settled | sample peak 2.1 dB vs before | rpm 7041 -> 6003
+         -21 |   -3 |    4    8   15 | 7011 0.58 94 1.00 egt 1238 bp 19 air 384 
+           0 |   -0 |    4    9   15 | 7026 0.59 94 0.77 egt 1239 bp 19 air 387  *
+         107 |   -1 |    4   10   15 | 6632 0.68 96 0.77 egt 1242 bp 18 air 382  *
+         203 |    0 |    4   10   14 | 6384 0.76 97 0.77 egt 1243 bp 18 air 379  *
+         256 |    0 |    4   10   14 | 6271 0.80 98 0.77 egt 1242 bp 18 air 380  *
+         299 |    1 |    4   10   14 | 6210 0.84 98 0.77 egt 1242 bp 18 air 379  *
+         341 |    2 |    5   10   14 | 6175 0.88 98 0.77 egt 1242 bp 18 air 379  *
+         384 |    3 |    5   10   14 | 6120 0.92 98 0.77 egt 1241 bp 18 air 379  *
+         448 |    2 |    5   11   13 | 6076 0.97 99 0.77 egt 1240 bp 18 air 379  *
+         491 |    1 |    6   11   13 | 6059 1.00 99 0.77 egt 1240 bp 18 air 379  *

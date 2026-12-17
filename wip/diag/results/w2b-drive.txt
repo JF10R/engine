@@ -1,0 +1,85 @@
+✔ 8a. gearing: engine speed follows the driven wheels through the ratio (1563.5495ms)
+✔ 8b. standstill and launch: no creep on a manual, creep on an automatic, never a stall (2928.1489ms)
+✔ 8c. traction: thrust never beats the tyres, traction control tames a powerful rear-drive car (3629.5018ms)
+✔ 8d. shifts: each upshift drops the revs by the ratio step and pauses the thrust (1255.5888ms)
+✔ 8d2. automatic mode downshifts when slowing and kicks down on full throttle: test-i4 (2161.008ms)
+✔ 8d2. automatic mode downshifts when slowing and kicks down on full throttle: test-v8 (2629.1605ms)
+✔ 8e. the kernel agrees with a quasi-static run of its own torque curve: test-i4 (13628.6786ms)
+ℹ test-i4: 0-100 8.57 s (quasi-static 8.33), top 231 km/h (quasi-static 234)
+✔ 8e. the kernel agrees with a quasi-static run of its own torque curve: test-v8 (10545.2633ms)
+ℹ test-v8: 0-100 3.93 s (quasi-static 3.93), top 280 km/h (quasi-static 280)
+✔ 8f. published figures: mercedes-c63-amg-edition-507 (6409.6665ms)
+ℹ mercedes-c63-amg-edition-507: 0-100 3.82 s (published 4.2), top 283 km/h (published 280)
+✔ 8f. published figures: ferrari-458-italia-f136fb (6917.9362ms)
+ℹ ferrari-458-italia-f136fb: 0-100 3.29 s (published 3.4), top 325 km/h (published 325)
+✔ 8f. published figures: bmw-m3-e46-s54 (7057.6777ms)
+ℹ bmw-m3-e46-s54: 0-100 4.76 s (published 5.2), top 251 km/h (published 250)
+✔ 8f. published figures: toyota-camry-a25a (4984.7651ms)
+ℹ toyota-camry-a25a: 0-100 7.29 s (published 8.1, unconfirmed), top 211 km/h (published 210, unconfirmed)
+✔ 8g. governor, brakes and engine braking (15826.964ms)
+✔ 8h. vehicle tune and manual gearbox (4128.9557ms)
+✔ 8i. reconfigure in mid-pull keeps speed, gear and timers; reset stops the car (796.4105ms)
+✔ 8j. stability: random driving inputs stay finite and bounded (4756.1476ms)
+✔ 8k. lift-off: every gearbox holds its gear and the engine brakes (4931.1535ms)
+✔ 8l. downshifts: engine speed is matched and the car is never thrown forward (24782.7823ms)
+✔ 8m. the clock starts when the driver floors it, and gives the drag-strip marks (4966.1319ms)
+✔ 8n. launch control holds the engine steady and leaves at least as hard (6391.6042ms)
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (15673.3525ms)
+✖ 8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle (2854.8698ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 20
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 148834.4596
+
+✖ failing tests:
+
+test at test\acceptance\drive.test.js:301:1
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (15673.3525ms)
+  AssertionError [ERR_ASSERTION]: 2 check(s) failed:
+    - test-v8-manual 2 -> 3 at 100 km/h: the sound comes back 5.0 dB above the level before and after
+    - test-v8-lc off the brake: level strays 9.3 dB from its 140 ms median (6.7 dB from rest with traction control off)
+      at Object.done (scratch/snap-w2b\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/snap-w2b\test\acceptance\drive.test.js:350:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\acceptance\drive.test.js:356:1
+✖ 8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle (2854.8698ms)
+  AssertionError [ERR_ASSERTION]: 7 check(s) failed:
+    - 1 -> 2 at 127 km/h: the cut is 3.5 dB louder than the pull before it (64 ms)
+    - 2 -> 3 at 162 km/h: the cut is 4.1 dB louder than the pull before it (64 ms)
+    - 3 -> 4 at 202 km/h: the cut is 4.8 dB louder than the pull before it (75 ms)
+    - 4 -> 3 on the brake: level strays 6.4 dB from its 140 ms median
+    - 3 -> 2 on the brake: level strays 5.5 dB from its 140 ms median
+    - 2 -> 1 on the brake: level strays 5.6 dB from its 140 ms median
+    - overrun at 3348 rpm: exhaust 13.0 dB against full throttle at 13786 rpm (at least 6 dB under)
+      at Object.done (scratch/snap-w2b\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/snap-w2b\test\acceptance\drive.test.js:381:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

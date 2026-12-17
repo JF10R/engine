@@ -1,0 +1,6 @@
+
+kawasaki-ninja-h2 @13000  evo 119
+  firing       Pevo 10.71 bar Tevo 1819 | port  100.2 | tip pin   84.8 | oeS   13.1 | tipT 747 flow 198.3 g/s | stem   13.1 | rpm 13024
+  cut 0-160    Pevo 2.16 bar Tevo 369 | port  100.2 | tip pin   82.0 | oeS   15.7 | tipT 617 flow 161.8 g/s | stem   14.6 | rpm 11513
+  cut 160-660  Pevo 2.15 bar Tevo 373 | port   99.0 | tip pin   81.0 | oeS    5.5 | tipT 406 flow 175.3 g/s | stem   10.5 | rpm 12958
+  cut 1.2s     Pevo 2.16 bar Tevo 375 | port  102.1 | tip pin   80.2 | oeS   13.0 | tipT 344 flow 171.0 g/s | stem   12.8 | rpm 12981

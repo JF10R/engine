@@ -1,24 +1,24 @@
 {
-  "tree": "scratch/snap-etape1",
+  "tree": "scratch/pcut",
   "seconds": 2,
   "engines": {
     "test-i4": {
       "samples": 96000,
-      "L": "dfbbadf8154eb2b10cbc6ac3d9d5cc99adbbff1a5e3a3384120c2833a9626dac",
-      "R": "e7b15238e8345cca6d3ede35c0e37234225bde0a72c9cf4c5ddfb7ec119d6ae4",
-      "peak": 0.0984422117471695
+      "L": "3d2c6839a7b15cc7b2b9c08ae26f3ac57995469c1d1be224defd17abe85778b9",
+      "R": "301edaa27e78ebea91bddf7c2ec29adbc72a6bd43ab63b21faf38c1aacffa8d2",
+      "peak": 0.11339212208986282
     },
     "test-v8": {
       "samples": 96000,
-      "L": "4f6ff22c86421a2b827caae4f75f3a416f7aa59a030cfabf4b21fdb7e5b91e0e",
-      "R": "2c478ace802e086f8a21598e633d9c2f51d6910dc892bf412c5314e86264d138",
-      "peak": 0.06745301187038422
+      "L": "19a337b4b609f79a4a37c49b69fe285eef40583a98bf4c8b53e05c4374e6a152",
+      "R": "4da758ac3d88635540fbbe74fd284d453f7b64f6ae9c8ee7438e6c13c3de1b20",
+      "peak": 0.07156524062156677
     },
     "test-i4:lift-swap": {
       "samples": 96128,
-      "L": "86fdf2c34675c75ee3065e96542a6012f436e015a5574ecdb4443f8b0ffd2780",
-      "R": "fcae42a39913efdd5c536503a44637ed324c441a18779d2d68e76bb0199b7e08",
-      "peak": 0.7108242511749268
+      "L": "90e64e7eff955756de8c3e8e880679613490ef2eab181e10bc2afc9d09f0b7e3",
+      "R": "6944085ecb9600e296460c52632ea9e9c88d15269d60290412909d5ec1abbedf",
+      "peak": 0.6386434435844421
     }
   }
 }

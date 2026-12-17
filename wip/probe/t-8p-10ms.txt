@@ -1,0 +1,34 @@
+✖ 8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle (2759.1625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3064.3024
+
+✖ failing tests:
+
+test at test\acceptance\drive.test.js:356:1
+✖ 8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle (2759.1625ms)
+  AssertionError [ERR_ASSERTION]: 6 check(s) failed:
+    - 1 -> 2 at 127 km/h: the cut is 3.9 dB louder than the pull before it (75 ms)
+    - 2 -> 3 at 162 km/h: the cut is 4.0 dB louder than the pull before it (64 ms)
+    - 3 -> 4 at 202 km/h: the cut is 4.3 dB louder than the pull before it (64 ms)
+    - 4 -> 3 on the brake: level strays 6.5 dB from its 140 ms median
+    - 3 -> 2 on the brake: level strays 5.5 dB from its 140 ms median
+    - overrun at 12833 rpm: exhaust 3.3 dB against full throttle at 13779 rpm (at least 6 dB under)
+      at Object.done (scratch/bdiag\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\drive.test.js:381:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

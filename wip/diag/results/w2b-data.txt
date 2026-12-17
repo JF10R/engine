@@ -1,0 +1,17 @@
+✔ layouts: every row is well formed (1.6197ms)
+✔ layouts: the cadences the kernel relies on (0.2902ms)
+✔ layouts: sourced rows (0.1812ms)
+ℹ rows without a source: f12
+✔ catalogue: schema, arithmetic and references (1.25ms)
+ℹ 63 engines checked
+✔ vehicles: schema, references and gearing arithmetic (1.0872ms)
+ℹ vehicles without any source: dodge-challenger-srt-hellcat, harley-davidson-milwaukee-eight-114
+ℹ 63 vehicles checked
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10.5073

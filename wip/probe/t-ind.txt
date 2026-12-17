@@ -1,0 +1,50 @@
+✔ 9a. boost builds, holds its target and makes torque (2013.1141ms)
+✔ 9b. lag: boost takes time, a bigger turbo takes longer (2197.7598ms)
+✔ 9c. turbo count and arrangement (2205.9225ms)
+✔ 9d. the turbo whistle follows the shaft, not the crank (1357.3881ms)
+✔ 9e. blow-off valve: a vent to atmosphere is heard on lift-off (1657.0761ms)
+✔ 9f. superchargers are locked to the crank and cost torque to drive (15519.3057ms)
+✔ 9g. boost pressure the catalogue does not confirm is derived from the rated torque (969.327ms)
+✔ 9h. level: a boosted engine is calibrated at settled boost, and the wildest tune does not clip (2838.1858ms)
+✔ 9i. induction is swapped on a running engine: no stall, no click, torque follows (2539.5399ms)
+✔ 9j. the turbine muffles the tailpipe: less level and less rasp per unit of air (1035.6908ms)
+ℹ level per unit of air: -52.0 dB without, -62.6 dB with the turbo; 1-4 kHz share -8.6 and -9.3 dB
+✔ 9k. a catalogue turbo without a size makes its boost where the maker puts the torque (6099.3578ms)
+✔ 9l. the Kawasaki H2: its blower whine stands out and stays locked to the crank (3188.4055ms)
+✖ 9m. the whistle keeps its place: silent at idle, discreet at full load, a vent no louder than the engine (20494.5302ms)
+ℹ front: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); light load: shaft at 584 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2746 Hz, the whistle's strongest line holds -19.0 dB of the signal and adds 0.1 dB(A)
+ℹ chase: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds -0.0 dB(A); light load: shaft at 584 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2746 Hz, the whistle's strongest line holds -17.9 dB of the signal and adds 0.2 dB(A)
+ℹ rear: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds -0.0 dB(A); light load: shaft at 584 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2746 Hz, the whistle's strongest line holds -33.0 dB of the signal and adds 0.0 dB(A)
+ℹ cabin: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); light load: shaft at 584 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2746 Hz, the whistle's strongest line holds -29.4 dB of the signal and adds 0.0 dB(A)
+ℹ lift-off, valve recirc: -19.0 dB(A) against full load, 4-10 kHz holds -21.4 dB
+ℹ lift-off, valve atmo: 7.1 dB(A) against full load, 4-10 kHz holds -3.4 dB
+ℹ lift-off, valve none: -0.5 dB(A) against full load, 4-10 kHz holds -18.5 dB
+ℹ tests 13
+ℹ suites 0
+ℹ pass 12
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 62497.0292
+
+✖ failing tests:
+
+test at test\acceptance\induction.test.js:171:1
+✖ 9m. the whistle keeps its place: silent at idle, discreet at full load, a vent no louder than the engine (20494.5302ms)
+  AssertionError [ERR_ASSERTION]: 1 check(s) failed:
+    - chase microphone, full load, stock intake (heard, never leading: -35 to -18 dB): shaft at 2746 Hz, the whistle's strongest line holds -17.9 dB of the signal and adds 0.2 dB(A)
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\induction.test.js:203:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

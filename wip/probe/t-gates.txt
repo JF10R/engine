@@ -1,0 +1,144 @@
+   V8 : 3.66 µs par échantillon, soit 18 % du temps réel
+✔ 1. stability: random tunes and pedal stay finite and bounded (5050.5325ms)
+✔ 1b. same seed, same samples (247.5846ms)
+✖ 2. operating points: test-i4 (2222.4443ms)
+✔ 2. operating points: test-v8 (3024.9128ms)
+✔ 3. order spectrum follows the firing pattern (1404.19ms)
+✔ 3b. timbre: a pitched engine, not hiss, and quiet states stay quieter (4419.3971ms)
+✔ 3c. idle and lift-off on every mic: no wash of hiss (4101.4931ms)
+✔ 3d. the stock line: louder with revs, variants evenly spaced, the note above the hiss (9541.9893ms)
+ℹ test-i4 at 3000 rpm, exhaust alone: stock -41.1, sport -31.7, straight -22.6 dB(A)
+ℹ test-i4 at 5950 rpm, exhaust alone: stock -36.2, sport -25.9, straight -16.2 dB(A)
+ℹ test-i4 stock at 5950 rpm, rear: exhaust -36.2 dB(A) (-36.2 without the jet), mechanical -44.3, 4-10 kHz of the exhaust -30.9 dB
+ℹ test-v8 at 3000 rpm, exhaust alone: stock -47.5, sport -36.4, straight -26.6 dB(A)
+ℹ test-v8 at 6120 rpm, exhaust alone: stock -38.9, sport -28.2, straight -20.0 dB(A)
+ℹ test-v8 stock at 6120 rpm, rear: exhaust -38.9 dB(A) (-38.9 without the jet), mechanical -55.9, 4-10 kHz of the exhaust -33.7 dB
+✔ 3e. the factory line follows the car: quiet saloon, standard, factory sport exhaust (3629.832ms)
+ℹ test-i4, exhaust alone: quiet -43.1, standard -36.2, sport -29.1 dB(A); back-pressure 21, 20, 19 kPa
+✔ 4. sensitivity: light load → full load (pedal 0.1 → 1): louder (689.7865ms)
+✔ 4. sensitivity: exhaust stock → straight: much louder (physical ratio) (677.8857ms)
+✔ 4. sensitivity: exhaust stock → straight: still louder with the level law (689.4915ms)
+✔ 4. sensitivity: exhaust stock → sport: louder (739.5001ms)
+✔ 4. sensitivity: exhaust sport → straight: louder (656.8011ms)
+✔ 4. sensitivity: pipe diameter 0.8 → 1.3: less back pressure (742.9367ms)
+✔ 4. sensitivity: intake stock → open: more intake sound (718.0648ms)
+✔ 4. sensitivity: intake open → itb: more intake sound (668.6133ms)
+✔ 4. sensitivity: compression 9 → 12: more torque (733.1608ms)
+✔ 4. sensitivity: bore +8 %: more torque (731.5513ms)
+✔ 4. sensitivity: ignition retard 8°: hotter exhaust (761.8133ms)
+⚠ 4. sensitivity: cam duration +50°: more residuals at idle (1472.6858ms) # idle at large overlap is not modelled yet: VVT cancels up to 70° of it, a fixed cam is capped at 30° (K.camOvlMax); the earlier pass was a stalled engine
+✔ 4. sensitivity: pops on overrun: louder (702.1944ms)
+✔ 4. sensitivity: V8 crossover none → x: channels more alike (773.8634ms)
+✔ 4. sensitivity: V8 dual → single: channels alike (755.7255ms)
+✔ 4. sensitivity: mic rear → front: more intake in the mix (586.5801ms)
+✔ 4. sensitivity: mic rear → cabin: darker (659.3022ms)
+✔ 4. sensitivity: volume 1 → 0.5: 6 dB lower (665.3571ms)
+✔ 4. sensitivity: dynamics 0 → 0.6: light load closer to full throttle (1336.1309ms)
+✖ 4e. a longer cam trades low-speed torque for high-speed breathing (1208.1793ms)
+⚠ 4f. a longer cam breathes better near the redline (1222.1404ms) # kernel: 30° more duration leaves the filling at 6500 rpm unchanged (0.87)
+✔ 4b. room: a tunnel rings longer than open air after the engine stops (472.07ms)
+✖ 4d. intake: the stock airbox quietens the intake by a bounded amount (1707.9927ms)
+✔ 4c. redline: the limiter holds the engine at the tuned limit (1106.5164ms)
+✔ 5. real time: cost per sample (1078.7892ms)
+✔ 6. level: the straight pipe is the reference of every engine, stock sits far below, nothing clips (20428.0257ms)
+✔ 7. reconfigure: no click, speed kept (398.3332ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 31
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 2
+ℹ duration_ms 76151.9817
+
+✖ failing tests:
+
+test at test\acceptance\gates.test.js:48:3
+✖ 2. operating points: test-i4 (2222.4443ms)
+  AssertionError [ERR_ASSERTION]: peak power 127 vs 110 kW
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\gates.test.js:55:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\acceptance\gates.test.js:208:3
+⚠ 4. sensitivity: cam duration +50°: more residuals at idle (1472.6858ms) # idle at large overlap is not modelled yet: VVT cancels up to 70° of it, a fixed cam is capped at 30° (K.camOvlMax); the earlier pass was a stalled engine
+  AssertionError [ERR_ASSERTION]: before 0.218, after 0.224, wanted +30%
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\gates.test.js:213:17)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\acceptance\gates.test.js:217:1
+✖ 4e. a longer cam trades low-speed torque for high-speed breathing (1208.1793ms)
+  AssertionError [ERR_ASSERTION]: torque at 5000 rpm: 215 → 219 N·m
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\gates.test.js:221:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\acceptance\gates.test.js:224:1
+⚠ 4f. a longer cam breathes better near the redline (1222.1404ms) # kernel: 30° more duration leaves the filling at 6500 rpm unchanged (0.87)
+  AssertionError [ERR_ASSERTION]: volumetric efficiency at 6500 rpm: 0.993 → 0.986
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\gates.test.js:226:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\acceptance\gates.test.js:242:1
+✖ 4d. intake: the stock airbox quietens the intake by a bounded amount (1707.9927ms)
+  AssertionError [ERR_ASSERTION]: open trumpets 5.5 dB against a straight pipe: comparable, not far above
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\gates.test.js:247:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

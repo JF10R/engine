@@ -1,0 +1,17 @@
+tree scratch/bdiag | K.mufDia 2 | variant stock | flat dynamics
+
+kawasaki-ninja-h2 held at 13000 rpm, pedal 1
+  firing                 exhaust   13.1  intake   18.6  mech   18.1 dB re 1 Pa | out -37.7 dBFS | rpm 13030 map 144 egt 1373 bp 29 air 184 torque 118
+  cut, 0 to 60 ms        exhaust   14.6  intake   19.0  mech   16.6 dB re 1 Pa | out -35.3 dBFS | rpm 11307 map 141 egt 1220 bp 11 air 160 torque -40
+  cut, 60 to 160 ms      exhaust   14.3  intake   19.0  mech   13.6 dB re 1 Pa | out -40.1 dBFS | rpm 11526 map 137 egt 980 bp 7 air 158 torque -38
+  cut, 160 to 660 ms     exhaust   10.2  intake   18.9  mech    9.3 dB re 1 Pa | out -39.3 dBFS | rpm 12888 map 144 egt 511 bp 8 air 169 torque -47
+  firing again, 0.3 s    exhaust   12.1  intake   18.6  mech   16.2 dB re 1 Pa | out -37.8 dBFS | rpm 13873 map 148 egt 872 bp 33 air 204 torque 125
+  => during the cut the exhaust source moves 1.2 dB (60-160 ms) and -2.9 dB (settled); the output moves -2.4 and -1.6 dB
+
+test-v8 held at 5500 rpm, pedal 1
+  firing                 exhaust   10.4  intake   14.1  mech   11.7 dB re 1 Pa | out -31.2 dBFS | rpm 5504 map 99 egt 1230 bp 16 air 353 torque 645
+  cut, 0 to 60 ms        exhaust    9.8  intake   14.5  mech   10.1 dB re 1 Pa | out -39.6 dBFS | rpm 4811 map 100 egt 1106 bp 6 air 302 torque -159
+  cut, 60 to 160 ms      exhaust    6.8  intake   14.0  mech    6.6 dB re 1 Pa | out -41.1 dBFS | rpm 4895 map 100 egt 892 bp 2 air 291 torque -158
+  cut, 160 to 660 ms     exhaust   13.3  intake   18.1  mech    1.0 dB re 1 Pa | out -32.6 dBFS | rpm 5470 map 99 egt 484 bp 5 air 323 torque -181
+  firing again, 0.3 s    exhaust    8.9  intake   13.9  mech   12.8 dB re 1 Pa | out -38.0 dBFS | rpm 5752 map 99 egt 946 bp 17 air 363 torque 612
+  => during the cut the exhaust source moves -3.6 dB (60-160 ms) and 2.9 dB (settled); the output moves -9.8 and -1.4 dB

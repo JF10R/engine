@@ -1,0 +1,5 @@
+abarth-f4-t421                         breath 0.84  puissance 131/129 kW à 6000  couple 246/240 N·m (2 %)
+koenigsegg-agera-rs                    breath 1.26  puissance 858/865 kW à 7800  couple 1249/1280 N·m (-2 %)
+oreca-07-gk428                         breath 1.60  puissance 422/450 kW à 8500  couple 511/556 N·m (-8 %)  hors plage
+porsche-963-9rd                        breath 1.00  puissance 505/500 kW à 8360  couple 727/640 N·m (14 %)
+écrit : scratch/diag\breath-w2b.js (63 moteurs)

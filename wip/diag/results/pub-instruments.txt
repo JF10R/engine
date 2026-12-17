@@ -1,0 +1,16 @@
+✔ order spectrum finds a sine at its order (12.8898ms)
+✔ even firing: nothing between the firing lines (5.9914ms)
+✔ one bank of a cross-plane V8 (90-180-270-180): strong lines between the firing lines (4.2581ms)
+✔ two flat-4 banks merged with a delay on one: half orders appear (7.7719ms)
+✔ stats reports level, DC and non-finite samples (0.2944ms)
+✔ band share and centroid move with the content (9.0235ms)
+✔ quasi-static driveline check: two hand-entered cars land near their published times (35.6731ms)
+✔ tonal measure: an engine-like harmonic series is far above noise, hiss is at 0 dB (89.6542ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 252.56

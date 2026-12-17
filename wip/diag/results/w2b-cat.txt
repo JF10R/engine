@@ -1,0 +1,194 @@
+✖ catalogue: every engine builds, idles and survives full throttle (119713.8079ms)
+ℹ 
+kia-stinger-33t                      idle   717/700   torque   496/510     97 %  -27.0 dBFS  power 276/272 kW
+mercedes-c63-amg-edition-507         idle   761/750   torque   651/610    107 %  -28.3 dBFS  power 371/373 kW
+nissan-gtr-r35                       idle   760/750   torque   642/633    101 %  -32.1 dBFS  power 423/419 kW
+toyota-camry-a25a                    idle   667/650   torque   264/252    105 %  -27.6 dBFS  power 151/153.5 kW
+honda-civic-type-r-fk8               idle   767/750   torque   393/400     98 %  -25.9 dBFS  power 237/235 kW
+honda-s2000-ap1                      idle   874/900   torque   225/206    109 %  -28.6 dBFS  power 172/179 kW
+mazda-mx5-nd-20                      idle   753/750   torque   211/205    103 %  -30.7 dBFS  power 135/135 kW
+vw-golf-gti-mk7                      idle   727/700   torque   333/350     95 %  -21.9 dBFS  power 172/169 kW
+subaru-wrx-sti-ej257                 idle   772/750   torque   403/393    103 %  -29.9 dBFS  power 231/227 kW
+subaru-brz-gr86-fa24                 idle   760/750   torque   244/250     97 %  -30.9 dBFS  power 173/174 kW
+toyota-gr-yaris-g16e                 idle   829/800   torque   387/390     99 %  -23.1 dBFS  power 206/206 kW
+audi-rs3-25tfsi                      idle   767/750   torque   438/465     94 %  -28.3 dBFS  power 273/270 kW
+bmw-m3-e46-s54                       idle   812/800   torque   364/365    100 %  -30.7 dBFS  power 259/252 kW
+toyota-supra-a80-2jz                 idle   758/750   torque   461/434    106 %  -30.7 dBFS  power 233/234 kW
+bmw-b58-m340i                        idle   722/700   torque   497/500     99 %  -32.0 dBFS  power 287/285 kW
+nissan-skyline-gtr-r34-rb26          idle   813/800   torque   399/392    102 %  -25.8 dBFS  power 206/206 kW
+nissan-370z-vq37vhr                  idle   751/750   torque   402/366    110 %  -31.8 dBFS  power 245/248 kW
+alfa-giulia-quadrifoglio-690t        idle   973/950   torque   615/600    102 %  -24.5 dBFS  power 375/375 kW
+vw-golf-r32-vr6                      idle   710/700   torque   310/320     97 %  -28.9 dBFS  power 184/184 kW
+porsche-911-gt3-9912                 idle   835/850   torque   485/460    105 %  -29.6 dBFS  power 370/368 kW
+porsche-911-carrera-s-992            idle   766/750   torque   540/530    102 %  -21.2 dBFS  power 333/331 kW
+ford-mustang-gt-coyote-gen3          idle   704/700   torque   538/569     94 %  -26.3 dBFS  power 340/343 kW
+ford-mustang-shelby-gt350-voodoo     idle   797/800   torque   588/582    101 %  -26.8 dBFS  power 390/392 kW
+chevrolet-corvette-c6-z06-ls7        idle   732/650   torque   755/637    119 %  -30.8 dBFS  power 376/377 kW
+chevrolet-corvette-c8-z06-lt6        idle   775/800   torque   671/624    108 %  -27.2 dBFS  power 504/500 kW
+dodge-challenger-srt-hellcat         idle   721/700   torque  1125/881    128 %  -27.3 dBFS  power 536/527 kW
+chevrolet-camaro-zl1-lt4             idle   721/700   torque   998/881    113 %  -24.1 dBFS  power 490/485 kW
+mercedes-amg-c63s-w205-m177          idle   722/700   torque   686/700     98 %  -28.5 dBFS  power 375/375 kW
+ferrari-458-italia-f136fb            idle   956/1000  torque   516/540     96 %  -27.0 dBFS  power 426/419 kW
+lexus-lfa-1lr-gue                    idle  1077/1000  torque   540/480    113 %  -25.9 dBFS  power 411/412 kW
+lamborghini-huracan-lp610            idle   878/900   torque   597/560    107 %  -28.2 dBFS  power 442/449 kW
+dodge-viper-84-v10                   idle   714/700   torque   902/813    111 %  -29.9 dBFS  power 470/477 kW
+bmw-m5-e60-s85                       idle   767/750   torque   539/520    104 %  -25.8 dBFS  power 374/373 kW
+lamborghini-aventador-l539           idle   878/900   torque   764/690    111 %  -29.1 dBFS  power 503/515 kW
+lexus-lc500-2ur-gse                  idle   650/650   torque   558/540    103 %  -28.2 dBFS  power 355/351 kW
+mitsubishi-lancer-evo-ix-4g63t       idle   870/850   torque   387/392     99 %  -28.2 dBFS  power 206/206 kW
+ram-2500-cummins-67                  idle   750/750   torque  1049/1084    97 %  -24.0 dBFS  power 280/276 kW
+vw-golf-tdi-ea288                    idle   803/800   torque   305/320     95 %  -20.9 dBFS  power 109/110 kW
+ducati-panigale-1199-superquadro     idle  1260/1250  torque   126/133     95 %  -25.0 dBFS  power 120/145 kW
+yamaha-yzf-r1-crossplane             idle  1303/1300  torque   114/112    101 %  -27.7 dBFS  power 136/148 kW
+kawasaki-ninja-h2                    idle  1318/1300  torque   133/133.5   99 %  -31.8 dBFS  power 150/150 kW
+harley-davidson-milwaukee-eight-114  idle   933/900   torque   148/161     92 %  -22.4 dBFS  power 65/64 kW
+honda-civic-si-fc1-l15b7             idle   769/750   torque   254/260     98 %  -24.6 dBFS  power 154/153 kW
+subaru-wrx-fa24f                     idle   784/750   torque   406/350    116 %  -24.6 dBFS  power 201/202 kW
+ford-f150-35-ecoboost-gen2           idle   677/650   torque   644/637    101 %  -26.9 dBFS  power 280/280 kW
+jeep-wrangler-jl-36-pentastar        idle   712/700   torque   376/353    106 %  -29.5 dBFS  power 212/213 kW
+kawasaki-ninja-zx-10r-2021           idle  1304/1300  torque   113/114.9   99 %  -29.4 dBFS  power 133/149.3 kW
+bmw-s-1000-rr-2019                   idle  1469/1300  torque   122/113    108 %  -29.3 dBFS  power 144/152 kW
+suzuki-hayabusa-gen3                 idle  1204/1200  torque   149/150     99 %  -30.8 dBFS  power 138/140 kW
+chevrolet-corvette-c8-stingray-lt2   idle   715/700   torque   671/637    105 %  -28.1 dBFS  power 365/369 kW
+dodge-challenger-scat-pack-392       idle   666/650   torque   714/644    111 %  -27.4 dBFS  power 364/362 kW
+bmw-m3-e92-s65                       idle   914/850   torque   379/400     95 %  -26.2 dBFS  power 308/309 kW
+mclaren-720s-m840t                   idle   911/900   torque   815/770    106 %  -26.0 dBFS  power 537/530 kW
+bugatti-veyron-w16                   idle   809/800   torque  1238/1250    99 %  -29.9 dBFS  power 731/736 kW
+pagani-zonda-f-m297                  idle   796/800   torque   774/760    102 %  -29.5 dBFS  power 436/443 kW
+mecachrome-v634t-f2                  idle  1984/2000  torque   636/600    106 %  -23.7 dBFS  power 463/462 kW
+mecachrome-v634-f3                   idle  2434/2500  torque   399/420     95 %  -28.4 dBFS  power 285/283 kW
+mercedes-amg-gt3-m159                idle  1011/1000  torque   683/650    105 %  -28.3 dBFS  power 404/404 kW
+porsche-911-gt3-r-992                idle   983/1000  torque   529/430    123 %  -29.4 dBFS  power 411/416 kW
+abarth-f4-t421                       idle  1542/1500  torque   245/240    102 %  -22.6 dBFS  power 131/129 kW
+oreca-07-gk428                       idle  3408/3500  torque   511/556     92 %  -27.5 dBFS  power 423/450 kW
+porsche-963-9rd                      idle  2522/2500  torque   727/640    114 %  -29.3 dBFS  power 505/500 kW
+koenigsegg-agera-rs                  idle  1046/1100  torque  1248/1280    97 %  -25.3 dBFS  power 857/865 kW
+✖ catalogue: every car holds on the brake and launches (109055.1547ms)
+ℹ 
+kia-stinger-33t                      braked   616/700   rpm  0-100   4.78 s  published 4.9
+mercedes-c63-amg-edition-507         braked   765/750   rpm  0-100   3.83 s  published 4.2
+nissan-gtr-r35                       braked   764/750   rpm  0-100   3.18 s  published 2.7
+toyota-camry-a25a                    braked   616/650   rpm  0-100   7.28 s  published 8.1
+honda-civic-type-r-fk8               braked   770/750   rpm  0-100   6.13 s  published 5.8
+honda-s2000-ap1                      braked   865/900   rpm  0-100   6.06 s  published 6.2
+mazda-mx5-nd-20                      braked   752/750   rpm  0-100   6.34 s  published 6.5
+vw-golf-gti-mk7                      braked   738/700   rpm  0-100   6.65 s  published 6.2
+subaru-wrx-sti-ej257                 braked   777/750   rpm  0-100   5.69 s  published 5.4
+subaru-brz-gr86-fa24                 braked   762/750   rpm  0-100   6.16 s  published 5.4
+toyota-gr-yaris-g16e                 braked   833/800   rpm  0-100   5.37 s  published 5.5
+audi-rs3-25tfsi                      braked   764/750   rpm  0-100   3.58 s  published 4.3
+bmw-m3-e46-s54                       braked   817/800   rpm  0-100   4.76 s  published 5.2
+toyota-supra-a80-2jz                 braked   754/750   rpm  0-100   5.11 s  published 4.8
+bmw-b58-m340i                        braked   600/700   rpm  0-100   4.35 s  published 4.6
+nissan-skyline-gtr-r34-rb26          braked   811/800   rpm  0-100   5.47 s  published 4.4
+nissan-370z-vq37vhr                  braked   753/750   rpm  0-100   4.90 s  published 4.9
+alfa-giulia-quadrifoglio-690t        braked   730/950   rpm  0-100   4.00 s  published 3.9
+vw-golf-r32-vr6                      braked   715/700   rpm  0-100   5.74 s  published 6.2
+porsche-911-gt3-9912                 braked   832/850   rpm  0-100   3.18 s  published 3.4
+porsche-911-carrera-s-992            braked   767/750   rpm  0-100   3.42 s  published 3.7
+ford-mustang-gt-coyote-gen3          braked   706/700   rpm  0-100   4.80 s  published 4.6
+ford-mustang-shelby-gt350-voodoo     braked   793/800   rpm  0-100   4.21 s  published 4.4
+chevrolet-corvette-c6-z06-ls7        braked   514/650   rpm  0-100   4.02 s  published 3.7
+chevrolet-corvette-c8-z06-lt6        braked   766/800   rpm  0-100   3.16 s  published 2.7
+dodge-challenger-srt-hellcat         braked   614/700   rpm  0-100   3.73 s  published 3.9
+chevrolet-camaro-zl1-lt4             braked   601/700   rpm  0-100   3.70 s  published 3.6
+mercedes-amg-c63s-w205-m177          braked   722/700   rpm  0-100   4.06 s  published 3.9
+ferrari-458-italia-f136fb            braked   947/1000  rpm  0-100   3.29 s  published 3.4
+lexus-lfa-1lr-gue                    braked  1114/1000  rpm  0-100   3.62 s  published 3.7
+lamborghini-huracan-lp610            braked   872/900   rpm  0-100   2.81 s  published 3.2
+dodge-viper-84-v10                   braked   581/700   rpm  0-100   4.09 s  published 3.9
+bmw-m5-e60-s85                       braked   776/750   rpm  0-100   3.97 s  published 4.7
+lamborghini-aventador-l539           braked   871/900   rpm  0-100   2.65 s  published 2.9
+lexus-lc500-2ur-gse                  braked   555/650   rpm  0-100   4.21 s  published 4.6
+mitsubishi-lancer-evo-ix-4g63t       braked   878/850   rpm  0-100   5.48 s  published 4.6
+ram-2500-cummins-67                  braked   662/750   rpm  0-100   7.84 s  published 7.8
+vw-golf-tdi-ea288                    braked   803/800   rpm  0-100   9.70 s  published 8.6
+ducati-panigale-1199-superquadro     braked  1247/1250  rpm  0-100   2.73 s  published 3
+yamaha-yzf-r1-crossplane             braked  1277/1300  rpm  0-100   2.91 s  published 3.1
+kawasaki-ninja-h2                    braked  1238/1300  rpm  0-100   2.51 s  published 2.7
+harley-davidson-milwaukee-eight-114  braked   938/900   rpm  0-100   5.40 s  published 5
+honda-civic-si-fc1-l15b7             braked   772/750   rpm  0-100   7.88 s  published 6.6
+subaru-wrx-fa24f                     braked   787/750   rpm  0-100   5.74 s  published 6
+ford-f150-35-ecoboost-gen2           braked   573/650   rpm  0-100   5.40 s  published 6.2
+jeep-wrangler-jl-36-pentastar        braked   649/700   rpm  0-100   6.12 s  published 8
+kawasaki-ninja-zx-10r-2021           braked  1305/1300  rpm  0-100   3.35 s  published 3
+bmw-s-1000-rr-2019                   braked  1546/1300  rpm  0-100   2.99 s  published 3.1
+suzuki-hayabusa-gen3                 braked  1192/1200  rpm  0-100   2.80 s  published 3.2
+chevrolet-corvette-c8-stingray-lt2   braked   716/700   rpm  0-100   3.37 s  published 2.9
+dodge-challenger-scat-pack-392       braked   672/650   rpm  0-100   4.89 s  published 4.4
+bmw-m3-e92-s65                       braked   941/850   rpm  0-100   4.33 s  published 4.8
+mclaren-720s-m840t                   braked   917/900   rpm  0-100   2.86 s  published 2.9
+bugatti-veyron-w16                   braked   813/800   rpm  0-100   2.31 s  published 2.5
+pagani-zonda-f-m297                  braked   758/800   rpm  0-100   2.84 s  published 3.6
+mecachrome-v634t-f2                  braked  1971/2000  rpm  0-100   2.61 s  published 2.9
+mecachrome-v634-f3                   braked  2402/2500  rpm  0-100   2.59 s  published 3
+mercedes-amg-gt3-m159                braked  1013/1000  rpm  0-100   2.54 s  published 3
+porsche-911-gt3-r-992                braked   974/1000  rpm  0-100   2.69 s  published 3.3
+abarth-f4-t421                       braked  1546/1500  rpm  0-100   3.53 s  published 4
+oreca-07-gk428                       braked  3365/3500  rpm  0-100   3.01 s  published 3
+porsche-963-9rd                      braked  2523/2500  rpm  0-100   2.49 s  published 2.7
+koenigsegg-agera-rs                  braked  1025/1100  rpm  0-100   2.94 s  published 2.8
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 228781.8224
+
+✖ failing tests:
+
+test at test\acceptance\catalogue.test.js:12:1
+✖ catalogue: every engine builds, idles and survives full throttle (119713.8079ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'dodge-challenger-srt-hellcat: torque 1125 N·m at 4000 rpm for 881 rated',
+  +   'chevrolet-camaro-zl1-lt4: torque 998 N·m at 3600 rpm for 881 rated',
+  +   'ducati-panigale-1199-superquadro: 120 kW at 10750 rpm for 145 rated',
+  +   'subaru-wrx-fa24f: torque 406 N·m at 2000 rpm for 350 rated',
+  +   'kawasaki-ninja-zx-10r-2021: 133 kW at 13200 rpm for 149.3 rated',
+  +   'porsche-963-9rd: torque 727 N·m at 6500 rpm for 640 rated'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (scratch/snap-w2b\test\acceptance\catalogue.test.js:34:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test\acceptance\catalogue.test.js:46:1
+✖ catalogue: every car holds on the brake and launches (109055.1547ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'alfa-giulia-quadrifoglio-690t: 730 rpm on the brake for an idle of 950',
+  +   'chevrolet-corvette-c6-z06-ls7: 514 rpm on the brake for an idle of 650'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (scratch/snap-w2b\test\acceptance\catalogue.test.js:67:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

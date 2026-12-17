@@ -1,0 +1,61 @@
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (20090.7583ms)
+✖ 8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle (3915.939ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24520.7401
+
+✖ failing tests:
+
+test at test\acceptance\drive.test.js:301:1
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (20090.7583ms)
+  AssertionError [ERR_ASSERTION]: 8 check(s) failed:
+    - test-v8 1 -> 2 at 64 km/h: the sound comes back 7.7 dB above the level before and after
+    - test-v8 2 -> 3 at 100 km/h: the sound comes back 4.9 dB above the level before and after
+    - test-v8 3 -> 4 at 151 km/h: the sound comes back 5.8 dB above the level before and after
+    - test-v8-dct 1 -> 2 at 64 km/h: the sound comes back 5.8 dB above the level before and after
+    - test-v8-dct 2 -> 3 at 100 km/h: the sound comes back 8.5 dB above the level before and after
+    - test-v8-dct 3 -> 4 at 151 km/h: the sound comes back 8.7 dB above the level before and after
+    - test-v8-manual 2 -> 3 at 100 km/h: the sound comes back 5.2 dB above the level before and after
+    - test-i4 launch: level strays 8.5 dB from its 140 ms median (4.8 dB with traction control off)
+      at Object.done (scratch/bdiag\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\drive.test.js:350:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\acceptance\drive.test.js:356:1
+✖ 8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle (3915.939ms)
+  AssertionError [ERR_ASSERTION]: 5 check(s) failed:
+    - 1 -> 2 at 127 km/h: the cut is 7.8 dB louder than the pull before it (64 ms)
+    - 2 -> 3 at 162 km/h: the cut is 8.4 dB louder than the pull before it (64 ms)
+    - 3 -> 4 at 202 km/h: the cut is 7.9 dB louder than the pull before it (64 ms)
+    - 3 -> 4 at 202 km/h: the sound comes back 5.0 dB above the level before and after
+    - overrun at 12798 rpm: exhaust 3.7 dB against full throttle at 13844 rpm (at least 6 dB under)
+      at Object.done (scratch/bdiag\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/bdiag\test\acceptance\drive.test.js:381:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

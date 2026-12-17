@@ -1,0 +1,25 @@
+kawasaki-ninja-h2 @13000 holdBw 80 | exhaust pipes 20.68 L + volumes 0.00 L | tips 1
+  pipes: ex:pri0:0.3701:0.0288:370mm/29k0.92 ex:pri1:0.3609:0.0288:361mm/29k0.92 ex:pri2:0.3707:0.0288:371mm/29k0.92 ex:pri3:0.3654:0.0288:365mm/29k0.92 ex:coll0:0.2500:0.0624:250mm/62k0.85 ex:t0:0pipe:0.1560:0.0624:156mm/62k0.85 ex:t0:2pipe:0.3640:0.0624:364mm/62k0.72 ex:t0:3resonator:0.3500:0.1373:350mm/137k0.60 ex:t0:4pipe:0.3900:0.0624:390mm/62k0.60 ex:t0:5muffler:c1:0.5600:0.1248:560mm/125k0.50 ex:t0:5muffler:bt:0.3000:0.0624:300mm/62k0.50 ex:t0:5muffler:c2:0.2240:0.1248:224mm/125k0.50 ex:t0:6pipe:0.1560:0.0624:156mm/62k0.42
+  tip pipe pK 0.420  tRadRef 700
+  firing             VALVES sum m_out peak 305 g/s H1-4 65.0 / 21.2 / 4.5 / 10.0 g/s
+  firing             ff 433 Hz | tip flow mean 198 peak 209 min 185 g/s | H1-4 11.6 / 3.5 / 0.5 / 1.7 g/s | src rms 13.1 dB H1-4 11.5 / 13.4 / -8.1 / 5.8 dB | Tport 1373 rpm 13021
+  fire 0 t=  9ms rpm 12996 | Tgas-out 1396 K | Tport=egt 1374 | tip pT 747 oeTk 1.067 | m_out 175 g/s Q 370 L/s flush 55.9 ms | tip flow peak 208 g/s | src 13.1 dB
+  fire 1 t= 18ms rpm 13009 | Tgas-out 1370 K | Tport=egt 1374 | tip pT 747 oeTk 1.067 | m_out 171 g/s Q 362 L/s flush 57.2 ms | tip flow peak 208 g/s | src 12.9 dB
+  cut 0 t=  9ms rpm 12923 | Tgas-out 789 K | Tport=egt 1369 | tip pT 739 oeTk 1.056 | m_out 143 g/s Q 299 L/s flush 69.1 ms | tip flow peak 210 g/s | src 12.6 dB
+  cut 1 t= 18ms rpm 12874 | Tgas-out 471 K | Tport=egt 1347 | tip pT 701 oeTk 1.002 | m_out 136 g/s Q 270 L/s flush 76.5 ms | tip flow peak 214 g/s | src 18.9 dB
+  cut 2 t= 28ms rpm 12891 | Tgas-out 457 K | Tport=egt 1324 | tip pT 664 oeTk 0.949 | m_out 163 g/s Q 307 L/s flush 67.4 ms | tip flow peak 221 g/s | src 20.6 dB
+  cut 3 t= 37ms rpm 12867 | Tgas-out 467 K | Tport=egt 1301 | tip pT 631 oeTk 0.902 | m_out 146 g/s Q 260 L/s flush 79.4 ms | tip flow peak 221 g/s | src 20.5 dB
+  cut 4 t= 46ms rpm 12902 | Tgas-out 466 K | Tport=egt 1279 | tip pT 602 oeTk 0.861 | m_out 166 g/s Q 283 L/s flush 73.0 ms | tip flow peak 221 g/s | src 20.3 dB
+  cut 5 t= 55ms rpm 12878 | Tgas-out 463 K | Tport=egt 1257 | tip pT 576 oeTk 0.824 | m_out 163 g/s Q 266 L/s flush 77.8 ms | tip flow peak 218 g/s | src 18.3 dB
+  cut 6 t= 65ms rpm 12909 | Tgas-out 456 K | Tport=egt 1236 | tip pT 553 oeTk 0.790 | m_out 156 g/s Q 245 L/s flush 84.3 ms | tip flow peak 221 g/s | src 18.4 dB
+  cut 7 t= 74ms rpm 12898 | Tgas-out 449 K | Tport=egt 1215 | tip pT 532 oeTk 0.760 | m_out 175 g/s Q 264 L/s flush 78.3 ms | tip flow peak 219 g/s | src 17.8 dB
+  cut 8 t= 83ms rpm 12910 | Tgas-out 438 K | Tport=egt 1195 | tip pT 513 oeTk 0.732 | m_out 142 g/s Q 207 L/s flush 100.0 ms | tip flow peak 217 g/s | src 16.3 dB
+  cut 9 t= 92ms rpm 12917 | Tgas-out 430 K | Tport=egt 1175 | tip pT 495 oeTk 0.707 | m_out 172 g/s Q 242 L/s flush 85.5 ms | tip flow peak 213 g/s | src 15.3 dB
+  cut10 t=102ms rpm 12905 | Tgas-out 414 K | Tport=egt 1155 | tip pT 479 oeTk 0.684 | m_out 142 g/s Q 192 L/s flush 107.6 ms | tip flow peak 209 g/s | src 13.4 dB
+  cut 100-175ms      VALVES sum m_out peak 379 g/s H1-4 106.8 / 20.6 / 7.2 / 1.2 g/s
+  cut 100-175ms      ff 433 Hz | tip flow mean 186 peak 205 min 169 g/s | H1-4 2.2 / 1.3 / 0.3 / 0.9 g/s | src rms 7.7 dB H1-4 1.4 / -14.2 / -12.3 / -37.2 dB | Tport 974 rpm 12957
+  cut settled 1.2s   VALVES sum m_out peak 360 g/s H1-4 155.4 / 48.0 / 11.7 / 2.4 g/s
+  cut settled 1.2s   ff 433 Hz | tip flow mean 171 peak 194 min 132 g/s | H1-4 22.6 / 7.0 / 1.5 / 0.9 g/s | src rms 13.3 dB H1-4 14.7 / 10.8 / -1.5 / -21.4 dB | Tport 428 rpm 12985
+  motored/firing tip flow H1-4 dB: early -14.2 / -8.3 / -5.8 / -5.9 | settled 5.8 / 6.1 / 9.2 / -5.8
+  motored/firing valve flow H1-4 dB: early 4.3 / -0.3 / 4.1 / -18.2 | settled 7.6 / 7.1 / 8.4 / -12.4
+  motored/firing radiated src rms dB: early -5.4 settled 0.2

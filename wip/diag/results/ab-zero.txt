@@ -1,0 +1,44 @@
+✔ 8d. shifts: each upshift drops the revs by the ratio step and pauses the thrust (1485.4155ms)
+✔ 8d2. automatic mode downshifts when slowing and kicks down on full throttle: test-i4 (2269.1574ms)
+✔ 8d2. automatic mode downshifts when slowing and kicks down on full throttle: test-v8 (2712.9146ms)
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (16877.5474ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23669.3706
+
+✖ failing tests:
+
+test at test\acceptance\drive.test.js:301:1
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (16877.5474ms)
+  AssertionError [ERR_ASSERTION]: 9 check(s) failed:
+    - test-v8 1 -> 2 at 64 km/h: the sound comes back 4.4 dB above the level before and after
+    - test-v8 1 -> 2 at 64 km/h: tyre slip 0.08 -> 0.16 during the handover
+    - test-v8-dct 1 -> 2 at 64 km/h: the sound comes back 5.0 dB above the level before and after
+    - test-v8-dct 1 -> 2 at 64 km/h: tyre slip 0.08 -> 0.34 during the handover
+    - test-v8-dct 2 -> 3 at 100 km/h: the sound comes back 4.2 dB above the level before and after
+    - test-v8-dct 3 -> 4 at 151 km/h: the sound comes back 6.6 dB above the level before and after
+    - test-v8-manual 2 -> 3 at 100 km/h: the sound comes back 8.0 dB above the level before and after
+    - test-i4 launch: level strays 7.8 dB from its 140 ms median (5.7 dB with traction control off)
+    - test-i4 2 -> 3 at 92 km/h: the sound comes back 4.2 dB above the level before and after
+      at Object.done (scratch/snap-ab-zero\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/snap-ab-zero\test\acceptance\drive.test.js:350:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at node:internal/test_runner/test:1052:31
+      at node:internal/process/task_queues:150:7
+      at AsyncResource.runInAsyncScope (node:async_hooks:228:14)
+      at AsyncResource.runMicrotask (node:internal/process/task_queues:147:8) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

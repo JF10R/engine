@@ -33,8 +33,12 @@ function esConst(ES) {
     tPortStart: 700, tPortTau: 0.3, tCylPortTau: 0.02,
     kPrimary: 0.92, kCollector: 0.85, kAfterCat: 0.72, kMid: 0.60, kMuffler: 0.50, kTip: 0.42,
     // §10 elements
-    catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, mufLen1: 0.45, mufLen2: 0.28, mufDia: 3.4, mufGain: 0.88, mufFc: 3500, baffleLen: 0.10, baffleCd: 1.0,
-    boxLen: 0.30, filterGain: 0.8, filterFc: 2500, absLen: 0.5, absGain: 0.8, absFc: 2500,
+    // mufDia was 3.4 (3.4·d chamber = low-pass, knee near 100 Hz: stock 31-38 dB under straight); mufLen1 0.45, baffleLen 0.10
+    // were raised so the note rises with revs; absGain was 0.8 (sport line too close to straight). docs/rapports/noyau-echappement-diag.md
+    catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, mufLen1: 0.7, mufLen2: 0.28, mufDia: 2.0, mufGain: 0.88, mufFc: 3500, baffleLen: 0.30, baffleCd: 1.0,
+    boxLen: 0.30, filterGain: 0.8, filterFc: 2500, absLen: 0.5, absGain: 0.6, absFc: 2500,
+    // spec.exhaust.factory, stock line only: factors on the chambered muffler's [chamber dia, chamber lengths, gain, fc, baffle Cd]
+    factoryMuf: { quiet: [1.2, 1.15, 0.92, 0.8, 0.9], standard: [1, 1, 1, 1, 1], sport: [0.75, 0.85, 1.13, 1.7, 1.25] },
     // §9 throttle in a runner (between two pipes of one section): full-open CdA = thrRunFull x runner area; position of the
     // individual throttles along the runner, fraction of its length from the box
     thrRunFull: 3, thrPosIndiv: 0.35,
@@ -42,6 +46,8 @@ function esConst(ES) {
     // §13 noise and radiation
     nzEx: 0.03, nzIn: 0.015, nzThrottle: 0.01, nzFc: 4000, nzThrottleFc: 4000, nzHp: 300,
     jetK: 0.03, jetLo: 500, jetHi: 5000,
+    // exhaust tip radiates rho0*dQ/dt = (T/T0)*dm/dt; the level stays calibrated at tRadRef (K), a firing tip near wide open
+    tRadRef: 700,
     mechGain: 2e-9, mechF: [700, 1400, 2600], mechQ: [4, 5, 6], clickGain: 10, injGain: 6.7, sheetGain: 0.0005, sheetFc: 1200,
     outHp: 12, fadeOut: 0.03, fadeIn: 0.06, swapSettle: 0.04, flowTau: 0.3, rmsTau: 0.1, envAtt: 0.06, envRel: 0.3, gainSmooth: 0.02
   };

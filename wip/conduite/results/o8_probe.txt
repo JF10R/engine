@@ -1,0 +1,37 @@
+PROBE test-v8 gap -4.2 t 1.035 rpm 2528 gear 1 thr 0.14 tcs true cut false lev -33 -31 -34 -30 -35 -31 -30 -34 -29
+PROBE test-v8-dct gap 11.4 t 0.853 rpm 3565 gear 1 thr 0.19 tcs true cut false lev -31 -31 -31 -25 -20 -27 -33 -32 -32
+PROBE test-v8-manual gap 11.4 t 0.853 rpm 3565 gear 1 thr 0.19 tcs true cut false lev -31 -31 -31 -25 -20 -27 -33 -32 -32
+PROBE test-i4 gap -2.4 t 2.795 rpm 5946 gear 1 thr 0.54 tcs true cut false lev -29 -27 -30 -26 -29 -26 -28 -26 -28
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (15425.492ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15697.7015
+
+✖ failing tests:
+
+test at test\acceptance\drive.test.js:301:1
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (15425.492ms)
+  AssertionError [ERR_ASSERTION]: 5 check(s) failed:
+    - test-v8-dct launch: level strays 11.4 dB from its 140 ms median (5.1 dB with traction control off)
+    - test-v8-manual launch: level strays 11.4 dB from its 140 ms median (5.1 dB with traction control off)
+    - test-v8-manual 1 -> 2 at 64 km/h: the sound comes back 4.2 dB above the level before and after
+    - test-i4 2 -> 3 at 92 km/h: the sound comes back 4.1 dB above the level before and after
+    - test-v8-lc off the brake: level strays 11.2 dB from its 140 ms median (5.1 dB from rest with traction control off)
+      at Object.done (scratch/conduite\banc5\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/conduite\banc5\test\acceptance\drive.test.js:351:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

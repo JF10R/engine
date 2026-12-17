@@ -1,0 +1,35 @@
+tree scratch/snap-w2b  features {"induction":true,"drive":true}
+
+abarth-f4-t421: 6 ratios 2.75 2 1.55 1.25 1.04 0.88 final 3.5 quickshift none  inertia default
+  0-100 3.71 s | max 228 km/h | end: gear 6 at 6666 rpm, 228 km/h | peak rpm 6801
+  1->2 at 2.38 s 69 km/h: shifting 96 ms, pull back after 96 ms | rpm 6601 -> 5170 | g before 0.78 min 0.79 | cut rows 0/9 | level strays 2.1 dB (steady before: 1.3)
+  2->3 at 3.50 s 95 km/h: shifting 96 ms, pull back after 96 ms | rpm 6639 -> 5292 | g before 0.58 min 0.58 | cut rows 0/9 | level strays 2.0 dB (steady before: 1.2)
+  3->4 at 5.16 s 125 km/h: shifting 85 ms, pull back after 85 ms | rpm 6627 -> 5460 | g before 0.42 min 0.43 | cut rows 0/8 | level strays 1.8 dB (steady before: 1.7)
+  4->5 at 7.66 s 156 km/h: shifting 96 ms, pull back after 128 ms | rpm 6650 -> 5504 | g before 0.30 min 0.25 | cut rows 0/9 | level strays 2.1 dB (steady before: 1.2)
+  5->6 at 11.67 s 188 km/h: shifting 96 ms, pull back after 149 ms | rpm 6657 -> 5584 | g before 0.18 min 0.14 | cut rows 0/9 | level strays 1.5 dB (steady before: 1.8)
+
+koenigsegg-agera-rs: 7 ratios 3.13 2.1 1.52 1.17 0.94 0.78 0.68 final 3.364 quickshift none  inertia default
+  0-100 3.00 s | max 439 km/h | end: gear 7 at 7795 rpm, 439 km/h | peak rpm 8103
+  1->2 at 2.78 s 92 km/h: shifting 117 ms, pull back after 117 ms | rpm 8061 -> 5655 | g before 1.08 min 0.99 | cut rows 0/11 | level strays 1.6 dB (steady before: 1.1)
+  2->3 at 4.00 s 139 km/h: shifting 96 ms, pull back after 149 ms | rpm 8084 -> 5890 | g before 1.10 min 0.72 | cut rows 0/9 | level strays 1.9 dB (steady before: 1.0)
+  3->4 at 5.71 s 196 km/h: shifting 96 ms, pull back after 128 ms | rpm 8098 -> 6170 | g before 0.80 min 0.44 | cut rows 0/9 | level strays 1.4 dB (steady before: 1.5)
+  4->5 at 8.39 s 259 km/h: shifting 96 ms, pull back after 139 ms | rpm 8095 -> 6408 | g before 0.55 min 0.22 | cut rows 0/9 | level strays 1.1 dB (steady before: 1.3)
+  5->6 at 12.85 s 326 km/h: shifting 96 ms, pull back after 139 ms | rpm 8095 -> 6634 | g before 0.33 min 0.02 | cut rows 0/9 | level strays 1.1 dB (steady before: 1.3)
+  6->7 at 22.35 s 396 km/h: shifting 96 ms, pull back after 149 ms | rpm 8098 -> 7017 | g before 0.12 min -0.18 | cut rows 0/9 | level strays 1.2 dB (steady before: 1.1)
+
+oreca-07-gk428: 6 ratios 2.6 1.95 1.58 1.33 1.17 1.05 final 4.53 quickshift none  inertia default
+  0-100 3.18 s | max 306 km/h | end: gear 6 at 8993 rpm, 306 km/h | peak rpm 9001
+  1->2 at 3.61 s 116 km/h: shifting 96 ms, pull back after 96 ms | rpm 8841 -> 7009 | g before 1.01 min 1.05 | cut rows 0/9 | level strays 3.4 dB (steady before: 2.1)
+  2->3 at 4.95 s 157 km/h: shifting 96 ms, pull back after 96 ms | rpm 8842 -> 7356 | g before 0.76 min 0.76 | cut rows 0/9 | level strays 3.9 dB (steady before: 2.3)
+  3->4 at 6.65 s 196 km/h: shifting 96 ms, pull back after 128 ms | rpm 8844 -> 7544 | g before 0.57 min 0.51 | cut rows 0/9 | level strays 3.0 dB (steady before: 2.0)
+  4->5 at 8.94 s 235 km/h: shifting 85 ms, pull back after 128 ms | rpm 8852 -> 7735 | g before 0.41 min 0.31 | cut rows 0/8 | level strays 2.6 dB (steady before: 1.7)
+  5->6 at 11.73 s 269 km/h: shifting 85 ms, pull back after 128 ms | rpm 8851 -> 7875 | g before 0.28 min 0.15 | cut rows 0/8 | level strays 2.6 dB (steady before: 1.9)
+
+porsche-963-9rd: 7 ratios 2.8 2.15 1.74 1.45 1.24 1.12 1.07 final 4.5 quickshift none  inertia default
+  0-100 2.65 s | max 317 km/h | end: gear 7 at 8878 rpm, 317 km/h | peak rpm 9001
+  1->2 at 2.97 s 113 km/h: shifting 85 ms, pull back after 85 ms | rpm 8828 -> 7098 | g before 1.13 min 1.15 | cut rows 0/8 | level strays 0.9 dB (steady before: 0.7)
+  2->3 at 3.99 s 149 km/h: shifting 96 ms, pull back after 128 ms | rpm 8833 -> 7305 | g before 0.87 min 0.77 | cut rows 0/9 | level strays 1.2 dB (steady before: 1.1)
+  3->4 at 5.39 s 187 km/h: shifting 85 ms, pull back after 128 ms | rpm 8850 -> 7404 | g before 0.67 min 0.55 | cut rows 0/8 | level strays 1.3 dB (steady before: 1.0)
+  4->5 at 7.35 s 227 km/h: shifting 96 ms, pull back after 128 ms | rpm 8836 -> 7549 | g before 0.49 min 0.33 | cut rows 0/9 | level strays 0.8 dB (steady before: 0.8)
+  5->6 at 10.23 s 267 km/h: shifting 85 ms, pull back after 128 ms | rpm 8849 -> 7903 | g before 0.32 min 0.08 | cut rows 0/8 | level strays 0.9 dB (steady before: 1.0)
+  6->7 at 13.46 s 297 km/h: shifting 96 ms, pull back after 149 ms | rpm 8842 -> 8409 | g before 0.21 min -0.14 | cut rows 0/9 | level strays 1.6 dB (steady before: 0.6)

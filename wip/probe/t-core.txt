@@ -1,0 +1,220 @@
+✔ build: reference speeds, inertia, size from the rated torque speed, derived boost (8.7614ms)
+✔ compressor map: PR_max(w) and no flow past it (0.4422ms)
+✔ turbine area: the turbo holds the target from x * m_nom, not below (1.3024ms)
+✔ shaft and wastegate: spools, holds the target, a big turbo is slower; speed floored and capped (1198.2995ms)
+✔ twin turbos differ by a few per cent (0.476ms)
+✔ whistle: shaft line follows the shaft, blade pass fades out between 8 and 16 kHz, silent at PR 1 (10.1803ms)
+✔ blowers: locked to the crank, sized by the target, lobe pulsation, torque to drive (2.6128ms)
+✔ per-sample calls allocate nothing (no GC while 2e6 samples run) (1054.0491ms)
+✔ telemetry reuses its array; induction is declared (0.4972ms)
+✖ NA engines render bit-identical audio to the stage 1 reference (1595.7846ms)
+✔ pipe delays a wave by L/c (3.9506ms)
+✔ junction conserves mass, with and without injection (0.9114ms)
+✔ open end reflects with sign inversion at low frequency, transmits at high frequency (5.1686ms)
+✔ volume between two orifices: equalises without overshoot (12.0378ms)
+✔ pipe between volume and open end: mean flow passes, network stays finite (17.1293ms)
+✔ orifice: zero flow at equal pressure, zero below CdA threshold (1.1439ms)
+✔ orifice: monotonic in pressure difference (2.7008ms)
+✔ orifice: antisymmetric under side swap (0.2367ms)
+✔ orifice: returned flow satisfies the implicit equation (sub- and supersonic) (0.2501ms)
+✔ orifice: continuous across the choke boundary (3.6807ms)
+✔ orifice: finite for extreme and degenerate ports (0.2141ms)
+✔ buildConfig rejects bad input with a clear Error (2.7072ms)
+✔ cfg survives a JSON round trip; same seed gives the same samples (301.9624ms)
+✖ worklet-style load (part sources via toString, as host.js builds them) gives the same samples (5.2894ms)
+✔ 128-sample and 4096-sample blocks give identical output (178.6534ms)
+✔ 44.1 kHz: idle, full throttle, engine off stay finite and bounded (612.0916ms)
+✔ idle holds, telemetry object is reused (643.4324ms)
+✔ reconfigure keeps speed and has no click (identical and changed configs) (1054.0889ms)
+✔ buildVehicle: derived values follow the spec formulas (4.2107ms)
+✔ buildVehicle: tune.vehicle overrides, generic saloon, missing geometry (0.3816ms)
+✔ buildVehicle: invalid input throws a clear French message (1.1604ms)
+✔ locked gear: engine speed equals road speed times the ratio (3983.6396ms)
+ℹ toyota-camry-a25a: full throttle 5962 locked samples, engine vs wheel 0.08 %, tyre slip up to 13.0 %; light throttle 305 samples, engine vs road 0.57 % (8a filter: 0.57 %)
+ℹ mercedes-c63-amg-edition-507: full throttle 5218 locked samples, engine vs wheel 0.71 %, tyre slip up to 12.4 %; light throttle 349 samples, engine vs road 0.80 % (8a filter: 0.80 %)
+ℹ ferrari-458-italia-f136fb: full throttle 6191 locked samples, engine vs wheel 0.04 %, tyre slip up to 9.8 %; light throttle 327 samples, engine vs road 0.88 % (8a filter: 0.88 %)
+ℹ honda-s2000-ap1: full throttle 9788 locked samples, engine vs wheel 0.05 %, tyre slip up to 5.0 %; light throttle 320 samples, engine vs road 0.41 % (8a filter: 0.41 %)
+ℹ yamaha-yzf-r1-crossplane: full throttle 6538 locked samples, engine vs wheel 0.18 %, tyre slip up to 7.2 %; light throttle 326 samples, engine vs road 1.45 % (8a filter: 2.77 %)
+✔ locked first gear is numerically stable at 48 kHz (no clutch-torque chatter) (117.2199ms)
+✔ full-throttle start agrees with the quasi-static run of the same torque curve (80.1346ms)
+ℹ toyota-camry-a25a: 0-100 7.75 s (quasi-static 7.42, 4.4 %), top 211.5 km/h (quasi-static 210.0, 0.7 %), gear changes over 20 s at top speed: 0, lowest rpm 635
+ℹ mercedes-c63-amg-edition-507: 0-100 3.92 s (quasi-static 3.81, 2.8 %), top 282.0 km/h (quasi-static 280.0, 0.7 %), gear changes over 20 s at top speed: 0, lowest rpm 750
+ℹ ferrari-458-italia-f136fb: 0-100 3.33 s (quasi-static 3.23, 3.2 %), top 324.7 km/h (quasi-static 331.4, -2.0 %), gear changes over 20 s at top speed: 0, lowest rpm 1000
+ℹ honda-s2000-ap1: 0-100 6.12 s (quasi-static 6.12, -0.0 %), top 261.8 km/h (quasi-static 264.6, -1.0 %), gear changes over 20 s at top speed: 0, lowest rpm 900
+ℹ yamaha-yzf-r1-crossplane: 0-100 2.85 s (quasi-static 2.78, 2.4 %), top 297.7 km/h (quasi-static 300.2, -0.8 %), gear changes over 20 s at top speed: 0, lowest rpm 1300
+✔ traction: thrust never beats the tyres; traction control tames a powerful rear-drive car (49.7989ms)
+ℹ toyota-camry-a25a: peak 0.488 g, tyre limit 0.508 g
+ℹ mercedes-c63-amg-edition-507: peak 0.806 g, tyre limit 0.831 g
+ℹ ferrari-458-italia-f136fb: peak 0.955 g, tyre limit 0.982 g
+ℹ honda-s2000-ap1: peak 0.660 g, tyre limit 0.892 g
+ℹ yamaha-yzf-r1-crossplane: peak 1.105 g, tyre limit 1.167 g
+ℹ C63 without traction control: max slip 5.12, max rpm 7250 (redline 7250)
+ℹ C63 with traction control: max slip 0.12, 0.00 s above 0.25, mean slip while active 0.086
+✔ upshifts drop the engine speed by the ratio step (2.4992ms)
+ℹ toyota-camry-a25a: 6 upshifts, worst drop error 2.2 %
+ℹ mercedes-c63-amg-edition-507: 6 upshifts, worst drop error 2.5 %
+ℹ ferrari-458-italia-f136fb: 6 upshifts, worst drop error 2.5 %
+ℹ honda-s2000-ap1: 5 upshifts, worst drop error 4.1 %
+ℹ yamaha-yzf-r1-crossplane: 5 upshifts, worst drop error 0.9 %
+✔ thrust interruption per gearbox type: manual 0.35 s, automatic 0.25 s, dual clutch 0.09 s (1129.2661ms)
+ℹ honda-s2000-ap1 (manual): shift 0.350 s, longest thrust hole (< 30 % of before) 0.182 s
+ℹ honda-s2000-ap1 (manual): shift 0.350 s, longest thrust hole (< 30 % of before) 0.182 s
+ℹ honda-s2000-ap1 (manual): shift 0.350 s, longest thrust hole (< 30 % of before) 0.181 s
+ℹ honda-s2000-ap1 (manual): shift 0.350 s, longest thrust hole (< 30 % of before) 0.179 s
+ℹ toyota-camry-a25a (auto): shift 0.250 s, longest thrust hole (< 30 % of before) 0.000 s, retard
+ℹ toyota-camry-a25a (auto): shift 0.250 s, longest thrust hole (< 30 % of before) 0.000 s, retard
+ℹ toyota-camry-a25a (auto): shift 0.250 s, longest thrust hole (< 30 % of before) 0.000 s, retard
+ℹ ferrari-458-italia-f136fb (dct): shift 0.090 s, longest thrust hole (< 30 % of before) 0.000 s, retard
+ℹ ferrari-458-italia-f136fb (dct): shift 0.090 s, longest thrust hole (< 30 % of before) 0.014 s, retard
+ℹ ferrari-458-italia-f136fb (dct): shift 0.090 s, longest thrust hole (< 30 % of before) 0.008 s, retard
+ℹ ferrari-458-italia-f136fb (dct): shift 0.090 s, longest thrust hole (< 30 % of before) 0.009 s, retard
+ℹ ferrari-458-italia-f136fb (dct): shift 0.090 s, longest thrust hole (< 30 % of before) 0.014 s, retard
+ℹ ferrari-458-italia-f136fb (dct): shift 0.090 s, longest thrust hole (< 30 % of before) 0.016 s, retard
+✔ automatic mode downshifts progressively when braking and kicks down on full throttle: toyota-camry-a25a (305.4895ms)
+ℹ toyota-camry-a25a: cruise gear 5 at 3452 rpm, kick-down to 3 after 0.01 s, peak 6067 rpm
+ℹ toyota-camry-a25a: braking 120 → 15 km/h: 2 downshifts, lowest gear 1, lowest rpm 845
+✔ automatic mode downshifts progressively when braking and kicks down on full throttle: mercedes-c63-amg-edition-507 (228.1253ms)
+ℹ mercedes-c63-amg-edition-507: cruise gear 5 at 3085 rpm, kick-down to 3 after 0.01 s, peak 7033 rpm
+ℹ mercedes-c63-amg-edition-507: braking 120 → 15 km/h: 3 downshifts, lowest gear 1, lowest rpm 1012
+✔ automatic mode downshifts progressively when braking and kicks down on full throttle: ferrari-458-italia-f136fb (172.461ms)
+ℹ ferrari-458-italia-f136fb: cruise gear 6 at 4203 rpm, kick-down to 4 after 0.01 s, peak 7849 rpm
+ℹ ferrari-458-italia-f136fb: braking 120 → 15 km/h: 3 downshifts, lowest gear 1, lowest rpm 1539
+✔ automatic mode downshifts progressively when braking and kicks down on full throttle: honda-s2000-ap1 (249.5705ms)
+ℹ honda-s2000-ap1: cruise gear 5 at 4888 rpm, kick-down to 3 after 0.01 s, peak 8114 rpm
+ℹ honda-s2000-ap1: braking 120 → 15 km/h: 2 downshifts, lowest gear 1, lowest rpm 1247
+✔ manual mode follows gearReq and refuses a downshift that would over-rev (236.789ms)
+✔ standstill: a manual does not creep, an automatic creeps and is held by the brake (377.7297ms)
+ℹ toyota-camry-a25a: creeps at 5.2 km/h after 5 s; braked: 0.00 km/h at 650 rpm
+ℹ dodge-challenger-srt-hellcat: creeps at 7.4 km/h after 5 s; braked: 0.00 km/h at 700 rpm
+✔ brake and gas together hold the launch speed; releasing the brake launches (436.627ms)
+ℹ honda-s2000-ap1: held at 4350 rpm (N_L 4350), 51 km/h 2.5 s after release
+ℹ ferrari-458-italia-f136fb: held at 4350 rpm (N_L 4350), 79 km/h 2.5 s after release
+ℹ yamaha-yzf-r1-crossplane: held at 6488 rpm (N_L 6488), 89 km/h 2.5 s after release
+ℹ mercedes-c63-amg-edition-507: held at 3563 rpm (N_L 3563), 68 km/h 2.5 s after release
+ℹ dodge-challenger-srt-hellcat: held at 1700 rpm (N_L 3090), 65 km/h 2.5 s after release
+✔ speed governor holds limiter_kmh; tune.vehicle.limiter false removes it (2250.089ms)
+ℹ mercedes-c63-amg-edition-507 governed at 280: peak 282.3 km/h, 280.0 to 280.0 over the last 4 s
+ℹ honda-s2000-ap1 governed at 120: peak 121.7 km/h, 120.0 to 120.0 over the last 4 s
+ℹ yamaha-yzf-r1-crossplane governed at 250: peak 252.5 km/h, 250.0 to 250.0 over the last 4 s
+ℹ C63 without governor: 329.4 km/h (quasi-static 331.4)
+✔ brakes and engine braking: about 1 g, gentle lift-off, never reverses (597.7787ms)
+ℹ toyota-camry-a25a: lift-off -0.059 g, full braking -1.05 g (grip 1)
+ℹ mercedes-c63-amg-edition-507: lift-off -0.093 g, full braking -1.35 g (grip 1.3)
+ℹ honda-s2000-ap1: lift-off -0.099 g, full braking -1.28 g (grip 1.3)
+ℹ yamaha-yzf-r1-crossplane: lift-off -0.167 g, full braking -1.26 g (grip 1.3)
+✔ timers, runReset and reconfigure (91.968ms)
+✔ run clock: starts at the press, not at the reset; a creep keeps it armed and gives a rolling start (652.0709ms)
+✔ run clock: a brake-held start counts from the release; the next run re-arms at rest and clears (643.7067ms)
+✔ run clock: 60 mph, 1/8, 1/4, 1/2 mile and mile in order, trap speed taken at the crossing (705.1162ms)
+✔ launch control: holds its rpm with the car still, then launches from it with the slip regulated (299.9039ms)
+ℹ ferrari-458-italia-f136fb: launch at 4500 rpm, lowest 4500 rpm in the first 0.3 s, slip in first gear mean 0.079 max 0.098, 79 km/h after 2.5 s
+ℹ mercedes-c63-amg-edition-507: launch at 3000 rpm, lowest 2989 rpm in the first 0.3 s, slip in first gear mean 0.091 max 0.128, 69 km/h after 2.5 s
+ℹ yamaha-yzf-r1-crossplane: launch at 9000 rpm, lowest 9000 rpm in the first 0.3 s, slip in first gear mean 0.077 max 0.101, 93 km/h after 2.5 s
+ℹ dodge-challenger-srt-hellcat: stall 1754 rpm, held at 1700..1700 rpm
+ℹ dodge-challenger-srt-hellcat: launch at 3000 rpm, lowest 1389 rpm in the first 0.3 s, slip in first gear mean 0.115 max 0.144, 68 km/h after 2.5 s
+ℹ dodge-challenger-srt-hellcat: stall 1754 rpm, held at 1399..1400 rpm
+ℹ dodge-challenger-srt-hellcat: launch at 1400 rpm, lowest 1260 rpm in the first 0.3 s, slip in first gear mean 0.125 max 0.157, 69 km/h after 2.5 s
+✔ launch control: a lift 0.4 s into a clutch launch lets the clutch slip, it never pushes (89.3241ms)
+ℹ ferrari-458-italia-f136fb: after the lift, slip max 0.073, acceleration max -0.013 g past 20 ms
+ℹ mercedes-c63-amg-edition-507: after the lift, slip max 0.074, acceleration max -0.013 g past 20 ms
+✔ launch control: absent from the vehicle, or not requested, changes nothing (397.4125ms)
+✔ coasting and braking downshifts (automatic, dual clutch): no lurch, engine on the new gear when the clutch closes (1471.5338ms)
+ℹ mercedes-c63-amg-edition-507 coasting: 2→1 at 15 km/h, -0.061 g before, peak -0.061 g (rise 0.000), settled -0.061 g, rpm 0.00 % off the gear
+ℹ mercedes-c63-amg-edition-507 coasting, requested: 4→3 at 91 km/h, -0.060 g before, peak -0.059 g (rise 0.000), settled -0.081 g, rpm 0.92 % off the gear
+ℹ mercedes-c63-amg-edition-507 coasting, requested: 3→2 at 86 km/h, -0.078 g before, peak -0.078 g (rise 0.000), settled -0.129 g, rpm 0.89 % off the gear
+ℹ mercedes-c63-amg-edition-507 braking: 3→2 at 51 km/h, -0.783 g before, peak -0.758 g (rise 0.025), settled -0.757 g, rpm 0.00 % off the gear
+ℹ mercedes-c63-amg-edition-507 braking: 2→1 at 31 km/h, -0.755 g before, peak -0.689 g (rise 0.066), settled -0.687 g, rpm 0.00 % off the gear
+ℹ ferrari-458-italia-f136fb coasting: 2→1 at 16 km/h, -0.070 g before, peak -0.070 g (rise 0.000), settled -0.085 g, rpm 0.01 % off the gear
+ℹ ferrari-458-italia-f136fb coasting, requested: 4→3 at 94 km/h, -0.083 g before, peak -0.083 g (rise 0.000), settled -0.107 g, rpm 0.90 % off the gear
+ℹ ferrari-458-italia-f136fb coasting, requested: 3→2 at 88 km/h, -0.102 g before, peak -0.102 g (rise 0.000), settled -0.148 g, rpm 0.86 % off the gear
+ℹ ferrari-458-italia-f136fb braking: 4→3 at 58 km/h, -0.788 g before, peak -0.773 g (rise 0.015), settled -0.773 g, rpm 0.00 % off the gear
+ℹ ferrari-458-italia-f136fb braking: 2→1 at 25 km/h, -0.742 g before, peak -0.672 g (rise 0.070), settled -0.677 g, rpm 0.01 % off the gear
+ℹ toyota-camry-a25a coasting, requested: 4→3 at 91 km/h, -0.044 g before, peak -0.044 g (rise 0.000), settled -0.053 g, rpm 0.01 % off the gear
+ℹ toyota-camry-a25a coasting, requested: 3→2 at 87 km/h, -0.052 g before, peak -0.052 g (rise 0.000), settled -0.083 g, rpm 0.94 % off the gear
+ℹ toyota-camry-a25a braking: 3→2 at 50 km/h, -0.606 g before, peak -0.594 g (rise 0.012), settled -0.593 g, rpm 0.00 % off the gear
+ℹ toyota-camry-a25a braking: 2→1 at 29 km/h, -0.590 g before, peak -0.544 g (rise 0.046), settled -0.543 g, rpm 0.01 % off the gear
+✔ stability: random driving inputs and an engine that is off keep every state finite (2490.0009ms)
+✔ traction: never a lift (pedal × scale >= 0.03), a slipping clutch within the grip, the manual gives the gas back over 0.12 s (328.0955ms)
+ℹ mercedes-c63-amg-edition-507: lowest scale 0.338, slipping clutch at 98 % of the grip, slip max 0.124
+ℹ ferrari-458-italia-f136fb: lowest scale 0.384, slipping clutch at 98 % of the grip, slip max 0.103
+ℹ honda-s2000-ap1: lowest scale 0.030, slipping clutch at 74 % of the grip, slip max 0.068, gas back over 0.119 s
+✔ quickshifter up: clutch closed, ignition cut, gas held, no thrust hole and no lurch (325.4978ms)
+ℹ catalogue Je: shift 0.250 s, clutch min 1.00, cut over the first 0.07 s true, lurch 0.045 g
+ℹ catalogue Je: shift 0.202 s, clutch min 1.00, cut over the first 0.07 s true, lurch 0.040 g
+ℹ Je 0.035: shift 0.088 s, clutch min 1.00, cut over the first 0.07 s true, lurch -0.003 g
+ℹ Je 0.035: shift 0.070 s, clutch min 1.00, cut over the first 0.07 s true, lurch -0.009 g
+ℹ plain: shift 0.389 s, lurch 0.115 g
+ℹ plain: shift 0.350 s, lurch 0.101 g
+ℹ 183 km/h: plain 7.35 s, quickshifter 6.75 s (catalogue Je), 5.71 s (Je 0.035); plain shifts 0.39, 0.35 s
+✔ quickshifter down: "updown" blips onto the gear with the clutch closed; "up" alone shifts down like the plain manual (738.9328ms)
+ℹ catalogue Je, brake 0: shift 0.200 s, clutch min 1.00, rpm 10144 for 10247 (1.0 %), decel -0.186 -> lowest -0.248, settled -0.206 g
+ℹ catalogue Je, brake 0.5: shift 0.180 s, clutch min 1.00, rpm 9626 for 9674 (0.5 %), decel -0.710 -> lowest -0.789, settled -0.673 g
+ℹ Je 0.035, brake 0: shift 0.102 s, clutch min 1.00, rpm 10043 for 10158 (1.1 %), decel -0.202 -> lowest -0.256, settled -0.232 g
+ℹ Je 0.035, brake 0.5: shift 0.098 s, clutch min 1.00, rpm 10010 for 10089 (0.8 %), decel -0.791 -> lowest -0.836, settled -0.783 g
+✔ quickshifter in manual mode: a requested upshift and an "updown" downshift under full throttle keep the clutch closed (570.8266ms)
+ℹ catalogue Je, up 2→3: shift 0.148 s (plain 0.351), clutch min 1.00, rpm 0.6 % off, accel 0.720 -> low 0.617 (plain -0.111), peak 0.756, settled 0.570 g
+ℹ catalogue Je, down 3→2: shift 0.137 s (plain 0.351), clutch min 1.00, rpm 0.0 % off, accel 0.575 -> low -0.138 (plain -0.325), peak 0.641, settled 0.719 g
+ℹ Je 0.035, up 2→3: shift 0.071 s (plain 0.351), clutch min 1.00, rpm 0.0 % off, accel 0.833 -> low 0.485 (plain -0.192), peak 0.833, settled 0.627 g
+ℹ Je 0.035, down 3→2: shift 0.048 s (plain 0.351), clutch min 1.00, rpm 0.0 % off, accel 0.635 -> low -0.035 (plain -0.198), peak 0.830, settled 0.833 g
+✔ cost: step() under 0.25 µs per call (catches a blow-up, not the machine load) (726.5714ms)
+ℹ step(): 99.1 ns per call (best of 7 runs of 960000 calls)
+✔ downforce: at 250 km/h it adds mu·Fd to the brakes and the traction limit to the drive; at rest it changes nothing; slick beats track (295.9681ms)
+ℹ drive at 250.0/250.1 km/h, gear 7/7, slip 0.13/0.14: 0.999 -> 1.600 g, gain 0.601 g, formula 0.606 g
+ℹ brakes at 246.1/245.7 km/h: -1.916 -> -2.652 g, gain 0.736 g, formula 0.748 g
+ℹ 458 after 1 s: track 30.3 km/h, slick 35.8 km/h
+ℹ tests 61
+ℹ suites 0
+ℹ pass 59
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20241.4539
+
+✖ failing tests:
+
+test at test\core\na-reference.test.js:9:1
+✖ NA engines render bit-identical audio to the stage 1 reference (1595.7846ms)
+  AssertionError [ERR_ASSERTION]: test-i4: NA output moved
+  + actual - expected
+  
+    {
+  +   L: 'e74a66563915365589bae4bda02c8648ad20411578c78071dbc36437981fe0c7',
+  +   R: '8c215ada0a95bd0bb746c4a46deab717971bfda29144859d15480ccac3210566',
+  +   peak: 0.12216778099536896,
+  -   L: '3d2c6839a7b15cc7b2b9c08ae26f3ac57995469c1d1be224defd17abe85778b9',
+  -   R: '301edaa27e78ebea91bddf7c2ec29adbc72a6bd43ab63b21faf38c1aacffa8d2',
+  -   peak: 0.11339212208986282,
+      samples: 96000
+    }
+  
+      at TestContext.<anonymous> (scratch/bdiag\test\core\na-reference.test.js:11:45)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { samples: 96000, L: 'e74a66563915365589bae4bda02c8648ad20411578c78071dbc36437981fe0c7', R: '8c215ada0a95bd0bb746c4a46deab717971bfda29144859d15480ccac3210566', peak: 0.12216778099536896 },
+    expected: { samples: 96000, L: '3d2c6839a7b15cc7b2b9c08ae26f3ac57995469c1d1be224defd17abe85778b9', R: '301edaa27e78ebea91bddf7c2ec29adbc72a6bd43ab63b21faf38c1aacffa8d2', peak: 0.11339212208986282 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test\core\sim.test.js:40:1
+✖ worklet-style load (part sources via toString, as host.js builds them) gives the same samples (5.2894ms)
+  evalmachine.<anonymous>:32
+      tPortStart: 700, tPortTau: 0.3, tLineTau: +(process.env.TLINE || 0.07), tCylPortTau: 0.02,
+                                                  ^
+  
+  ReferenceError: process is not defined
+      at Array.esConst (evalmachine.<anonymous>:32:49)
+      at esLoad (evalmachine.<anonymous>:2507:87)
+      at evalmachine.<anonymous>:2508:12
+      at Script.runInContext (node:vm:149:12)
+      at Object.runInContext (node:vm:301:6)
+      at TestContext.<anonymous> (scratch/bdiag\test\core\sim.test.js:45:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)

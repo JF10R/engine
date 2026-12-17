@@ -1,0 +1,29 @@
+✔ 9a. boost builds, holds its target and makes torque (2159.5201ms)
+✔ 9b. lag: boost takes time, a bigger turbo takes longer (2131.078ms)
+✔ 9c. turbo count and arrangement (2037.9546ms)
+✔ 9d. the turbo whistle follows the shaft, not the crank (1256.9729ms)
+✔ 9e. blow-off valve: a vent to atmosphere is heard on lift-off (1670.0454ms)
+✔ 9f. superchargers are locked to the crank and cost torque to drive (17506.4263ms)
+✔ 9g. boost pressure the catalogue does not confirm is derived from the rated torque (1057.9768ms)
+✔ 9h. level: a boosted engine is calibrated at settled boost, and the wildest tune does not clip (3271.5575ms)
+✔ 9i. induction is swapped on a running engine: no stall, no click, torque follows (2803.7668ms)
+✔ 9j. the turbine muffles the tailpipe: less level and less rasp per unit of air (1184.3865ms)
+ℹ level per unit of air: -52.0 dB without, -63.2 dB with the turbo; 1-4 kHz share -8.8 and -9.4 dB
+✔ 9k. a catalogue turbo without a size makes its boost where the maker puts the torque (6814.7593ms)
+✔ 9l. the Kawasaki H2: its blower whine stands out and stays locked to the crank (3301.6109ms)
+✔ 9m. the whistle keeps its place: silent at idle, discreet at full load, a vent no louder than the engine (21692.6346ms)
+ℹ front: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); light load: shaft at 581 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2743 Hz, the whistle's strongest line holds -18.9 dB of the signal and adds 0.1 dB(A)
+ℹ chase: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); light load: shaft at 581 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2743 Hz, the whistle's strongest line holds -18.6 dB of the signal and adds 0.1 dB(A)
+ℹ rear: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); light load: shaft at 581 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2743 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A)
+ℹ cabin: idle: shaft at 445 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); light load: shaft at 581 Hz, the whistle's strongest line holds -99.0 dB of the signal and adds 0.0 dB(A); full load: shaft at 2743 Hz, the whistle's strongest line holds -29.4 dB of the signal and adds 0.0 dB(A)
+ℹ lift-off, valve recirc: -19.7 dB(A) against full load, 4-10 kHz holds -18.2 dB
+ℹ lift-off, valve atmo: 7.1 dB(A) against full load, 4-10 kHz holds -3.4 dB
+ℹ lift-off, valve none: -0.5 dB(A) against full load, 4-10 kHz holds -17.7 dB
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67269.3229

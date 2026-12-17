@@ -1,0 +1,4 @@
+path: AudioWorklet (data:)
+posted: config,controls worklet text bytes 19620
+registered [ 'engine-proc-2' ] max 0.615 telemetry msgs 86 errors []
+last rpm 6694 running true

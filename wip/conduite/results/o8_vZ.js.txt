@@ -1,0 +1,36 @@
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (21820.1407ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22147.6122
+
+✖ failing tests:
+
+test at test\acceptance\drive.test.js:301:1
+✖ 8o. traction control, shifts and the speed governor leave no chop in the sound (21820.1407ms)
+  AssertionError [ERR_ASSERTION]: 8 check(s) failed:
+    - test-v8 1 -> 2 at 64 km/h: the sound comes back 4.4 dB above the level before and after
+    - test-v8 1 -> 2 at 64 km/h: tyre slip 0.08 -> 0.16 during the handover
+    - test-v8-dct 1 -> 2 at 64 km/h: the sound comes back 5.3 dB above the level before and after
+    - test-v8-dct 1 -> 2 at 64 km/h: tyre slip 0.08 -> 0.34 during the handover
+    - test-v8-dct 2 -> 3 at 100 km/h: the sound comes back 4.3 dB above the level before and after
+    - test-v8-dct 3 -> 4 at 151 km/h: the sound comes back 6.6 dB above the level before and after
+    - test-v8-manual 2 -> 3 at 100 km/h: the sound comes back 7.0 dB above the level before and after
+    - test-i4 launch: level strays 7.7 dB from its 140 ms median (5.7 dB with traction control off)
+      at Object.done (scratch/conduite\banc\test\acceptance\drive.test.js:186:107)
+      at TestContext.<anonymous> (scratch/conduite\banc\test\acceptance\drive.test.js:350:6)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

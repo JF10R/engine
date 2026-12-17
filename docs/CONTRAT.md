@@ -54,6 +54,7 @@ Simulateur de moteur dans le navigateur. Le son est une sortie du modèle physiq
   // arrangement: 'single' | 'twin-scroll' | 'parallel' | 'sequential' (v1 simulates twin-scroll as single, sequential as parallel)
   // or { type: 'supercharger', kind: 'roots' | 'twinscrew' | 'centrifugal', boost_kPa: 80 }
   exhaust: { layout: 'dual', headers: 'log', crossover: 'none' },   // layout: single|dual ; headers: log|equal|unequal|tri-y ; crossover: none|h|x
+  // exhaust.factory: 'quiet' | 'standard' | 'sport', optional: how loud the factory line is; absent = standard; acts on the stock variant only
   firingOrder: '1-2-3-4-5-6',
   rated: { power_kW: 272, power_rpm: 6000, torque_Nm: 510, torque_rpm: 1300 },
   sources: ['https://…'],

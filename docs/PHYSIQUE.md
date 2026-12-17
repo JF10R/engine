@@ -139,14 +139,15 @@ Mesuré (2026-12-16), pleine charge, papillons par cylindre contre plénum (plaf
 | `pipe` `{len, dia}` | tuyau |
 | `cat` `{flow}` | orifice `CdA = flow·A` entre deux tuyaux ; le tuyau aval perd 1,5 dB et passe-bas 3 kHz ⚙ |
 | `resonator` | chambre d'expansion : tuyau de 0,35 m et de diamètre 2,2 fois la ligne (les deux changements de section sont des jonctions) |
-| `muffler` `chambered` | 2 chambres d'expansion en guide d'onde : tuyaux de diamètre `3.4·d`, longs de 0,45 et 0,28 m × `clamp((Vd/2 L)^(1/3), 0.8, 1.5)`, gain 0,88 et passe-bas 3,5 kHz par traversée ; entre elles un tube de 0,10 m au diamètre de la ligne ⚙ |
-| `muffler` `absorptive` | tuyau de 0,5 m, gain 0,8 et passe-bas 2,5 kHz par traversée ⚙ |
+| `muffler` `chambered` | 2 chambres d'expansion en guide d'onde : tuyaux de diamètre `2.0·d`, longs de 0,7 et 0,28 m × `clamp((Vd/2 L)^(1/3), 0.8, 1.5)`, gain 0,88 et passe-bas 3,5 kHz par traversée ; entre elles un tube de 0,30 m au diamètre de la ligne ⚙. `spec.exhaust.factory` (`quiet` / `standard` / `sport`, absent = `standard`, variante `stock` seulement) multiplie [diamètre, longueurs, gain ≤ 1, passe-bas, Cd de chicane] par `K.factoryMuf` ⚙ |
+| `muffler` `absorptive` | tuyau de 0,5 m, gain 0,6 et passe-bas 2,5 kHz par traversée ⚙ |
 | `turbine` (§11) | orifice, avec la wastegate en parallèle |
 | `tip` | bout ouvert, source rayonnée |
 
 Règle (2026-12-16) : aucun volume localisé sur un chemin qui rayonne. Un volume isotherme est un passe-bas sans plancher : la ligne d'origine mesurée sortait 52 dB sous le tube droit et perdait 17 dB de 2000 à 6000 tr/min. Une chambre d'expansion a une atténuation bornée (15 dB au plus pour ce rapport de sections) et garde aux basses fréquences le passe-bas chambre + tuyau de sortie.
 Preuve : calcul par matrices de transfert, harmoniques d'allumage de 800 à 7000 tr/min : volumes −36 à −61 dB, chambres −20 à −30 dB sans pente avec le régime. Ne couvre pas : l'écoulement moyen, les ondes non planes.
 Cibles, en dB(A) (l'oreille entend mal le grave du ralenti, un niveau brut ne classe pas les sons) : ligne d'origine 12 à 32 dB(A) sous le tube droit à 30, 60 et 85 % du régime maxi ; elle gagne au moins 4 dB(A) entre 30 et 85 % à pleine charge. Mesuré (4 en ligne, souffle du papillon à 0,01) : 27, 27 et 27 dB(A) sous le tube droit, +10 dB(A) entre 30 et 85 %. À `2.6·d` et gain 0,93 : 20 et 24 dB(A), +6 : non retenu. La résistance linéaire en série est abandonnée.
+Lot échappement (2026-12-16, `docs/rapports/noyau-echappement-diag.md` et `noyau-echappement.md`) : à `3.4·d` (m = 11,6) les deux chambres et le tube de 0,10 m formaient un passe-bas coudé vers 100 Hz ; la ligne d'origine sortait 31 à 38 dB(A) sous le tube droit, la sortie à `0.9·d` d'une ligne 1,2 fois plus étroite soufflait à 169 m/s et le jet dominait. Corrigé : chambres à `2.0·d`, section d'origine ×1,2 comme sport et straight, sortie au diamètre de la ligne, absorbant à 0,6. Mesuré (porte 3d) : I4 stock 16,5 / 18,4 dB(A) sous le tube droit à 3000 / 5950 tr/min, +3,6 avec le régime (borne 4, rouge accepté) ; contre-pression au régime de puissance 14 à 27 kPa sur les 18 moteurs calés. Ne couvre pas : la source, qui ne monte pas avec le régime (tube droit +5,5 dB(A) seulement).
 
 Stock contre straight pipe : deux chaînes différentes sur le même moteur. `sim.reconfigure` ne reconstruit que ce qui a changé quand c'est possible.
 

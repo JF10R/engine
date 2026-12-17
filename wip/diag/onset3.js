@@ -1,0 +1,13 @@
+'use strict';
+const path = require('node:path');
+const ROOT = path.resolve(process.argv[2]);
+const B = require(path.join(ROOT, 'tools', 'lib', 'bench.js'));
+const ES = B.ES; ES.K.holdBw *= +process.env.HB; ES.K.holdIw *= +(process.env.HI||1); let S = null, w = null;
+const o = ES.netOpenEnds;
+ES.netOpenEnds = function (N) { o(N); if (!w || S.N !== N) return; let x = 0; for (const k of S.oeTip) x += N.oeS[k]; w.s += x * x; let pk = 0; for (let i = 0; i < S.n; i++) { const e = S.priEnd[i], p = N.pin[e] + N.pout[e]; if (p > pk) pk = p; } if (pk > w.pk) w.pk = pk; w.n++; };
+const [id, rpmS] = process.argv[3].split(':'); const spec = B.specById(id);
+const b = B.open(spec, {}, { controls: { loadMode: 'hold', holdRpm: +rpmS, pedal: 1, mic: 'rear', dynamics: 0 } });
+S = b.sim._state(); b.run(2.5);
+const win = (lab, ctl) => { w = { s: 0, n: 0, pk: 0 }; const r = b.run(0.01, ctl); let e = 0; for (let i = 0; i < r.L.length; i++) e += r.L[i] * r.L[i]; console.log(`${lab.padStart(5)} ms  oeS ${(10 * Math.log10(w.s / w.n)).toFixed(1)} dB  port pk ${(w.pk / 1000).toFixed(0)} kPa  out ${(10 * Math.log10(e / r.L.length)).toFixed(1)}  rpm ${Math.round(S.omega * 30 / Math.PI)}`); w = null; };
+for (let t = -30; t < 0; t += 10) win(String(t), {});
+for (let t = 0; t < 120; t += 10) win(String(t), { motored: true });
