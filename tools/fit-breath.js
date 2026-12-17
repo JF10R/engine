@@ -49,7 +49,7 @@ if (require.main === module) {
     if (boosted(spec) && !B.ES.features.induction) { console.log(`${id.padEnd(38)} suralimenté : attend l'étape 2`); delete out[id]; continue; }
     let r; try { r = fit(spec); } catch (x) { console.log(`${id.padEnd(38)} ${x.message}`); delete out[id]; process.exitCode = 1; continue; }
     const tq = B.steady({ ...spec, breath: r.breath }, {}, { rpm: spec.rated.torque_rpm, pedal: 1, settle: 2.5, seconds: 1 }).avg.torque_Nm;
-    if (r.note) { delete out[id]; process.exitCode = 1; } else out[id] = r.breath;   // a fit on a bound is not a fit: not written
+    out[id] = r.breath; if (r.note) process.exitCode = 1;   // out of range: the bound is written (closest the range allows) and the exit code flags it
     console.log(`${id.padEnd(38)} breath ${r.breath.toFixed(2)}  puissance ${r.power_kW.toFixed(0)}/${spec.rated.power_kW} kW à ${r.rpm}  couple ${tq.toFixed(0)}/${spec.rated.torque_Nm} N·m (${((tq / spec.rated.torque_Nm - 1) * 100).toFixed(0)} %)${r.note ? '  ' + r.note : ''}`);
   }
   const rows = Object.keys(out).sort().map(id => `  '${id}': ${out[id]}`).join(',\n');
