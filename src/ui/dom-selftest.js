@@ -36,6 +36,9 @@ function load(f) { vm.runInContext(fs.readFileSync(f, 'utf8').replace(/if \(type
 let telCb = null; const sent = [];
 const realHost = w.createEngineHost;
 w.createEngineHost = (o) => { telCb = o.onTelemetry; const h = realHost(o), sc = h.setControls; h.setControls = (p) => { sent.push(p); return sc(p); }; return h; };
+// race-like entry (idle 2500, redline 14 000): the tuning sliders must not clamp it
+w.SAMPLE_ENGINES.push(Object.assign({}, w.SAMPLE_ENGINES[0], { id: 'test-course', make: 'Test', model: 'Course', code: 'T-14', label: 'Course test · 4 en ligne 2,0 L', layoutKey: 'i4', cylinders: 4, displacement_cc: 1998, induction: [], idle: 2500, redline: 14000 }));
+const NCAT = w.SAMPLE_ENGINES.length;
 load('src/ui/app.js');
 let fails = 0;
 function ok(c, msg) { if (!c) { fails++; console.log('FAIL:', msg); } }
@@ -52,11 +55,11 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   const key = (t, k, code, extra) => doc.l[t](Object.assign({ key: k, code: code, target: doc.activeElement || reg['start'], preventDefault() {} }, extra));
   ok(P.hidden === true && A(B, 'aria-expanded') === 'false', 'picker closed at boot');
   ok(reg['engine-pick-name'].textContent === 'Kia Stinger GT 3.3T · V6 biturbo' && reg['engine-pick-facts'].textContent === 'V6 à 60° · 3,3' + N + 'L · biturbo', 'button label + facts: ' + reg['engine-pick-facts'].textContent);
-  ok(reg['engine-list'].children.length === 3 && A(reg['engine-list'], 'role') === undefined, 'one row per catalogue entry');
+  ok(reg['engine-list'].children.length === NCAT && A(reg['engine-list'], 'role') === undefined, 'one row per catalogue entry');
   ok(A(reg['engine-opt-1'], 'role') === 'option' && /V8, vilebrequin en croix · 5,0.L · atmo · 466.ch/.test(reg['engine-opt-1'].children[1].textContent), 'row facts: ' + reg['engine-opt-1'].children[1].textContent);
   key('keydown', '/', 'Slash');
   ok(P.hidden === false && doc.activeElement === I && A(B, 'aria-expanded') === 'true' && A(I, 'aria-expanded') === 'true', '"/" opens the panel and focuses the field');
-  ok(vis().length === 3 && A(I, 'aria-activedescendant') === 'engine-opt-0' && A(reg['engine-opt-0'], 'aria-selected') === 'true', 'empty query lists all, current engine active: ' + vis().length + ' ' + A(I, 'aria-activedescendant') + ' ' + A(reg['engine-opt-0'], 'aria-selected'));
+  ok(vis().length === NCAT && A(I, 'aria-activedescendant') === 'engine-opt-0' && A(reg['engine-opt-0'], 'aria-selected') === 'true', 'empty query lists all, current engine active: ' + vis().length + ' ' + A(I, 'aria-activedescendant') + ' ' + A(reg['engine-opt-0'], 'aria-selected'));
   ok(reg['engine-opt-0'].children[0].children[0].hidden === false && reg['engine-opt-1'].children[0].children[0].hidden === true, '"actuel" tag on the current engine only');
   key('keydown', ' ', 'Space'); run(1);
   ok(pressed() === 'false', 'Space typed in the search field does not press the gas');
@@ -86,6 +89,15 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   ok(/BRZ/.test(reg['engine-name'].textContent) && P.hidden === true && doc.activeElement === B, 'a click on a row chooses it');
   pick('stinger');
   ok(/Stinger/.test(reg['engine-name'].textContent), 'pick() helper');
+}
+{ // tuning slider maxima follow the loaded car; the slider shows the car's own idle and redline
+  const R = reg['tune-redline'], Id = reg['tune-idle'], M = (e) => +e.attrs.max, sl = () => 'idle ' + Id.value + '/' + Id.attrs.max + ', redline ' + R.value + '/' + R.attrs.max;
+  ok(M(Id) === 1500 && M(R) === 12000 && +Id.value === 700 && +R.value === 6500, 'road car: default maxima, ' + sl());
+  pick('course');
+  ok(/Course test/.test(reg['engine-name'].textContent) && +Id.value === 2500 && +R.value === 14000 && M(Id) >= 2500 && M(R) >= 14000, 'race car not clamped: ' + sl());
+  ok(M(Id) === 3300 && M(R) === 15000, 'race maxima: idle x1.3 up to 100, redline +1000 up to 500: ' + sl());
+  pick('stinger');
+  ok(M(Id) === 1500 && M(R) === 12000 && +Id.value === 700, 'back to an idle-700 car restores the 1500 max: ' + sl());
 }
 // change engine to V8, tweak controls
 pick('v8'); run(2);

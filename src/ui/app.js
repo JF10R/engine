@@ -392,6 +392,7 @@
         d.input.textContent = '';
         opts.forEach(function (o) { d.input.appendChild(el('option', { value: o.v, text: o.t })); });
       }
+      if (d.range) { var r = d.range(); d.input.setAttribute('min', r[0]); d.input.setAttribute('max', r[1]); }   // bounds before value: the browser clamps to them
       var v = d.read();
       if (d.kind === 'check') d.input.checked = !!v; else d.input.value = v;
       showOut(d);
@@ -457,10 +458,11 @@
     rng(b, 'tune-bore', 'Alésage', 50, 120, 0.5, 'mm', 1, function () { return nz(tune.bore, spec.bore); }, function (v) { tune.bore = v; });
     rng(b, 'tune-stroke', 'Course', 40, 120, 0.5, 'mm', 1, function () { return nz(tune.stroke, spec.stroke); }, function (v) { tune.stroke = v; });
     rng(b, 'tune-compression', 'Taux de compression', 6, 22, 0.1, ': 1', 1, function () { return nz(tune.compression, spec.compression); }, function (v) { tune.compression = v; });
+    // Maxima follow the loaded car (H2 at 14 000, race idles of 2500+), so the slider never clamps the car's own value.
     rng(b, 'tune-redline', 'Régime maximal', 3000, 12000, 100, 'tr/min', 0, function () { return nz(tune.redline, spec.redline); }, function (v) { tune.redline = v; },
-      { sideEffect: function () { updateHoldRange(); } });
+      { sideEffect: function () { updateHoldRange(); }, range: function () { return [3000, Math.max(12000, Math.min(20000, Math.ceil((nz(spec.redline, 0) + 1000) / 500) * 500))]; } });
     rng(b, 'tune-idle', 'Ralenti', 500, 1500, 10, 'tr/min', 0, function () { return nz(tune.idle, spec.idle); }, function (v) { tune.idle = v; },
-      { sideEffect: function () { updateHoldRange(); } });
+      { sideEffect: function () { updateHoldRange(); }, range: function () { return [500, Math.max(1500, Math.min(6000, Math.ceil(nz(spec.idle, 0) * 1.3 / 100) * 100))]; } });
     // Allumage
     b = group(root, 'Allumage', false);
     rng(b, 'tune-advance', 'Avance à l\u2019allumage', -10, 10, 0.5, '°', 1, function () { return tune.ignition.advance; }, function (v) { tune.ignition.advance = v; });

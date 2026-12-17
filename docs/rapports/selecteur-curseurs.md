@@ -1,0 +1,7 @@
+# Curseurs Ralenti et Régime maximal (2026-12-16)
+
+Le maximum des deux curseurs suit maintenant la voiture chargée (`src/ui/app.js`, `buildTuneUI`, option `range` de chaque curseur). Le ralenti va jusqu'à 1500 ou jusqu'au ralenti de la voiture × 1,3 arrondi à la centaine supérieure (plafond 6000), en prenant le plus grand des deux. Le régime maximal va jusqu'à 12 000 ou jusqu'au rupteur de la voiture + 1000 arrondi aux 500 supérieurs (plafond 20 000), là aussi le plus grand des deux. Les minima ne changent pas. `syncFields` pose les bornes avant la valeur, car le navigateur ramène la valeur dans les bornes ; il tourne à chaque changement de voiture et sur « Revenir à l'origine ».
+
+Le test `node src/ui/dom-selftest.js` passe (sortie 0). Il ajoute une voiture fictive (ralenti 2500, rupteur 14 000) au catalogue de test. Les curseurs montrent 2500 et 14 000, avec des maxima de 3300 et 15 000. Le retour à la Stinger (ralenti 700) remet 1500 et 12 000. Si on retire la mise à jour des bornes, 2 cas échouent. Le faux DOM ne ramène pas la valeur dans les bornes : le test vérifie donc que le maximum couvre la valeur de la voiture.
+
+Limite que je n'ai pas corrigée, hors de mes fichiers : le noyau refuse un ralenti au-dessus de 2000 (`src/core/config.js:39`, `numIn(..., 300, 2000, 'idle (rpm)')`). Une F2 ou F3 à 2500 échouera donc à la construction tant que ce plafond reste en place, même si le curseur l'affiche bien.
