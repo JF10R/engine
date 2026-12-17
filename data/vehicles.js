@@ -389,6 +389,48 @@ var VEHICLE_CATALOG = {
   limiter_kmh: null, rated: { zeroTo100_s: 2.9, topSpeed_kmh: 341 },
   launchControl: { rpm: 4000 },
   sources: ['https://auto-data.net/en/mclaren-720s-4.0-v8-720hp-ssg-28867', 'https://www.carspecs.us/cars/2017/mclaren/720s/68778', 'https://en.wikipedia.org/wiki/McLaren_720S'],
-  estimated: ['weightFront', 'cgHeight_m', 'grip', 'cd', 'frontalArea_m2', 'limiter_kmh', 'launchControl'] }
+  estimated: ['weightFront', 'cgHeight_m', 'grip', 'cd', 'frontalArea_m2', 'limiter_kmh', 'launchControl'] },
+'bugatti-veyron-w16': {
+  mass_kg: 1888, drive: 'awd', weightFront: 0.44, wheelbase_m: 2.710, cgHeight_m: 0.50,
+  gearbox: { type: 'dct', ratios: [3.18, 2.24, 1.68, 1.29, 1.06, 0.88, 0.78], final: 2.58 },
+  tire: '365/25R21', grip: 'track', cd: 0.36, frontalArea_m2: 2.07,
+  limiter_kmh: 407, rated: { zeroTo100_s: 2.5, topSpeed_kmh: 407 },
+  sources: ['https://www.ultimatespecs.com/car-specs/Bugatti/1663/Bugatti-EB-164-Veyron.html', 'https://en.wikipedia.org/wiki/Bugatti_Veyron', 'https://www.auto-motor-und-sport.de/test/bugatti-veyron-16-4-super-sport/technische-daten/'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'limiter_kmh', 'cd'] },
+'pagani-zonda-f-m297': {
+  mass_kg: 1230, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.730, cgHeight_m: 0.45,
+  gearbox: { type: 'manual', ratios: [2.505, 1.79, 1.336, 1.036, 0.829, 0.691], final: 3.54 },
+  tire: '335/30R20', grip: 'track', cd: 0.32, frontalArea_m2: 1.90,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.6, topSpeed_kmh: 345 },
+  sources: ['https://en.wikipedia.org/wiki/Pagani_Zonda', 'https://www.auto-data.net/en/pagani-zonda-f-7.3-v12-48v-602hp-24006', 'https://supercarnostalgia.com/blog/pagani-zonda-f'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'limiter_kmh'] },
+'mecachrome-v634t-f2': {
+  mass_kg: 645, drive: 'rwd', weightFront: 0.44, wheelbase_m: 3.135, cgHeight_m: 0.30,
+  gearbox: { type: 'dct', ratios: [3.140, 2.440, 1.896, 1.473, 1.145, 0.890], final: 3.60 },
+  tire: '405/42R13', grip: 'slick', downforce_m2: 3.0, aeroFront: 0.42, cd: 0.75, frontalArea_m2: 1.35,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.9, topSpeed_kmh: 335 },
+  sources: ['https://www.fia.com/news/f2-2018-car-unveiled-monza', 'https://en.wikipedia.org/wiki/Dallara_F2_2018'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'tire', 'cd', 'frontalArea_m2', 'grip', 'downforce_m2', 'aeroFront'] },
+'mecachrome-v634-f3': {
+  mass_kg: 598, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.950, cgHeight_m: 0.29,
+  gearbox: { type: 'dct', ratios: [2.970, 2.310, 1.797, 1.398, 1.088, 0.846], final: 3.90 },
+  tire: '305/54R13', grip: 'slick', downforce_m2: 2.4, aeroFront: 0.42, cd: 0.65, frontalArea_m2: 1.30,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 300 },
+  sources: ['https://en.wikipedia.org/wiki/Dallara_F3_2019', 'https://www.formula1.com/en/latest/article/first-look-brand-new-formula-3-car-unveiled-in-abu-dhabi.3LHbvoH8T60quW2OUkoiS8'],
+  estimated: ['weightFront', 'wheelbase_m', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'tire', 'cd', 'frontalArea_m2', 'grip', 'downforce_m2', 'aeroFront'] },
+'mercedes-amg-gt3-m159': {
+  mass_kg: 1210, drive: 'rwd', weightFront: 0.47, wheelbase_m: 2.630, cgHeight_m: 0.46,
+  gearbox: { type: 'dct', ratios: [3.15, 2.40, 1.90, 1.55, 1.25, 0.98], final: 3.10 },
+  tire: '310/41R18', grip: 'slick', downforce_m2: 3.4, aeroFront: 0.40, cd: 0.40, frontalArea_m2: 2.05,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 332 },
+  sources: ['https://hauptracingteam.de/en/mercedes-amg-gt3.html', 'https://en.wikipedia.org/wiki/Mercedes-AMG_GT3'],
+  estimated: ['weightFront', 'wheelbase_m', 'cgHeight_m', 'gearbox', 'tire', 'cd', 'frontalArea_m2', 'grip', 'downforce_m2', 'aeroFront'] },
+'porsche-911-gt3-r-992': {
+  mass_kg: 1175, drive: 'rwd', weightFront: 0.39, wheelbase_m: 2.507, cgHeight_m: 0.45,
+  gearbox: { type: 'dct', ratios: [2.95, 2.25, 1.80, 1.50, 1.23, 0.95], final: 4.42 },
+  tire: '310/41R18', grip: 'slick', downforce_m2: 3.4, aeroFront: 0.40, cd: 0.40, frontalArea_m2: 2.00,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.3, topSpeed_kmh: 295 },
+  sources: ['https://www.bosshunting.com.au/motors/cars/porsche-911-gt3-r', 'https://www.stuttcars.com/?p=545800'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'grip', 'downforce_m2', 'aeroFront'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;
