@@ -256,11 +256,17 @@ test('4c. redline: the limiter holds the engine at the tuned limit', () => {
 });
 
 test('5. real time: cost per sample', () => {
-  const b = B.open(V8, {}); b.run(1, { pedal: 0.7, loadMode: 'hold', holdRpm: 4000 });
-  const t0 = process.hrtime.bigint(); b.run(5);
-  const us = Number(process.hrtime.bigint() - t0) / 1000 / (5 * B.FS);
-  console.log(`   V8 : ${us.toFixed(2)} µs par échantillon, soit ${(us * B.FS / 1e4).toFixed(0)} % du temps réel`);
-  assert.ok(us < 8, `${us.toFixed(2)} µs per sample`);
+  const cases = [
+    { spec: V8, rpm: 4000, pedal: 0.7, limit: 8 },
+    { spec: B.specById('bugatti-veyron-w16'), rpm: 5500, pedal: 0.9, limit: 14 }
+  ];
+  for (const { spec, rpm, pedal, limit } of cases) {
+    const b = B.open(spec, {}); b.run(1, { pedal, loadMode: 'hold', holdRpm: rpm });
+    const t0 = process.hrtime.bigint(); b.run(5);
+    const us = Number(process.hrtime.bigint() - t0) / 1000 / (5 * B.FS);
+    console.log(`   ${spec.id}: ${us.toFixed(2)} us/sample (${(us * B.FS / 1e4).toFixed(0)} % of real time)`);
+    assert.ok(us < limit, `${spec.id}: ${us.toFixed(2)} us per sample (limit ${limit})`);
+  }
 });
 
 test('6. level: the straight pipe is the reference of every engine, stock sits far below, nothing clips', () => {
