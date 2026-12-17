@@ -380,3 +380,11 @@ test('8p. a quickshift bike: the cut is never louder than the pull, downshifts l
   if (loud) ck.ok(dB(loud.stemRms.exhaust / wot) <= -6, `overrun at ${Math.round(loud.rpm)} rpm: exhaust ${dB(loud.stemRms.exhaust / wot).toFixed(1)} dB against full throttle at ${Math.round(tr[ups[0][0] - 1].rpm)} rpm (at least 6 dB under)`);
   ck.done();
 });
+
+// #22: the full cut of the rev limiter banged about 12 times a second on a car at its redline in top gear (GT-R, 307 km/h).
+test('8q. at its redline in top gear the throttle holds the engine: no fuel cut, a steady speed and level', opt, () => {
+  const spec = B.specById('nissan-gtr-r35'), run = listen(spec, 40), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4)), n = tr.map(t => t.rpm);
+  assert.ok(tr.every(t => t.gear === t.gearCount && t.limiter && !t.fuelCut), `top gear, limiter lamp on, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut`);
+  assert.ok(Math.min(...n) > spec.redline - 80 && Math.max(...n) < spec.redline, `held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm under ${spec.redline}`);
+  assert.ok(chop(lev) <= 3, `level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+});

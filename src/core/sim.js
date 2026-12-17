@@ -477,7 +477,7 @@ function esSim(ES) {
     var S = ES.engineBuild(cfg, fs, seed, { rpm: opts.rpm, warm: !!opts.warm });
     var M = ES.mixCreate(fs, seed, S);
     var C = { pedal: 0, pedalE: 0, retard: 0, engineOn: true, load: 0, holdW: 2500 * Math.PI / 30, gear: 2, motored: false, thrFix: -1,
-      veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0 } };
+      veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false } };
     // cylinders already past intake closing get their combustion now, so the first cycle is fired
     for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };
@@ -534,7 +534,7 @@ function esSim(ES) {
       tel.map_kPa = S.mapCyc; tel.boost_kPa = Math.max(0, S.mapCyc - K.P0 / 1000);
       tel.torque_Nm = S.tq; tel.power_kW = S.pw; tel.airflow_gps = S.air * 1000;
       tel.lambda = S.fuelOn ? S.lambda : 9.99; tel.egt_K = S.Tport; tel.ve = S.ve; tel.residual = S.xr; tel.pmax_bar = S.pmax;
-      tel.backpressure_kPa = S.bp; tel.fuelCut = !S.fuelOn && S.running; tel.limiter = S.limiter; tel.running = S.running && S.omega > 1;
+      tel.backpressure_kPa = S.bp; tel.fuelCut = !S.fuelOn && S.running; tel.limiter = S.limiter || (C.load === 3 && C.vOut.revHold); tel.running = S.running && S.omega > 1;
       tel.spl_dB = 20 * Math.log10(Math.max(Math.sqrt(M.env2), 2e-5) / 2e-5);
       tel.stemRms.exhaust = Math.sqrt(M.msEx); tel.stemRms.intake = Math.sqrt(M.msIn); tel.stemRms.mech = Math.sqrt(M.msMech);
       if (S.ind) S.ind.telemetry(tel); else { if (tel.turbo_rpm.length !== 0) tel.turbo_rpm = noTurbo; tel.blower_rpm = 0; }

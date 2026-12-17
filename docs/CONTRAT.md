@@ -146,7 +146,8 @@ out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s
 //                                            // only a real lift (manual shift) may go there; traction control and governor stay at 0.03 or more
 //                         pedalMin,          // 0..1, floor on the pedal (downshift blip)
 //                         ignCut,            // true: no ignition this cycle (shift cut, launch limiter)
-//                         retard_deg }       // ignition retard requested (automatic shift)
+//                         retard_deg,        // ignition retard requested (automatic shift)
+//                         revHold }          // true: the rev governor is closing the throttle (telemetry `limiter`)
 veh.telemetry(t)                     // writes the stage 1b fields of §4 into t
 veh.reconfigure(vcfg)                // keeps speed, gear (clamped), and timers
 ```

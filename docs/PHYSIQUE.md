@@ -102,7 +102,7 @@ Starter: `90·max(0, 1 − N/400)` N·m ⚙ when `engineOn` becomes true while `
   Cascade rpm → target MAP → throttle; the MAP integrator starts at 28 kPa ⚙. At 35 kPa, 25 catalog engines remained 15 to 25% above idle after 4.5 s (measured 2026-12-16, new dilution law).
 - Gasoline λ: 0.88 if `pedal > 0.8` or boost > 20 kPa, otherwise 1.
 - `CA50 = 8° − tune.ignition.advance + 0.06°/kPa·max(0, MAP − 110 kPa)`; 14° at idle.
-- Rev limiter: full cut above `redline`, resumes below `redline − 120` ⚙.
+- Rev limiter: full cut above `redline`, resumes below `redline − 120` ⚙. In gear the rev governor of §16 acts first.
 - Deceleration fuel cut: `pedal < 0.02` and `N > idle + 600`; resumes below `idle + 250`.
 - Overrun pops (`tune.ignition.pops`): on overrun above `idle + 900`, no cut; throttle held at 6%; each cycle fires with probability 0.35, `CA50 = 60° + 40°·rand`, λ 0.8.
 - Variable valve timing (`spec.vvt`): `w = clamp((MAP − 45 kPa)/40 kPa, 0, 1)`. At `w = 0`, phasers reduce overlap back to 10° ⚙: total shift `clamp(overlap − 10°, 0, 70°)·(1−w)`, 4/7 on intake (retard), 3/7 on exhaust (advance).
@@ -320,6 +320,7 @@ Shifts (`shiftMode: 'auto'`):
 ECU additions to §8:
 - Traction control (`tcs`, true by default; `CONTRAT.md` §4b): a regulator, not a switch. Spark retard `300·(κ − 0.12)` ⚙ (max 30° ⚙, acts within the cycle); throttle integral `15·(κ − 0.12 + 0.08·dκ/dt)` ⚙ at max 6/s ⚙ closing, 18/s opening. While the foot is down, `pedal × pedalScale ≥ 0.03` ⚙: never triggers kernel decel fuel cut. A slipping clutch under power (launch, shift) passes at most 0.98 ⚙ of what the tire can take; a launch reaching that cap seeds the integral at the throttle producing that torque, then the engine (not the clutch) holds `1.04·N_L`; an automatic likewise holds the rpm where the turbine reaches grip. Boosted engine (non-empty `induction`): integral reopens half as fast ⚙ (9/s max), since boost lags throttle; closing rate unchanged. Launch control routes through this loop. With TCS off, wheels spin and engine hits the limiter.
 - Speed governor (`limiter_kmh`): PI on throttle. `tune.vehicle.limiter: false` removes it.
+- Rev governor, in gear only: the pedal scale falls as `1 − k·(ω − ω_start)` on the 100 ms mean engine speed ⚙, from `redline − 60` rpm ⚙, with `k = 5 rad/s ⚙ · (J_e + m_eff·R²/i²) / T_max` (the loop bandwidth). It holds where the throttle band `1/k` fits in those 60 rpm: the top gear of most road cars (GT-R in 6th: 47 rpm; before, it cut every cylinder about 12 times a second at 307 km/h). Where the band is wider (GT-R in 5th: 75 rpm; 911 GT3 R in 6th: 94; Oreca 07: 131; Panigale: 188) the fuel cut fires as before: it resumes at `redline − 120`, under the governor's onset, so the throttle reopens fully each time.
 
 Timers (`run`, `CONTRAT.md` §4), inside the kernel: armed at rest (under 0.5 km/h) or creeping with no throttle (under 10 km/h, pedal under 5%); starts at the first instant, while armed, that pedal ≥ 0.2 and brake < 0.1; stops on returning under 0.5 km/h, or if pedal drops before the car moves. Results persist until the next run; `runReset` stops the car and clears everything.
 
