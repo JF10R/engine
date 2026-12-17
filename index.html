@@ -46,73 +46,8 @@
         </div>
         <p class="lbl" id="engine-count" style="margin:6px 0 0"></p>
       </div>
-      <p class="engine-name" id="engine-name"></p>
-      <dl class="sheet" id="sheet"></dl>
-      <h3 id="sources-title" data-i18n="sources">Sources</h3>
-      <ul class="sources" id="sources"></ul>
-      <h3 id="vehicle-title" data-i18n="vehicle">Véhicule</h3>
-      <p class="note" id="vehicle-note" hidden></p>
-      <dl class="sheet" id="vsheet"></dl>
-      <ul class="sources" id="vsources"></ul>
-      <p class="honest" data-i18n="honest">Sons calculés par simulation physique : une approximation, pas un enregistrement.</p>
-    </section>
-
-    <!-- Banc -->
-    <section class="col col-bench" id="bench" aria-labelledby="h-bench">
-      <h2 id="h-bench" data-i18n="h.bench">Banc</h2>
-      <div class="gauges">
-        <div class="gauge"><canvas id="tach" role="img" aria-label="Compte-tours" data-i18n-attr="aria-label:gauge.tachAria"></canvas></div>
-        <div class="gauge"><canvas id="mapgauge" role="img" aria-label="Pression d'admission" data-i18n-attr="aria-label:gauge.mapAria"></canvas></div>
-      </div>
-
-      <!-- Drive console: shown in drive mode only; app.js moves the #pedal block here so gas, brake, slider, speed and gear share one screen. -->
-      <div class="console" id="drive-console" hidden>
-        <div class="drive-top">
-          <div class="big"><span class="lbl" data-i18n="drive.speed">Vitesse</span><span class="big-val" id="speed-val">0</span><small>km/h</small></div>
-          <div class="big"><span class="lbl" data-i18n="drive.gear">Rapport</span><span class="big-val" id="gear-val">N</span><small id="gear-count"></small></div>
-        </div>
-        <div class="flags" id="drive-flags">
-          <div class="flag amb" id="flag-shift" data-i18n="flag.shift">Passage</div>
-          <div class="flag amb" id="flag-tcs" data-i18n="flag.tcs">Antipatinage</div>
-          <div class="flag amb" id="flag-launch" data-i18n="flag.launch" hidden>Launch</div>
-          <div class="flag" id="flag-vlim" data-i18n="flag.vlim">Bridé</div>
-        </div>
-        <p class="note run-state" id="run-state" data-i18n="run.none">Chrono : —</p>
-      </div>
-
-      <div class="readouts" id="readouts"></div>
-      <div class="flags">
-        <div class="flag" id="flag-cut" data-i18n="flag.cut">Coupure</div>
-        <div class="flag" id="flag-limiter" data-i18n="flag.limiter">Rupteur</div>
-      </div>
-      <div class="lbl" style="margin-bottom:4px" data-i18n="spectrum.caption">Spectre, 20 Hz à 12 kHz</div>
-      <div class="spectrum"><canvas id="spectrum" role="img" aria-label="Spectre en direct" data-i18n-attr="aria-label:gauge.specAria"></canvas></div>
-
-      <div class="pedal" id="pedal">
-        <button type="button" class="gas" id="gas" aria-pressed="false"><span data-i18n="gas">Gaz</span><small data-i18n="gas.hint">maintenir, ou barre d'espace</small></button>
-        <button type="button" class="gas brake" id="brake" aria-pressed="false" hidden><span data-i18n="brake">Frein</span> <kbd>F</kbd><small data-i18n="brake.hint">maintenir</small></button>
-        <div>
-          <div class="row" style="margin:0">
-            <label class="lbl" for="pedal-hold" data-i18n="pedal.hold">Pédale tenue</label>
-            <output id="pedal-hold-out" for="pedal-hold">0&#8239;%</output>
-            <div class="ctl"><input type="range" id="pedal-hold" min="0" max="100" step="1" value="0"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="drive" id="drive-panel" hidden>
-        <h3 data-i18n="drive.h">Conduite</h3>
-        <div class="seg-wrap" style="margin:0 0 8px"><span class="lbl" id="l-shift" data-i18n="drive.shifting">Boîte</span><div id="seg-shift" aria-labelledby="l-shift"></div></div>
-        <div class="btnrow" id="manual-row" hidden>
-          <button type="button" class="btn" id="gear-down"><span data-i18n="drive.down">Rétrograder</span> <kbd>D</kbd></button>
-          <button type="button" class="btn" id="gear-up"><span data-i18n="drive.up">Monter</span> <kbd>M</kbd></button>
-        </div>
-        <div class="btnrow">
-          <label class="chk" for="tcs"><input type="checkbox" id="tcs" checked> <span data-i18n="drive.tcs">Antipatinage</span></label>
-          <label class="chk" for="launch" id="launch-row" hidden><input type="checkbox" id="launch"> <span id="launch-label">Launch control</span></label>
-          <button type="button" class="btn" id="run-reset"><span data-i18n="drive.reset">Départ arrêté</span> <kbd>R</kbd></button>
-        </div>
-        <p class="note" id="start-note">Départ : garder frein et gaz enfoncés, puis relâcher le frein.</p>
+      <!-- Times: drive mode only (app.js toggles #times-panel). -->
+      <div class="times-panel" id="times-panel" hidden>
         <table class="times">
           <thead><tr><th scope="col" data-i18n="tm.head">Chrono</th><th scope="col" data-i18n="tm.measured">Mesuré</th><th scope="col" data-i18n="tm.maker">Constructeur</th></tr></thead>
           <tbody>
@@ -129,23 +64,99 @@
           </tbody>
         </table>
         <p class="note" data-i18n="tm.note">Distances : temps et vitesse au passage. 1/8 de mille = 201 m, 1/4 = 402 m, 1/2 = 805 m, 1 mille = 1609 m.</p>
+        <p class="note" id="start-note">Départ : garder frein et gaz enfoncés, puis relâcher le frein.</p>
       </div>
+      <p class="engine-name" id="engine-name"></p>
+      <dl class="sheet" id="sheet"></dl>
+      <h3 id="sources-title" data-i18n="sources">Sources</h3>
+      <ul class="sources" id="sources"></ul>
+      <h3 id="vehicle-title" data-i18n="vehicle">Véhicule</h3>
+      <p class="note" id="vehicle-note" hidden></p>
+      <dl class="sheet" id="vsheet"></dl>
+      <ul class="sources" id="vsources"></ul>
+      <p class="honest" data-i18n="honest">Sons calculés par simulation physique : une approximation, pas un enregistrement.</p>
+    </section>
 
-      <div class="bench-grid">
-        <div>
-          <div class="seg-wrap"><span class="lbl" id="l-load" data-i18n="bench.load">Charge</span><div id="seg-load" aria-labelledby="l-load"></div></div>
-          <p class="note" id="drive-reason" hidden></p>
-          <div class="row" id="row-hold" hidden>
-            <label class="lbl" for="hold-rpm" data-i18n="bench.holdRpm">Régime tenu</label>
-            <output id="hold-rpm-out" for="hold-rpm"></output>
-            <div class="ctl"><input type="range" id="hold-rpm" min="700" max="7000" step="50" value="3000"></div>
+    <!-- Banc: setup strip, instruments, pedals, lamps and aids, readouts, spectrum. DOM order = visual order. -->
+    <section class="col col-bench" id="bench" aria-labelledby="h-bench">
+      <h2 id="h-bench" data-i18n="h.bench">Banc</h2>
+
+      <div class="setup">
+        <div class="setup-row">
+          <div class="seg-wrap"><span class="lbl" id="l-load" data-i18n="bench.load">Mode</span><div id="seg-load" aria-labelledby="l-load"></div></div>
+          <div class="setup-ctx">
+            <div class="seg-wrap" id="seg-shift-wrap"><span class="lbl" id="l-shift" data-i18n="drive.shifting">Boîte</span><div id="seg-shift" aria-labelledby="l-shift"></div></div>
+            <div class="btnrow" id="manual-row" hidden>
+              <button type="button" class="btn" id="gear-down"><span data-i18n="drive.down">Rétrograder</span> <kbd>D</kbd></button>
+              <button type="button" class="btn" id="gear-up"><span data-i18n="drive.up">Monter</span> <kbd>M</kbd></button>
+            </div>
+            <div class="row" id="row-hold" hidden>
+              <label class="lbl" for="hold-rpm" data-i18n="bench.holdRpm">Régime tenu</label>
+              <output id="hold-rpm-out" for="hold-rpm"></output>
+              <div class="ctl"><input type="range" id="hold-rpm" min="700" max="7000" step="50" value="3000"></div>
+            </div>
+            <div class="seg-wrap" id="seg-gear-wrap" hidden><span class="lbl" id="l-gear" data-i18n="bench.gear">Rapport</span><div id="seg-gear" aria-labelledby="l-gear"></div></div>
+            <p class="note" id="drive-reason" hidden></p>
           </div>
-          <div class="seg-wrap" id="seg-gear-wrap" hidden><span class="lbl" id="l-gear" data-i18n="bench.gear">Rapport</span><div id="seg-gear" aria-labelledby="l-gear"></div></div>
         </div>
-        <div>
+        <div class="setup-row">
           <div class="seg-wrap"><span class="lbl" id="l-variant" data-i18n="bench.exhaust">Échappement (touche B : bascule A/B)</span><div id="seg-variant" aria-labelledby="l-variant"></div></div>
           <div class="seg-wrap"><span class="lbl" id="l-mic" data-i18n="bench.mic">Micro</span><div id="seg-mic" aria-labelledby="l-mic"></div></div>
           <div class="seg-wrap"><span class="lbl" id="l-room" data-i18n="bench.room">Lieu</span><div id="seg-room" aria-labelledby="l-room"></div></div>
+        </div>
+      </div>
+
+      <!-- Instruments: tachometer, speed + gear (drive only), manifold gauge. Height capped in every mode. -->
+      <div class="gauges">
+        <div class="gauge"><canvas id="tach" role="img" aria-label="Compte-tours" data-i18n-attr="aria-label:gauge.tachAria"></canvas></div>
+        <div class="console" id="drive-console" hidden>
+          <div class="drive-top">
+            <div class="big"><span class="lbl" data-i18n="drive.speed">Vitesse</span><span class="big-val" id="speed-val">0</span><small>km/h</small></div>
+            <div class="big"><span class="lbl" data-i18n="drive.gear">Rapport</span><span class="big-val" id="gear-val">N</span><small id="gear-count"></small></div>
+          </div>
+        </div>
+        <div class="gauge"><canvas id="mapgauge" role="img" aria-label="Pression d'admission" data-i18n-attr="aria-label:gauge.mapAria"></canvas></div>
+      </div>
+
+      <div class="pedal" id="pedal">
+        <button type="button" class="gas" id="gas" aria-pressed="false"><span data-i18n="gas">Gaz</span><small data-i18n="gas.hint">maintenir, ou barre d'espace</small></button>
+        <button type="button" class="gas brake" id="brake" aria-pressed="false" hidden><span data-i18n="brake">Frein</span> <kbd>F</kbd><small data-i18n="brake.hint">maintenir</small></button>
+        <div class="pedal-hold">
+          <div class="row" style="margin:0">
+            <label class="lbl" for="pedal-hold" data-i18n="pedal.hold">Pédale tenue</label>
+            <output id="pedal-hold-out" for="pedal-hold">0&#8239;%</output>
+            <div class="ctl"><input type="range" id="pedal-hold" min="0" max="100" step="1" value="0"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lamps and aids in one band; the drive-only parts hide with #drive-panel / #drive-flags. -->
+      <div class="aids">
+        <div class="flags" id="drive-flags">
+          <div class="flag amb" id="flag-shift" data-i18n="flag.shift">Passage</div>
+          <div class="flag amb" id="flag-tcs" data-i18n="flag.tcs">Antipatinage</div>
+          <div class="flag amb" id="flag-launch" data-i18n="flag.launch" hidden>Launch</div>
+          <div class="flag" id="flag-vlim" data-i18n="flag.vlim">Bridé</div>
+        </div>
+        <div class="flags">
+          <div class="flag" id="flag-cut" data-i18n="flag.cut">Coupure</div>
+          <div class="flag" id="flag-limiter" data-i18n="flag.limiter">Rupteur</div>
+        </div>
+        <div class="drive" id="drive-panel" hidden>
+          <label class="chk" for="tcs"><input type="checkbox" id="tcs" checked> <span data-i18n="drive.tcs">Antipatinage</span></label>
+          <label class="chk" for="launch" id="launch-row" hidden><input type="checkbox" id="launch"> <span id="launch-label">Launch control</span></label>
+          <button type="button" class="btn" id="run-reset"><span data-i18n="drive.reset">Départ arrêté</span> <kbd>R</kbd></button>
+          <p class="note run-state" id="run-state" data-i18n="run.none">Chrono : —</p>
+        </div>
+      </div>
+
+      <div class="readouts" id="readouts"></div>
+
+      <!-- Spectrum: a row container so a second panel can later sit beside it. -->
+      <div class="panels">
+        <div class="panel">
+          <div class="lbl panel-cap" data-i18n="spectrum.caption">Spectre, 20 Hz à 12 kHz</div>
+          <div class="spectrum"><canvas id="spectrum" role="img" aria-label="Spectre en direct" data-i18n-attr="aria-label:gauge.specAria"></canvas></div>
         </div>
       </div>
     </section>

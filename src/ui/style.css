@@ -152,73 +152,101 @@ details > .body { padding: 8px 0 6px; }
 .picker-keys { margin: 6px 0 0; font-size: 12px; }
 
 /* ---- bench ---- */
-.gauges { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; background: var(--inset); border: 1px solid var(--rule); padding: 8px; }
-.gauge { position: relative; aspect-ratio: 1 / 1; min-width: 0; }
-.gauge canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-@media (max-width: 520px) { .gauges { grid-template-columns: minmax(0, 1fr); } .gauge { max-width: 340px; margin: 0 auto; width: 100%; } }
+.col-bench { container: bench / inline-size; }
+.setup { margin: 0 0 10px; }
+.setup-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 22px; }
+.setup-row > .seg-wrap, .setup-ctx { flex: 0 1 auto; min-width: 0; margin: 0 0 8px; }
+.setup-ctx { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 18px; align-self: flex-end; }
+.setup-ctx > * { margin: 0; }
+.setup-ctx > .row { min-width: 220px; }
+.setup-ctx > .note { align-self: center; }
+.seg-wrap > .lbl + div.seg { max-width: 100%; }
+.setup .seg span { padding: 8px 10px; }
+.btnrow .btn { padding: 8px 12px; }
 
-.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 1px; margin: 10px 0; background: var(--rule); border: 1px solid var(--rule); }
-.cell { background: var(--plate); padding: 7px 10px 8px; min-width: 0; }
+/* instruments: dial height is capped in every mode; the drive console sits between the dials */
+.gauges { display: flex; justify-content: center; align-items: stretch; gap: 8px 16px; height: clamp(170px, 26vh, 260px);
+  background: var(--inset); border: 1px solid var(--rule); padding: 8px; margin: 0 0 10px; }
+.gauge { position: relative; flex: 0 1 auto; height: 100%; aspect-ratio: 1 / 1; min-width: 0; }
+.gauge canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+@container bench (max-width: 620px) {
+  .gauges { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: auto; }
+  .gauge { height: auto; width: 100%; max-width: 240px; justify-self: center; }
+  .gauge:first-child { grid-column: 1; grid-row: 1; }
+  .gauge:last-child { grid-column: 2; grid-row: 1; }
+  .gauges > .console { grid-column: 1 / -1; grid-row: 2; }
+  .pedal > .gas { flex: 1 1 40%; }
+  .gauges .drive-top { grid-auto-flow: column; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); height: auto; }
+}
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 1px; margin: 0 0 10px; background: var(--rule); border: 1px solid var(--rule); }
+.cell { background: var(--plate); padding: 5px 10px 6px; min-width: 0; }
 .cell .lbl { display: block; }
 .cell .val { display: block; font: 600 28px/1.15 var(--font-label); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 .cell .val small { font: 400 12px var(--font-mono); color: var(--steel); margin-left: 4px; letter-spacing: 0; }
 .cell.dim .val { color: var(--steel); }
-.flags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
-.flag { flex: 1; padding: 7px 10px; border: 1px solid var(--rule); background: var(--inset); color: var(--steel);
+.cell .val.ex { color: var(--exhaust); }
+.cell .val.in { color: var(--intake); }
+.cell.dim .val.ex, .cell.dim .val.in { color: var(--steel); }
+.flags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.flag { flex: 1; padding: 6px 10px; border: 1px solid var(--rule); background: var(--inset); color: var(--steel);
   font: 600 14px/1 var(--font-label); letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
 .flag::before { content: ''; width: 10px; height: 10px; border: 1px solid currentColor; border-radius: 50%; }
 .flag.on { color: var(--bench); background: var(--redline); border-color: var(--redline); }
 .flag.on::before { background: currentColor; }
 
-.spectrum { position: relative; height: 150px; margin: 0 0 14px; background: var(--inset); border: 1px solid var(--rule); }
+.spectrum { position: relative; height: clamp(80px, 13vh, 150px); background: var(--inset); border: 1px solid var(--rule); }
 .spectrum canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-.pedal { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr); gap: 10px 14px; align-items: center; margin: 0 0 14px; }
-.gas { min-height: 64px; padding: 8px; background: var(--plate); border: 2px solid var(--steel); border-radius: 2px; cursor: pointer; touch-action: none; user-select: none;
+.pedal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
+.pedal > .gas { flex: 0 1 200px; min-width: 0; }
+.pedal-hold { flex: 1 1 220px; min-width: 0; }
+.gas { min-height: 58px; padding: 8px; background: var(--plate); border: 2px solid var(--steel); border-radius: 2px; cursor: pointer; touch-action: none; user-select: none;
   font: 700 22px/1 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
 .gas small { display: block; margin-top: 4px; font: 400 12px var(--font-body); letter-spacing: 0; color: var(--steel); text-transform: none; }
 .gas.down { background: var(--exhaust); border-color: var(--exhaust); color: var(--bench); transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(0,0,0,.25); }
 .gas.down small { color: var(--bench); }
-.bench-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 18px; }
+
+/* lamps and aids band */
+.aids { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
+.aids > .flags { flex: 0 1 auto; flex-wrap: nowrap; }
+.aids .flag { flex: 0 0 auto; }
+.aids .drive { display: contents; }
+.aids .chk { font-size: 14px; }
+.aids .btn { padding: 8px 12px; }
+.aids .run-state { margin: 0; flex: 1 1 14em; }
+/* spectrum row: panels sit side by side when there is more than one */
+.panels { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 14px; }
+.panel { flex: 1 1 320px; min-width: 0; }
+.panel-cap { margin-bottom: 4px; }
 
 @media (max-width: 400px) {
-  .pedal { grid-template-columns: minmax(0, 1fr); }
   .seg span { padding: 9px 7px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .btn:active, .gas.down { transform: none; } }
 
-.cell .val.ex { color: var(--exhaust); }
-.cell .val.in { color: var(--intake); }
-.cell.dim .val.ex, .cell.dim .val.in { color: var(--steel); }
-
 /* ---- driving ---- */
 kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid currentColor; border-radius: 2px; opacity: .8; margin-left: 4px; vertical-align: 1px; }
 .note { margin: 6px 0 10px; font-size: 13px; color: var(--steel); }
-.drive { margin: 0 0 14px; padding: 0 0 4px; }
-.drive-top { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); margin-bottom: 10px; }
-.big { background: var(--plate); padding: 8px 12px; min-width: 0; }
+.drive-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); height: 100%; }
+.big { background: var(--plate); padding: 6px 12px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .big .lbl { display: block; }
-.big-val { display: inline-block; font: 600 64px/1.05 var(--font-label); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.big-val { display: inline-block; font: 600 clamp(36px, 7vh, 64px)/1.05 var(--font-label); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 .big small { margin-left: 6px; font: 400 13px var(--font-mono); color: var(--steel); }
 .flag.amb.on { background: var(--exhaust); border-color: var(--exhaust); }
 .gas.brake { font-size: 20px; }
 .gas.brake.down { background: var(--ink); border-color: var(--ink); }
-/* drive console: speed, gear, gas | brake | held pedal, lamps, clock state, under shorter dials (dial() draws in min(w, h)) */
-.console { margin: 10px 0 0; }
-.console .pedal { grid-template-columns: minmax(0, 9em) minmax(0, 9em) minmax(0, 1fr); margin-bottom: 10px; }
-.col-bench.driving .gauge { aspect-ratio: auto; height: clamp(180px, 34vh, 300px); }
-.run-state { margin: 0 0 10px; }
-@media (max-width: 560px) {
-  .console .pedal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .console .pedal > div { grid-column: 1 / -1; }
-}
-.btnrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
+/* drive console: speed and gear, between the dials */
+.console { flex: 0 1 220px; min-width: 150px; }
+.btnrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 8px; }
 .chk { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.times { width: 100%; border-collapse: collapse; font-size: 14px; }
-.times th, .times td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
-.times th[scope="row"], .times thead th:first-child { text-align: left; padding-left: 0; font: 600 13px var(--font-label); letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+.times-panel { margin: 14px 0 0; }
+.times-panel .note { margin: 6px 0 0; font-size: 12px; }
+.times { width: 100%; border-collapse: collapse; font-size: 13px; }
+.times th, .times td { padding: 3px 4px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
+.times th[scope="row"], .times thead th:first-child { text-align: left; padding-left: 0; font: 600 12px var(--font-label); letter-spacing: .06em; text-transform: uppercase; color: var(--steel); }
 .times thead th { font: 600 12px var(--font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--steel); }
-.times td { font-family: var(--font-mono); }
+.times td { font-family: var(--font-mono); font-size: 12px; line-height: 1.25; }
 .seg input:disabled + span { opacity: .4; cursor: not-allowed; text-decoration: line-through; }
 .seg input:disabled { cursor: not-allowed; }
 .row > .hint { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--steel); }
@@ -226,3 +254,22 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
 .subdued .row { opacity: .6; }
 .note.warn { color: var(--exhaust); }
 .subdued .row { opacity: .6; }
+
+/* short viewports (laptops): tighter vertical rhythm so the whole bench stays in view */
+@media (min-width: 1080px) and (max-height: 760px) {
+  .bar { padding-top: 6px; padding-bottom: 6px; }
+  .col { padding-top: 8px; }
+  h2 { margin-bottom: 6px; padding-bottom: 5px; }
+  .gauges { height: clamp(130px, 23vh, 260px); padding: 6px; margin-bottom: 8px; }
+  .setup .seg span { padding: 6px 8px; }
+  .seg-wrap > .lbl { margin-bottom: 3px; }
+  .setup-row > .seg-wrap, .setup-ctx { margin-bottom: 6px; }
+  .setup { margin-bottom: 8px; }
+  .gas { min-height: 46px; padding: 4px 8px; }
+  .gas small { margin-top: 2px; }
+  .pedal, .aids { margin-bottom: 8px; }
+  .flag { padding: 4px 8px; }
+  .aids .btn, .setup .btnrow .btn { padding: 6px 10px; }
+  .readouts { margin-bottom: 8px; }
+  .cell { padding: 3px 8px 4px; }
+}

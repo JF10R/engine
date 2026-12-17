@@ -54,6 +54,7 @@
   var fields = [];
   var controls = { pedal: 0, engineOn: false, loadMode: 'neutral', holdRpm: 3000, gear: 2, mic: 'rear', room: 'open', dynamics: 0.5, volume: 1,
     brake: 0, shiftMode: 'auto', gearReq: 1, tcs: true, runReset: 0 };
+  var prefLoad = 'drive';   // load mode the user wants; drive is the default whenever the car can be driven (syncDrive)
   var tel = null;
   var running = false;
   var dirty = true;
@@ -252,6 +253,7 @@
     $('drive-reason').hidden = ok;
     renderDriveReason();
     if (!ok && controls.loadMode === 'drive') { sendControls({ loadMode: 'neutral' }); loadSeg.set('neutral'); }
+    else if (ok && prefLoad === 'drive' && controls.loadMode !== 'drive') { sendControls({ loadMode: 'drive' }); loadSeg.set('drive'); }
     syncBenchVisibility();
   }
 
@@ -575,8 +577,8 @@
 
   function buildBenchUI() {
     variantSeg = makeSeg($('seg-variant'), 'variant', VARIANTS, curVariant, function (v) { setVariant(v); });
-    loadSeg = makeSeg($('seg-load'), 'loadmode', [{ v: 'neutral', k: 'load.neutral' }, { v: 'hold', k: 'load.hold' }, { v: 'gear', k: 'load.gear' }, { v: 'drive', k: 'load.drive' }], controls.loadMode, function (v) {
-      sendControls({ loadMode: v }); syncBenchVisibility();
+    loadSeg = makeSeg($('seg-load'), 'loadmode', [{ v: 'drive', k: 'load.drive' }, { v: 'neutral', k: 'load.neutral' }, { v: 'hold', k: 'load.hold' }, { v: 'gear', k: 'load.gear' }], controls.loadMode, function (v) {
+      prefLoad = v; sendControls({ loadMode: v }); syncBenchVisibility();
     });
     gearSeg = makeSeg($('seg-gear'), 'gear', [{ v: '2', k: 'gear.2' }, { v: '3', k: 'gear.3' }, { v: '4', k: 'gear.4' }], String(controls.gear), function (v) { sendControls({ gear: parseInt(v, 10) }); });
     makeSeg($('seg-mic'), 'mic', [{ v: 'rear', k: 'mic.rear' }, { v: 'front', k: 'mic.front' }, { v: 'cabin', k: 'mic.cabin' }, { v: 'chase', k: 'mic.chase' }], controls.mic, function (v) { sendControls({ mic: v }); }, 'intake');
@@ -613,19 +615,17 @@
     $('launch').addEventListener('change', function (e) { sendControls({ launch: !!(e.target.checked && launchSpec()) }); syncLaunch(); });
   }
   function syncBenchVisibility() {
-    var drive = controls.loadMode === 'drive', pedal = $('pedal'), wasDriving = $('bench').classList.contains('driving');
-    $('manual-row').hidden = controls.shiftMode !== 'manual';
+    var drive = controls.loadMode === 'drive';
+    $('manual-row').hidden = !drive || controls.shiftMode !== 'manual';
     $('row-hold').hidden = controls.loadMode !== 'hold';
     $('seg-gear-wrap').hidden = controls.loadMode !== 'gear';
     $('drive-panel').hidden = !drive;
+    $('drive-flags').hidden = !drive;
+    $('times-panel').hidden = !drive;
+    $('seg-shift-wrap').hidden = !drive;
     $('drive-console').hidden = !drive;
     $('brake').hidden = !drive;
     $('bench').classList.toggle('driving', drive);
-    // Drive mode: the pedal block joins the console (before the lamps); otherwise it goes back above the drive panel.
-    if (drive) { if (pedal.parentNode !== $('drive-console')) $('drive-console').insertBefore(pedal, $('drive-flags')); }
-    else if (pedal.parentNode !== $('bench')) $('bench').insertBefore(pedal, $('drive-panel'));
-    // Entering drive mode: the Charge selector is far down, so bring the console into view (transition only, not on rebuilds).
-    if (drive && !wasDriving && $('h-bench').scrollIntoView) $('h-bench').scrollIntoView({ block: 'start' });
   }
 
   // ---------- pedal ----------

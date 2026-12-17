@@ -174,7 +174,7 @@ var I18N = (function () {
     'tm.vmax': 'Vitesse maxi',
     'tm.note': 'Distances : temps et vitesse au passage. 1/8 de mille = 201 m, 1/4 = 402 m, 1/2 = 805 m, 1 mille = 1609 m.',
 
-    'bench.load': 'Charge',
+    'bench.load': 'Mode',
     'bench.holdRpm': 'Régime tenu',
     'bench.gear': 'Rapport',
     'bench.exhaust': 'Échappement (touche B : bascule A/B)',
@@ -441,7 +441,7 @@ var I18N = (function () {
     'tm.vmax': 'Top speed',
     'tm.note': 'Distances: time and speed at the line. 1/8 mile = 201 m, 1/4 = 402 m, 1/2 = 805 m, 1 mile = 1609 m.',
 
-    'bench.load': 'Load',
+    'bench.load': 'Mode',
     'bench.holdRpm': 'Hold rpm',
     'bench.gear': 'Gear',
     'bench.exhaust': 'Exhaust (B key: toggle A/B)',

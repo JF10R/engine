@@ -31,7 +31,6 @@ reg['pedal-hold'].value = '0'; reg['volume'].value = '60';
 reg['engine-input'].tagName = 'INPUT'; reg['engine-input'].type = 'text'; reg['engine-panel'].hidden = true;
 reg['engine-pick'].attrs['aria-expanded'] = 'false'; reg['engine-input'].attrs['aria-expanded'] = 'false';
 for (const id of ['engine-pick', 'engine-panel']) reg[id].parentNode = reg['engine-picker']; for (const id of ['engine-input', 'engine-list']) reg[id].parentNode = reg['engine-panel'];
-let scrolls = 0; reg['h-bench'].scrollIntoView = () => { scrolls++; };
 const rafs = [];
 const htmlEl = new E('html'), store = {};
 const doc = { readyState: 'complete', hidden: false, title: '', createElement: (t) => new E(t), createTextNode: (t) => ({ nodeType: 3, nodeValue: t }), getElementById: (id) => reg[id] || null,
@@ -39,7 +38,7 @@ const doc = { readyState: 'complete', hidden: false, title: '', createElement: (
   addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, documentElement: htmlEl, fonts: { ready: Promise.resolve() } };
 const w = { document: doc, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, Float32Array, Math, JSON, Array, Object, String, Number, isFinite, parseFloat, parseInt, RegExp, Error,
   getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => rafs.push(f), devicePixelRatio: 1,
-  matchMedia: () => ({ matches: false }), navigator: { language: 'fr-FR' }, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem(k, v) { store[k] = String(v); } }, addEventListener() {}, encodeURIComponent, URL, Blob };
+  matchMedia: () => ({ matches: false }), navigator: { language: process.env.SELFTEST_LANG || 'fr-FR' }, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem(k, v) { store[k] = String(v); } }, addEventListener() {}, encodeURIComponent, URL, Blob };
 w.window = w; vm.createContext(w);
 function load(f) { vm.runInContext(fs.readFileSync(f, 'utf8').replace(/if \(typeof module[^\n]*/, ''), w, { filename: f }); }
 ['data/layouts.js', 'src/ui/sample-engines.js', 'src/ui/test-vehicles.js', 'src/audio/stub-core.js', 'src/audio/host.js', 'src/ui/i18n.js', 'src/ui/gauges.js'].forEach(load);
@@ -57,6 +56,10 @@ const N = ' ', lastSent = (k) => { for (let i = sent.length - 1; i >= 0; i--) 
 function feed(extra) { telCb(Object.assign({ rpm: 3000, map_kPa: 90, torque_Nm: 300, power_kW: 90, lambda: 1, egt_K: 900, turbo_rpm: [], boost_kPa: 0, running: true }, extra)); }
 const run = (n) => { for (let i = 0; i < n; i++) { const f = rafs.shift(); if (f) f(i * 16); } };
 run(3);
+if (process.env.SELFTEST_LANG) { // child run: a first load in another browser language (no saved choice)
+  const en = w.I18N.DICT.en, good = w.I18N.lang() === 'en' && reg['start'].textContent === en['start.off'] && htmlEl.attrs.lang === 'en';
+  console.log(good ? 'first load en-US: English start button' : 'FAIL: first load en-US: lang ' + w.I18N.lang() + ', start ' + JSON.stringify(reg['start'].textContent)); process.exit(good ? 0 : 1);
+}
 console.log('engine:', reg['engine-name'].textContent, '| sheet rows', reg['sheet'].children.length, '| options', reg['engine-list'].children.length);
 // picker: choose through the panel (open, type, Enter), as a user does
 function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value = q; reg['engine-input'].fire('input'); reg['engine-input'].fire('keydown', { key: 'Enter' }); }
@@ -118,7 +121,10 @@ ok(!/Launch/.test(reg['start-note'].textContent), 'start note without launch con
 pick('stinger'); run(2);
 ok(reg['launch-row'].hidden === false && reg['flag-launch'].hidden === false, 'launch toggle + lamp shown for launchControl car');
 ok(/4000/.test(reg['launch-label'].textContent) && reg['launch'].checked === false && lastSent('launch') === false, 'launch label rpm, off by default');
-ok(reg['brake'].hidden === true && reg['drive-console'].hidden === true, 'brake and console hidden outside drive mode');
+ok(reg['loadmode-drive'].checked === true && reg['brake'].hidden === false && reg['drive-console'].hidden === false && reg['times-panel'].hidden === false, 'first engine selected: load mode is Drive, brake / console / times visible (default for a drivable car)');
+reg['loadmode-hold'].checked = true; reg['loadmode-hold'].fire('change');
+ok(reg['brake'].hidden === true && reg['drive-console'].hidden === true && reg['times-panel'].hidden === true && reg['seg-shift-wrap'].hidden === true && reg['drive-flags'].hidden === true && reg['row-hold'].hidden === false, 'hold mode: drive-only parts hidden, hold slider shown');
+reg['loadmode-drive'].checked = true; reg['loadmode-drive'].fire('change');
 reg['tune-ind-type'].value = 'centrifugal'; reg['tune-ind-type'].fire('change');
 reg['tune-bore'].value = '5'; reg['tune-bore'].fire('input');
 setTimeout(() => {
@@ -142,7 +148,7 @@ setTimeout(() => {
     reg['tune-final'].value = '3.2'; reg['tune-final'].fire('input'); reg['tune-nolimiter'].checked = true; reg['tune-nolimiter'].fire('change');
     // drive console: gas, brake, slider, speed, gear together
     ok(reg['drive-console'].hidden === false && reg['brake'].hidden === false, 'console and brake shown in drive mode');
-    ok(reg['pedal'].parentNode === reg['drive-console'] && reg['bench'].classList.contains('driving'), 'pedal block moved into the console');
+    ok(reg['bench'].classList.contains('driving') && reg['times-panel'].hidden === false && reg['seg-shift-wrap'].hidden === false && reg['drive-flags'].hidden === false, 'drive-only parts shown (times panel, gearbox selector, drive lamps)');
     // launch toggle sends the control and rewrites the start note
     reg['launch'].checked = true; reg['launch'].fire('change');
     ok(lastSent('launch') === true && /4000\u202ftr\/min/.test(reg['start-note'].textContent), 'launch on: control sent, note says the held rpm');
@@ -168,7 +174,7 @@ setTimeout(() => {
     ok(T('run-state') === 'Chrono : —' && T('tm-vmax') === '—', 'no run object: dashes');
     // leaving drive mode puts the pedal back; changing engine turns launch off
     reg['loadmode-neutral'].checked = true; reg['loadmode-neutral'].fire('change');
-    ok(reg['pedal'].parentNode === reg['bench'] && reg['brake'].hidden === true && !reg['bench'].classList.contains('driving'), 'pedal back home outside drive');
+    ok(reg['brake'].hidden === true && reg['times-panel'].hidden === true && reg['manual-row'].hidden === true && !reg['bench'].classList.contains('driving'), 'brake, times and manual row hidden outside drive');
     pick('v8');
     ok(lastSent('launch') === false && reg['launch'].checked === false && reg['launch-row'].hidden === true, 'engine change resets launch');
     pick('stinger');
@@ -176,13 +182,12 @@ setTimeout(() => {
     reg['gas'].fire('pointerdown'); run(5);
     reg['start'].fire('click'); run(2);
     setTimeout(() => { run(5); console.log('start text:', reg['start'].textContent, '| path:', reg['audio-path-val'].textContent, '| status:', JSON.stringify(reg['status'].textContent));
-      ok(scrolls === 2, 'scroll to console on each entry into drive mode only (2 entries), got ' + scrolls);
       // ---- i18n: dictionary parity, markup keys, language switch, reversibility, English rendering ----
       const I = w.I18N, FR = I.DICT.fr, EN = I.DICT.en, kf = Object.keys(FR), ke = Object.keys(EN);
       ok(I.lang() === 'fr' && htmlEl.attrs.lang === 'fr', 'default language follows navigator.language (fr-FR): ' + I.lang() + ' ' + htmlEl.attrs.lang);
       ok(kf.filter((k) => !(k in EN)).length === 0 && ke.filter((k) => !(k in FR)).length === 0, 'dictionary keys equal in fr and en: only fr [' + kf.filter((k) => !(k in EN)) + '] only en [' + ke.filter((k) => !(k in FR)) + ']');
       // a text identical in both languages must be on this list (units, proper nouns, loan words), else it is a missing translation
-      const SAME = 'volume facts.turbo sources fuel.diesel ind.turbo ind.single ind.kind.roots gauge.mapUnit ro.lambda flag.launch drive.launch tm.t100 tm.t200 tm.t100200 shift.auto room.garage room.tunnel variant.sport variant.straight f.indType o.ind.turbo o.hdr.tri-y o.grip.sport'.split(' ');
+      const SAME = 'volume facts.turbo sources fuel.diesel ind.turbo ind.single ind.kind.roots gauge.mapUnit ro.lambda flag.launch drive.launch tm.t100 tm.t200 tm.t100200 bench.load shift.auto room.garage room.tunnel variant.sport variant.straight f.indType o.ind.turbo o.hdr.tri-y o.grip.sport'.split(' ');
       const same = kf.filter((k) => FR[k] === EN[k]);
       ok(same.length === SAME.length && same.every((k) => SAME.indexOf(k) >= 0), 'English texts left identical to the French ones are only the expected loan words/units: ' + same.filter((k) => SAME.indexOf(k) < 0) + ' / ' + SAME.filter((k) => same.indexOf(k) < 0));
       const ph = (x) => (String(x).match(/\{\w+\}/g) || []).sort().join();
@@ -244,6 +249,8 @@ setTimeout(() => {
       reg['lang-fr'].fire('click'); run(2);
       ok(nonPedal() === sentN && configs === cfgN, 'four language switches: still no control and no config sent: ' + nonPedal() - sentN + ' / ' + (configs - cfgN));
 
+      const child = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { SELFTEST_LANG: 'en-US' }), encoding: 'utf8' });
+      ok(child.status === 0, 'first load with navigator.language en-US shows the English start button: ' + (child.stdout || '') + (child.stderr || ''));
       console.log(fails ? fails + ' assertion(s) failed' : 'assertions: all passed'); process.exit(fails ? 1 : 0); }, 300);
   }, 300);
 }, 300);
