@@ -1,5 +1,5 @@
-// Parked, not loaded by the page: two Formula 1 entries waiting for the kernel. Blockers measured 2026-12-16: idle is
-// bounded at 2000 rpm (config.js) and 3000 (vehicle.js) for a real 4500; at the fit bound they make 429 of 645 kW and 354 of 577.
+// Parked, not loaded by the page: two Formula 1 entries waiting for the kernel. At the fit bound they make 429 of 645 kW and 354 of 577.
+// Cause measured 2026-12-16 on the F2004: the pipe-length floors in config.js (runner 0.18 m, primary 0.30 m); lowered, 568 kW. Rest not explained.
 var PARKED_ENGINES = [
 { id: 'ferrari-f2004-tipo-053', make: 'Ferrari', model: 'F2004 (F1)', years: '2004', code: 'Tipo 053',
   label: 'Ferrari F2004 · V10 3,0 L F1 90°',
