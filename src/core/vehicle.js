@@ -2,7 +2,7 @@
 // No sound, no other kernel part: the caller integrates the crank with T_clutch. step() runs every sample and allocates nothing.
 function esVehicle(ES) {
   var G = 9.81, RHO = 1.2, CRR = 0.013, DRIVER = 75, RPM = Math.PI / 30;
-  var MU = { street: 1.0, sport: 1.3, track: 1.45 };
+  var MU = { street: 1.0, sport: 1.3, track: 1.45, slick: 1.7 };   // slick: estimate (warm dry racing slick), docs/PHYSIQUE.md §16
   var KAPPA = 0.08, TCS_SLIP = 0.12;          // tyre slip at peak force, traction-control threshold
   var GRIP = 0.98;                             // a slipping clutch passes at most this share of the torque the tyre can take
   var TC_RET = 300, TC_RMAX = 30, TC_KI = 15, TC_RATE = 6, TC_TD = 0.08, PFLOOR = 0.03;   // traction: retard deg per unit error, max; throttle integral /s, max /s, slip-rate lead s; pedal floor
@@ -59,12 +59,15 @@ function esVehicle(ES) {
     var tm = typeof tire === 'string' ? /^(\d{3})\/(\d{2})Z?R(\d{2})$/.exec(tire) : null;
     if (!tm) fail('pneu illisible : ' + JSON.stringify(tire) + ' (attendu : largeur/sérieRjante, par exemple « 225/40R19 »)');
     var radius = 0.97 * (+tm[3] * 12.7 + +tm[1] * +tm[2] / 100) / 1000;
-    var grip = oneOf(pick(tv.grip, sv.grip || 'street'), ['street', 'sport', 'track'], 'l’adhérence');
+    var grip = oneOf(pick(tv.grip, sv.grip || 'street'), ['street', 'sport', 'track', 'slick'], 'l’adhérence');
     var cd = num(pick(tv.cd, pick(sv.cd, 0.32)), 0.1, 1.5, 'le Cx');
     var area = num(pick(tv.frontalArea_m2, pick(sv.frontalArea_m2, 2.2)), 0.2, 8, 'la surface frontale (m²)');
     var a = num(pick(sv.weightFront, moto ? 0.5 : drive === 'fwd' ? 0.6 : drive === 'rwd' ? 0.5 : 0.55), 0.2, 0.85, 'la part du poids sur l’avant');
     var wb = num(pick(sv.wheelbase_m, moto ? 1.4 : 2.7), 0.8, 6, 'l’empattement (m)');
     var h = num(pick(sv.cgHeight_m, moto ? 0.6 : 0.55), 0.15, 2, 'la hauteur du centre de gravité (m)');
+    // downforce: Cl·A (m²) and its share on the front axle; it loads the tyres only (the wings' drag is already in cd and frontalArea_m2)
+    var df = given(sv.downforce_m2) ? num(sv.downforce_m2, 0, 8, 'l’appui aérodynamique Cz·S (m²)') : 0;
+    var af = given(sv.aeroFront) ? num(sv.aeroFront, 0, 1, 'la part de l’appui sur l’avant') : a;
     var limiter = tv.limiter === false || !given(sv.limiter_kmh) ? null : num(sv.limiter_kmh, 20, 600, 'la bride de vitesse (km/h)');
     // launch control: absent = the car has none. Its rpm is kept between idle + 300 and redline − 300 so a tuned redline never breaks it.
     var lcs = sv.launchControl, lc = null;
@@ -88,11 +91,17 @@ function esVehicle(ES) {
     if (drive === 'awd') Fmax = mu * m * G;
     else if (drive === 'fwd') Fmax = mu * m * G * a / (1 + kk);
     else Fmax = Math.min(mu * m * G * (1 - a) / Math.max(0.05, 1 - kk), m * G * a * wb / h);
+    // with downforce Fd: Fmax = min(F1 + d1·Fd, F2 + d2·Fd), the same load-transfer limits with Fd added to the axle loads
+    var F1 = Fmax, d1 = 0, F2 = -1, d2 = 0;   // F2 < 0: no second limit (plain JSON, no Infinity)
+    if (drive === 'awd') d1 = mu;
+    else if (drive === 'fwd') d1 = mu * af / (1 + kk);
+    else { F1 = mu * m * G * (1 - a) / Math.max(0.05, 1 - kk); d1 = mu * (1 - af) / Math.max(0.05, 1 - kk); F2 = m * G * a * wb / h; d2 = af * wb / h; }
     var jw = moto ? 0.6 : 1.0, nFree = moto ? 1 : drive === 'awd' ? 0 : 2, nDriven = moto ? 1 : drive === 'awd' ? 4 : 2;
     return {
       generic: generic, moto: moto, mass: mass, m: m, mEff: m + nFree * jw / (radius * radius),
       drive: drive, gearboxType: type, quickshift: qs, ratios: ratios.slice(), final: fin,
-      tire: tire, radius: radius, grip: grip, mu: mu, cd: cd, area: area,
+      tire: tire, radius: radius, grip: grip, mu: mu, cd: cd, area: area, downforce_m2: df, aeroFront: af,
+      dfK: 0.5 * RHO * df, F1: F1, d1: d1, F2: F2, d2: d2,
       weightFront: a, wheelbase: wb, cgHeight: h, limiter_kmh: limiter, launchControl: lc,
       eta: (type === 'auto' ? 0.90 : 0.92) - (drive === 'awd' ? 0.03 : 0),
       Jr: nDriven * jw, Fmax: Fmax, Tcap: 1.6 * tMax, kc: 3.2 * tMax, Je: spec.inertia_kgm2 > 0 ? spec.inertia_kgm2 : 0.06 + 0.04 * vdL,
@@ -104,7 +113,7 @@ function esVehicle(ES) {
 
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, vLim, auto, dct, Je, Kp, Ki, cr, ct;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, vLim, auto, dct, Je, Kp, Ki, cr, ct;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -120,7 +129,7 @@ function esVehicle(ES) {
 
     function load(cf) {
       ratios = cf.ratios.slice(); n = ratios.length; fin = cf.final; R = cf.radius; mEff = cf.mEff; Jr = cf.Jr;
-      Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; kc = cf.kc; eta = cf.eta;
+      Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; kc = cf.kc; dfK = cf.dfK; F1 = cf.F1; d1 = cf.d1; F2 = cf.F2; d2 = cf.d2; muA = cf.mu; eta = cf.eta;
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
       auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
@@ -237,6 +246,11 @@ function esVehicle(ES) {
       S.tqF = tqF; S.decT += dt;
       if (++decN >= DECIM) { decide(S.decT); decN = 0; S.decT = 0; }
       var v = S.v, wr = S.wr, c = S.c, iG = S.iG, pedal = S.pedal, brake = S.brake, wNL = S.wNL, shDur = S.shDur;
+      var FmV = Fmax, FKV = FK, Fd = 0;   // tyre limit and slope at this speed
+      if (dfK > 0) {
+        Fd = dfK * v * v; var f1 = F1 + d1 * Fd, f2 = F2 + d2 * Fd; FmV = F2 > 0 && f2 < f1 ? f2 : f1; FKV = FmV / KAPPA;
+        if (g >= 0) S.TgG = GRIP * FmV * (R + Jr / (mEff * R)) / (iG * eta);
+      }
       var aE = S.aE + ((we - S.weP) * invDt - S.aE) * ka;   // engine acceleration, 20 ms filter (downshift blip lead)
       S.aE = aE; S.weP = we;
 
@@ -354,15 +368,15 @@ function esVehicle(ES) {
       // driven wheels: implicit in the clutch and the tyre slope, then saturation
       var B = A * wr + (Tt > 0 ? Tt * iG * eta : Tt * iG);
       var cap = g >= 0 ? c * Tcap : 0, capHi = hi >= 0 && hi < cap ? hi : cap, capLo = lo >= 0 && lo < cap ? lo : cap;
-      var ki = kc * iG * (we >= wg ? eta : 1), Kx = FK / (v > 2 ? v : 2), KR = Kx * R;
+      var ki = kc * iG * (we >= wg ? eta : 1), Kx = FKV / (v > 2 ? v : 2), KR = Kx * R;
       var Tl = 0, Fx, w1, bt = B + KR * v, at = A + KR * R;
       if (cap > 0) {
         w1 = (bt + ki * we) / (at + ki * iG); Tl = kc * (we - w1 * iG);
         if (Tl > capHi || Tl < -capLo) { Tl = Tl > 0 ? capHi : -capLo; w1 = (bt + Tl * iG * (Tl > 0 ? eta : 1)) / at; }
       } else w1 = bt / at;
       Fx = Kx * (w1 * R - v);
-      if (Fx > Fmax || Fx < -Fmax) {
-        Fx = Fx > 0 ? Fmax : -Fmax;
+      if (Fx > FmV || Fx < -FmV) {
+        Fx = Fx > 0 ? FmV : -FmV;
         var b2 = B - Fx * R;
         if (cap > 0) {
           w1 = (b2 + ki * we) / (A + ki * iG); Tl = kc * (we - w1 * iG);
@@ -372,10 +386,10 @@ function esVehicle(ES) {
       if (w1 < 0) w1 = 0;
 
       // body: resistances and brake oppose motion and never reverse it
-      var Fb = brake * muMG;
+      var Fb = brake * (Fd > 0 ? muMG + muA * Fd : muMG);
       var v1 = v + dt * (Fx - kAero * v * v - Froll - Fb) / mEff;
       if (v1 < 0) v1 = 0;
-      if (v1 === 0 && brake > 0.05 && (Tl + Tt) * iG < (Fb + Fmax) * R) w1 = 0;   // the brakes hold the wheels at rest: a driven wheel must beat its brake and its tyre on the road
+      if (v1 === 0 && brake > 0.05 && (Tl + Tt) * iG < (Fb + FmV) * R) w1 = 0;   // the brakes hold the wheels at rest: a driven wheel must beat its brake and its tyre on the road
       var aF = S.aF + ((v1 - v) * invDt - S.aF) * ka;
       var slip = (w1 * R - v1) / (v1 > 2 ? v1 : 2);
       S.v = v1; S.wr = w1; S.c = c; S.aF = aF; S.slip = slip;

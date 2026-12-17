@@ -289,7 +289,7 @@ Grandeurs dérivées par `buildConfig` :
 - Masse `m = mass_kg + 75` (conducteur). Rayon `R = 0.97·(jante_po·12.7 + largeur·série/100)/1000` m, lu dans `tire` (`'225/40R19'`).
 - Démultiplication `i = ratios[rapport]·final`. Rendement `η` : 0,92 manuelle et double embrayage, 0,90 automatique, −0,03 en intégrale ⚙.
 - Inertie des roues motrices `J_r` : 1,0 kg·m² par roue d'auto, 0,6 pour la roue arrière d'une moto ⚙. Roues non motrices : ajoutées à la masse, `J/R²`.
-- Adhérence `μ` (crête longitudinale) : `street` 1,0 ; `sport` 1,3 ; `track` 1,45 ⚙.
+- Adhérence `μ` (crête longitudinale) : `street` 1,0 ; `sport` 1,3 ; `track` 1,45 ; `slick` 1,7 ⚙ (estimation : slick de course sec et chaud, aucune source mesurée retenue).
 
 Équations :
 - Embrayage, visqueux saturé (pas de commutation d'état) : `T_c = clamp(k_c·(ω_e − ω_r·i), ±c·T_cap)`, `T_cap = 1.6·couple nominal`, `k_c = 2·T_cap` N·m·s/rad ⚙.
@@ -297,6 +297,7 @@ Grandeurs dérivées par `buildConfig` :
 - Roues motrices : `J_r·dω_r/dt = T_c·i·η − F_x·R` (sans `η` si `T_c < 0` : frein moteur).
 - Pneu : glissement `κ = (ω_r·R − v)/max(v, 2 m/s)`, `F_x = F_max·clamp(κ/0.08, −1, 1)` ⚙.
 - Limite `F_max`, avec report de charge (`L` empattement, `h` hauteur du centre de gravité, `a` part du poids à l'avant) : propulsion `μ·m·g·(1−a)/(1 − μ·h/L)` ; traction `μ·m·g·a/(1 + μ·h/L)` ; intégrale `μ·m·g`. Propulsion : jamais plus que `m·g·a·L/h` (roue avant qui décolle : c'est ce qui limite une moto).
+- Appui (`downforce_m2` = Cz·S, 0 à 8, absent = 0) : `F_d = ½·ρ·Cz·S·v²`, réparti `aeroFront` à l'avant (absent = `a`). Il s'ajoute aux charges des essieux dans les limites ci-dessus : propulsion `μ·(m·g·(1−a) + F_d·(1−aeroFront))/(1 − μ·h/L)` et `(m·g·a + F_d·aeroFront)·L/h` ; traction `μ·(m·g·a + F_d·aeroFront)/(1 + μ·h/L)` ; intégrale `μ·(m·g + F_d)`. Freins : `frein·μ·(m·g + F_d)`. Aucune traînée en plus : `Cd` et `A` de la fiche portent déjà les ailerons.
 - Auto : `m·dv/dt = F_x − ½·ρ·Cd·A·v² − Crr·m·g − frein·μ·m·g`, `ρ = 1.2`, `Crr = 0.013` ⚙ ; les résistances et le frein ne font jamais reculer. À l'arrêt, une roue motrice ne tourne que si son couple dépasse `(frein·μ·m·g + F_max)·R` : son frein et son pneu sur la route.
 
 Départ :

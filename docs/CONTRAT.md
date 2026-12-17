@@ -91,8 +91,9 @@ Les deux fichiers finissent par `if (typeof module !== 'undefined') module.expor
              ratios: [3.665, 2.396, 1.610, 1.190, 1.000, 0.826, 0.643, 0.556], final: 3.538 },   // motorcycle: final = primary × sprockets
                                          // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16
   tire: '255/35R19',                     // driven wheels
-  grip: 'street',                        // 'street' | 'sport' | 'track'
-  cd: 0.30, frontalArea_m2: 2.30,
+  grip: 'street',                        // 'street' | 'sport' | 'track' | 'slick'
+  cd: 0.30, frontalArea_m2: 2.30,        // with the wings, if any
+                                         // downforce_m2: Cz·S, optional, 0..8 (absent = 0); aeroFront: its share on the front axle, optional, 0..1 (absent = weightFront)
   limiter_kmh: 270,                      // null = none
   rated: { zeroTo100_s: 4.9, topSpeed_kmh: 270 },
   sources: ['https://…'], estimated: ['cgHeight_m', 'frontalArea_m2'] }

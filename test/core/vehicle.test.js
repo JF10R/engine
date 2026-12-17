@@ -181,6 +181,9 @@ test('buildVehicle: invalid input throws a clear French message', () => {
   bad({ ...v, gearbox: { ...v.gearbox, final: undefined } }, {}, /rapport final doit être un nombre fini/);
   bad(undefined, { vehicle: { gearboxType: 'cvt' } }, /boîte « cvt » inconnue/);
   bad(undefined, { vehicle: { drive: '4x4' } }, /transmission « 4x4 » inconnue/);
+  bad({ ...v, downforce_m2: 9 }, {}, /appui aérodynamique Cz·S \(m²\) vaut 9/);
+  bad({ ...v, aeroFront: 1.5 }, {}, /part de l’appui sur l’avant vaut 1.5/);
+  bad({ ...v, grip: 'pluie' }, {}, /adhérence « pluie » inconnue/);
   assert.throws(() => ES.buildVehicle(null, {}), /fiche du moteur manque/);
   assert.throws(() => ES.buildVehicle({ ...s, redline: 1200 }, {}), /régime maxi/);
 });
@@ -745,4 +748,32 @@ test('cost: step() under 0.25 µs per call (catches a blow-up, not the machine l
   }
   t.diagnostic(`step(): ${best.toFixed(1)} ns per call (best of 7 runs of ${10 * N} calls)`);
   assert.ok(Number.isFinite(sink) && best < 250, `${best.toFixed(1)} ns per call`);
+});
+
+test('downforce: at 250 km/h it adds mu·Fd to the brakes and the traction limit to the drive; at rest it changes nothing; slick beats track', t => {
+  // 458 with ten times its torque: traction-limited at 250 km/h, traction control holding the slip past the tyre peak
+  const base = specOf(F458), strong = { ...base, rated: { ...base.rated, torque_Nm: 10 * base.rated.torque_Nm, power_kW: 10 * base.rated.power_kW } };
+  const car = extra => rig(F458, { spec: { ...strong, vehicle: { ...VEHICLES[F458], grip: 'track', ...extra } } });
+  const at250 = r => { r.reset(); const tr = r.until(s => s.speed_kmh >= 250, 30, { pedal: 1, brake: 0 }); return tr.find(s => s.speed_kmh >= 250); };
+  const lim = (vc, v) => { const Fd = vc.dfK * v * v; return Math.min(vc.F1 + vc.d1 * Fd, vc.F2 + vc.d2 * Fd); };
+  const plain = car({}), aero = car({ downforce_m2: 3 });
+  const p = at250(plain), q = at250(aero), v = q.speed_kmh / 3.6, mE = aero.vc.mEff * 9.81;
+  const want = (lim(aero.vc, v) - lim(plain.vc, p.speed_kmh / 3.6)) / mE, got = q.accel_g - p.accel_g;
+  t.diagnostic(`drive at ${p.speed_kmh.toFixed(1)}/${q.speed_kmh.toFixed(1)} km/h, gear ${p.gear}/${q.gear}, slip ${p.slip.toFixed(2)}/${q.slip.toFixed(2)}: ${p.accel_g.toFixed(3)} -> ${q.accel_g.toFixed(3)} g, gain ${got.toFixed(3)} g, formula ${want.toFixed(3)} g`);
+  assert.ok(p.gear === q.gear && p.slip > 0.08 && q.slip > 0.08 && Math.abs(got / want - 1) < 0.05, `traction gain ${got.toFixed(4)} g, formula ${want.toFixed(4)} g`);
+  for (const r of [plain, aero]) r.run(0.15, { pedal: 0 });   // off the gas, then the brakes: same engine braking in both
+  const b0 = plain.run(0.1, { brake: 1 }).pop(), b1 = aero.run(0.1, { brake: 1 }).pop();
+  const wantB = aero.vc.mu * aero.vc.dfK * (b1.speed_kmh / 3.6) ** 2 / mE, gotB = b0.accel_g - b1.accel_g;
+  t.diagnostic(`brakes at ${b0.speed_kmh.toFixed(1)}/${b1.speed_kmh.toFixed(1)} km/h: ${b0.accel_g.toFixed(3)} -> ${b1.accel_g.toFixed(3)} g, gain ${gotB.toFixed(3)} g, formula ${wantB.toFixed(3)} g`);
+  assert.ok(Math.abs(gotB / wantB - 1) < 0.05, `braking gain ${gotB.toFixed(4)} g, formula ${wantB.toFixed(4)} g`);
+  // at rest: identical held state, identical first 10 ms off the brake
+  const r0 = car({}), r1 = car({ downforce_m2: 3, aeroFront: 0.4 });
+  for (const r of [r0, r1]) { r.reset(); r.run(1, { pedal: 1, brake: 1 }); }
+  const h0 = r0.run(0.01).pop(), h1 = r1.run(0.01).pop(), g0 = r0.run(0.011, { brake: 0 }).pop(), g1 = r1.run(0.011, { brake: 0 }).pop();
+  assert.ok(h0.rpm === h1.rpm && h0.speed_kmh === 0 && h1.speed_kmh === 0 && Math.abs(g1.accel_g - g0.accel_g) < 1e-6, `at rest: ${h0.rpm} / ${h1.rpm} rpm, first 10 ms ${g0.accel_g} / ${g1.accel_g} g`);
+  // slick over track, standing start with traction control (stock 458)
+  const go = grip => { const r = rig(F458, { vehicle: { ...VEHICLES[F458], grip } }); r.reset(); return r.run(1, { pedal: 1, brake: 0 }).pop().speed_kmh; };
+  const vt = go('track'), vs = go('slick');
+  t.diagnostic(`458 after 1 s: track ${vt.toFixed(1)} km/h, slick ${vs.toFixed(1)} km/h`);
+  assert.ok(vs > vt * 1.03, `slick ${vs.toFixed(2)} km/h, track ${vt.toFixed(2)} km/h after 1 s`);
 });
