@@ -14,7 +14,9 @@ A combustion-engine simulator that runs in the browser and **computes** its soun
 
 ## Run it
 
-There is no build step and no dependency. Serve the folder with any static file server and open the page:
+Live demo: <https://jf10r.github.io/engine/> (same work-in-progress state as this repository).
+
+To run it locally, there is no build step and no dependency. Serve the folder with any static file server and open the page:
 
 ```sh
 git clone https://github.com/JF10R/engine.git
