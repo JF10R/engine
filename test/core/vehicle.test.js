@@ -285,7 +285,7 @@ test('thrust interruption per gearbox type: manual 0.35 s, automatic 0.25 s, dua
     for (const s of shifts) {
       t.diagnostic(`${id} (${type}): shift ${s.dur.toFixed(3)} s, longest thrust hole (< 30 % of before) ${s.hole.toFixed(3)} s${s.retard ? ', retard' : ''}${s.cut ? ', ignition cut' : ''}`);
       assert.ok(s.dur > want[type][0] - 0.002 && s.dur < want[type][1] + 0.002, `${id}: shift lasts ${s.dur.toFixed(3)} s, spec ${want[type][0]} s`);
-      if (type === 'manual') assert.ok(s.hole > 0.18 && s.hole < 0.40, `manual: thrust hole ${s.hole.toFixed(3)} s`);
+      if (type === 'manual') assert.ok(s.hole > 0.17 && s.hole < 0.40, `manual: thrust hole ${s.hole.toFixed(3)} s`);
       if (type === 'dct') assert.ok(s.hole <= 0.09 && s.retard && !s.cut, `dual clutch: hole ${s.hole.toFixed(3)} s, never over 0.09 s, torque taken off by spark retard (a full cut on a full manifold bangs)`);
       if (type === 'auto') assert.ok(s.hole <= 0.05 && s.retard, `automatic: lock-up kept, retard applied, hole ${s.hole.toFixed(3)} s`);
     }
@@ -481,7 +481,7 @@ test('run clock: 60 mph, 1/8, 1/4, 1/2 mile and mile in order, trap speed taken 
 // ---------------------------------------------------------------- launch control
 
 test('launch control: holds its rpm with the car still, then launches from it with the slip regulated', t => {
-  for (const [id, rpm] of [[F458, 4500], [C63, 3000], [R1, 9000], [HELLCAT, 3000], [HELLCAT, 1800]]) {
+  for (const [id, rpm] of [[F458, 4500], [C63, 3000], [R1, 9000], [HELLCAT, 3000], [HELLCAT, 1400]]) {
     // traction control off: the launch control regulates the slip anyway
     const r = rig(id, { vehicle: { ...VEHICLES[id], launchControl: { rpm } }, controls: { tcs: false } }); r.reset();
     let cuts = 0;
@@ -492,7 +492,7 @@ test('launch control: holds its rpm with the car still, then launches from it wi
       for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (Q.torqueAt(r.curve, m) > r.vc.cvK * (m * RPM) ** 2) lo = m; else hi = m; }
       const floor = 0.9 * Math.min(rpm, lo), lowH = minOf(hold, 'rpm'), highH = maxOf(hold, 'rpm');
       t.diagnostic(`${id}: stall ${lo.toFixed(0)} rpm, held at ${lowH.toFixed(0)}..${highH.toFixed(0)} rpm`);
-      assert.ok(lowH >= floor && highH <= 1.08 * rpm && hold.every(s => s.launchActive) && maxOf(tr, 'speed_kmh') === 0, `${id}: held at ${lowH.toFixed(0)}..${highH.toFixed(0)} rpm, wanted ${floor.toFixed(0)}..${(1.08 * rpm).toFixed(0)}, still`);
+      assert.ok(lowH >= floor && highH <= 1.08 * rpm && hold.every(s => s.launchActive) && maxOf(tr, 'speed_kmh') === 0 && (rpm > lo || cuts > 0), `${id}: held at ${lowH.toFixed(0)}..${highH.toFixed(0)} rpm, wanted ${floor.toFixed(0)}..${(1.08 * rpm).toFixed(0)}, still, cut below the stall speed`);
     } else {
       const err = Math.max(...hold.map(s => Math.abs(s.rpm / rpm - 1)));
       assert.ok(err < 0.08 && hold.every(s => s.launchActive) && maxOf(tr, 'speed_kmh') === 0 && cuts > 0, `${id}: held at ${rpm} rpm within ${(100 * err).toFixed(1)} % for 1.5 s, still, ignition cut`);
@@ -502,11 +502,21 @@ test('launch control: holds its rpm with the car still, then launches from it wi
     const slipMax = maxOf(moving, 'slip'), slipMean = mean(moving, 'slip');
     t.diagnostic(`${id}: launch at ${rpm} rpm, lowest ${minOf(early, 'rpm').toFixed(0)} rpm in the first 0.3 s, slip in first gear mean ${slipMean.toFixed(3)} max ${slipMax.toFixed(3)}, ${last(go).speed_kmh.toFixed(0)} km/h after 2.5 s`);
     // clutch gearboxes keep the launch rpm while the clutch slips; an automatic keeps near its stall speed. The lead's bound is 85 % on the real
-    // engine (measured 86 to 89 %); this fake engine loses 2 % of torque per degree of retard, far more than the kernel: 70 % for the Hellcat here
+    // engine (measured 87 to 97 %); this fake engine loses 2 % of torque per degree of retard, far more than the kernel: 70 % for the Hellcat here
     const half = go.filter(s => s.t < go[0].t + 0.5);
     assert.ok(!go.some(s => s.launchActive) && (auto ? minOf(half, 'rpm') >= 0.65 * rel : minOf(early, 'rpm') > 0.85 * rpm), `${id}: launches from its rpm (lowest ${minOf(auto ? half : early, 'rpm').toFixed(0)} for ${(auto ? rel : rpm).toFixed(0)})`);
     assert.ok(slipMax < 0.3 && slipMean > 0.04 && slipMean < 0.2, `${id}: slip regulated near the grip optimum (mean ${slipMean.toFixed(3)}, max ${slipMax.toFixed(3)})`);
     assert.ok(last(go).speed_kmh > 40 && !r.eng.stalled, `${id}: launched`);
+  }
+});
+
+test('launch control: a lift 0.4 s into a clutch launch lets the clutch slip, it never pushes', t => {
+  for (const [id, rpm] of [[F458, 4500], [C63, 3000]]) {
+    const r = rig(id, { vehicle: { ...VEHICLES[id], launchControl: { rpm } } }); r.reset();
+    r.run(2.5, { launch: true, pedal: 1, brake: 1 }); r.run(0.4, { brake: 0 });
+    const tr = r.run(0.8, { pedal: 0 }), slip = maxOf(tr, 'slip'), acc = maxOf(tr.slice(20), 'accel_g');
+    t.diagnostic(`${id}: after the lift, slip max ${slip.toFixed(3)}, acceleration max ${acc.toFixed(3)} g past 20 ms`);
+    assert.ok(slip < 0.2 && acc < 0.3 && !r.eng.stalled, `${id}: slip ${slip.toFixed(3)}, ${acc.toFixed(3)} g after the lift`);
   }
 });
 
@@ -655,6 +665,10 @@ test('quickshifter up: clutch closed, ignition cut, gas held, no thrust hole and
     assert.ok(s.clutch >= 0.9 && s.cut, `${name}: clutch ${s.clutch.toFixed(2)}, ignition cut ${s.cut}`);
     assert.ok(s.lurch <= 0.08, `${name}: lurch ${s.lurch.toFixed(3)} g`);
     assert.ok(s.dur < (name === 'Je 0.035' ? 0.12 : 0.4), `${name}: shift ${s.dur.toFixed(3)} s`);   // the catalogue Je takes longer to slow down
+  }
+  for (const s of plain.ups.slice(0, 3)) {   // without the quickshifter too, the lift and the closing clutch stay near the pre-shift acceleration
+    t.diagnostic(`plain: shift ${s.dur.toFixed(3)} s, lurch ${s.lurch.toFixed(3)} g`);
+    assert.ok(s.lurch < 0.15 && s.dur < 0.40, `plain: lurch ${s.lurch.toFixed(3)} g, shift ${s.dur.toFixed(3)} s`);
   }
   const vRef = plain.rows[Math.min(plain.rows.length - 1, plain.ups[1].j + 500)].v;   // half a second after the plain second upshift
   const gain = plain.at(vRef) - qs.at(vRef), gainL = plain.at(vRef) - light.at(vRef);

@@ -9,7 +9,7 @@ function esVehicle(ES) {
   var GAS_T = 0.12;                            // manual: gas given back over this time after a shift
   var QS_UP = 0.07, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300; // quickshifter: shortest cut (s), downshift time (s), longest wait for the engine to reach the gear (s)
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
-  var CV_STALL = 3.5;                          // converter: stall speed aimed at, in idles (it takes 1/3.5² = 8 % of the peak torque at idle)
+  var KCAL = 1 / Math.pow(2400 * RPM, 2);      // converter: 1 / omega_cal^2
   var MOTO_KG = 500;                           // catalogue mass under which the vehicle is a motorcycle
   var DECIM = 16;                              // gearbox decisions every 16 samples
   var GENERIC = { mass_kg: 1500, drive: 'fwd', weightFront: 0.60, wheelbase_m: 2.70, cgHeight_m: 0.55,
@@ -95,7 +95,7 @@ function esVehicle(ES) {
       weightFront: a, wheelbase: wb, cgHeight: h, limiter_kmh: limiter, launchControl: lc,
       eta: (type === 'auto' ? 0.90 : 0.92) - (drive === 'awd' ? 0.03 : 0),
       Jr: nDriven * jw, Fmax: Fmax, Tcap: 1.6 * tMax, kc: 3.2 * tMax, Je: spec.inertia_kgm2 > 0 ? spec.inertia_kgm2 : 0.06 + 0.04 * vdL,
-      cvK: tMax / Math.pow(CV_STALL * idle * RPM, 2),   // converter capacity: it takes the peak torque at the stall speed aimed at
+      cvK: 1.6 * tMax * KCAL,   // converter capacity: Tp = cvK * we^2 * (1 - sr^4)
       idle: idle, redline: redline, curveRpm: [nT, nP, redline], curveNm: [tMax, tP, nP < redline ? 0.9 * tP : tP]
     };
   };
@@ -189,7 +189,7 @@ function esVehicle(ES) {
       S.shLim = Math.max(S.tqF, 0.1 * Tcap) * iOld / S.iG;   // clutch torque that keeps the pre-shift wheel torque
       qsSh = auto || dct ? 0 : shUp ? (qsU && S.pedal >= 0.05 ? 1 : 0) : qsD && S.wr * S.iG > 1.2 * idleW ? 2 : 0;   // up under drive; down above idle
       S.qbI = 0;
-      if (qsSh === 1) { var Fw = mEff * S.aF + kAero * S.v * S.v + Froll; S.shLim = (Fw > 0 ? Fw : 0) * (R + Jr / (mEff * R)) / (S.iG * eta); }   // quickshifter: the clutch torque that keeps the pre-shift acceleration
+      if (qsSh === 1 || shUp && !auto && !dct) { var Fw = mEff * S.aF + kAero * S.v * S.v + Froll; S.shLim = (Fw > 0 ? Fw : 0) * (R + Jr / (mEff * R)) / (S.iG * eta); }   // quickshifter, manual up: the clutch torque of the pre-shift acceleration
       S.shDur = qsSh === 1 ? QS_UP : qsSh === 2 ? QS_DN : auto ? (shUp ? 0.25 : 0.5) : dct ? (shUp ? 0.09 : 0.35) : 0.35;
       if (!auto && !dct) lock = false;
       // coasting or braking downshift (automatic, dual clutch): keep the pre-shift wheel torque, never push more than 0.03 g above it
@@ -262,8 +262,9 @@ function esVehicle(ES) {
         } else if (!auto && !dct && qsSh === 0) {   // manual: lift, clutch open 0.20 s (0.05 s after the lift on an upshift), closed over 0.15 s, gas back over GAS_T
           pS = 0; S.gas = 0;
           if (!shUp && wg > 1) pMin = unit(-4 * dw / wg) * 0.7;   // heel-and-toe blip to the lower gear's speed
-          c = shUp && shT < 0.05 ? c : shT < 0.2 || wg < 1.1 * idleW ? 0 : Math.min(unit((shT - 0.2) / 0.15), shUp ? S.shLim / Tcap : 0.2);
+          c = shUp && shT < 0.05 ? c : shT < 0.2 || wg < 1.1 * idleW ? 0 : Math.min(unit((shT - 0.2) / 0.15), shUp ? (S.shLim + 0.1 * mGR / (S.iG * eta)) / Tcap : 0.2);
           slipCl = shUp;
+          if (shUp && shT < 0.05) hi = S.shLim;   // up, the lift: no more than the pre-shift acceleration; closing: 0.1 g above it at most
           if ((shT >= shDur && synced) || shT >= 0.5) { shDur = 0; lock = wg > 1.1 * idleW; }
         } else if (shUp) {     // dct: 60° retard (DCT_RET); automatic: 20° retard. Clutch synchronises within the shift time, wheel torque capped
           ret = dct ? DCT_RET : 20;   // torque cut on the spark (a full cut on a full manifold bangs)
@@ -318,6 +319,7 @@ function esVehicle(ES) {
         if (wg >= 0.97 * we) lock = true;
       }
       if (!launch) atCap = false;
+      if (!auto && !(shDur > 0) && pedal < 0.02 && we > 1.03 * wg) hi = 0;   // lifted with the clutch slipping (a launch): it drags, never pushes
       if (!(shDur > 0) && S.gas < 1) { var gs = S.gas + dt / GAS_T; S.gas = gs > 1 ? 1 : gs; pS = S.gas; }
       if (slipCl && Tg >= 0 && (hi < 0 || Tg < hi)) hi = Tg;
       if (hold && we > wNL) cut = true;
