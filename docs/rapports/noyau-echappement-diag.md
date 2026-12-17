@@ -1,6 +1,6 @@
 # Diagnostic de la porte 3d (ligne d'origine) — 2026-12-16
 
-Diagnostic seul, aucun correctif dans l'arbre vivant. Chiffres mesurés sur la copie p1 ; le candidat y a été appliqué puis retiré (`cmp` identique, 3d relit −52,9). Scripts, sorties et commandes (`runs.sh`) : `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/p1diag/`.
+Diagnostic seul, aucun correctif dans l'arbre vivant. Chiffres mesurés sur la copie p1 ; le candidat y a été appliqué puis retiré (`cmp` identique, 3d relit −52,9). Scripts, sorties et commandes (`runs.sh`) : `scratch/p1diag/`.
 Vitesse de sortie : moyenne de `ṁ_end/(ρ·A)` à la section du bout ouvert, celle que lit la loi du jet. Bandes pondérées A, coupées à 160 / 470 / 960 / 3960 Hz, cases disjointes.
 
 ## 1. Ablations (jet coupé ; `02-ablate-v2.out`)

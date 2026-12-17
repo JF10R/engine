@@ -1,8 +1,8 @@
 # Lot 2 : pression de suralimentation au régime de couple (copie p2, drapeau induction actif)
 
-Seul `p2/src/core/induction.js` a changé (copie de la version finale : `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/induction-l2-final.js`) ; `config.js` est intact. Toutes les valeurs viennent de mes propres exécutions (16/12, 18:20 à 18:54).
+Seul `p2/src/core/induction.js` a changé (copie de la version finale : `scratch/induction-l2-final.js`) ; `config.js` est intact. Toutes les valeurs viennent de mes propres exécutions (16/12, 18:20 à 18:54).
 
-**Cibles.** `p2meas.js` affiche comme « res » le chiffre du catalogue, parce que `cfg.induction` est un tableau. La cible appliquée est recalculée depuis le couple quand `boost_kPa` est estimé : Cummins 150 → 77 (117 après ce lot), TDI 130 → 78 (118), GR Yaris 90 → 164, Civic R 100 → 119, GT-R 70 → 82, ZL1 69 → 56. Les dépassements signalés pour la GR Yaris, la Civic R et la GT-R étaient sur leur cible. J'ai jugé contre la cible appliquée, avec `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/p2meas2.js` (`p2meas.js` corrigé).
+**Cibles.** `p2meas.js` affiche comme « res » le chiffre du catalogue, parce que `cfg.induction` est un tableau. La cible appliquée est recalculée depuis le couple quand `boost_kPa` est estimé : Cummins 150 → 77 (117 après ce lot), TDI 130 → 78 (118), GR Yaris 90 → 164, Civic R 100 → 119, GT-R 70 → 82, ZL1 69 → 56. Les dépassements signalés pour la GR Yaris, la Civic R et la GT-R étaient sur leur cible. J'ai jugé contre la cible appliquée, avec `scratch/p2meas2.js` (`p2meas.js` corrigé).
 
 ## Ce qui change
 - La turbine équilibre la cible dès `x·atK·ṁ_nom` : `u.x` porte le facteur, `atK` 0,65 (essence), `atKD` 0,52 (diesel). Avec le seul `x`, l'équilibre est neutre et l'arbre reste en bas (GTI 39 kPa pour 93 à 1500 tr/min). Mesuré en réduisant la section : ×0,8 suffit pour la GTI (91 kPa) ; à ×0,65 et cible 117, Cummins 108 et TDI 87 pour 118 ; à ×0,52, TDI 117 et Cummins 117. Le facteur sur le débit donne les mêmes couples à 0,6 % près.

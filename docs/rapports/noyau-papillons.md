@@ -9,7 +9,7 @@
 - **4d devient rouge** : `itb` est à 6,6 dB du tube droit, pour une borne à 5. Rien n'a été réglé.
 - **H2 suralimentée** (drapeau vrai) : le sifflement du compresseur ne traverse plus la boîte. La raie 9l passe de +29,8 à +41,9 dB, soit −3,3 dB du signal, à 11000 tr/min.
 - Garde bit à bit tenue. Ralenti du catalogue 42/42. Induction 12/12 avec le drapeau vrai. `drive` 19/21 ; 8f S54 est vert.
-- Sorties et scripts : `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/papillons2/`. Copie d'avant : `…/papillons2/before/`. Copie drapeau vrai : `…/papillons2/on/`.
+- Sorties et scripts : `scratch/papillons2/`. Copie d'avant : `…/papillons2/before/`. Copie drapeau vrai : `…/papillons2/on/`.
 
 ## Déroulé
 1. **Base.** Copie de l'arbre vivant dans `before/`. Mesures C, P, `breath`, piste admission et empreintes (Camry, test-i4).

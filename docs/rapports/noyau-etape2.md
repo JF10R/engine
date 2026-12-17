@@ -2,7 +2,7 @@
 
 ## Résumé
 
-État : branché. `ES.features.induction = false` dans l'arbre vivant (`src/core/const.js:4`), et les moteurs atmo restent identiques au bit près à `snap-etape1`. Avec le drapeau vrai, 9a à 9l passent tous, 12/12. Copies figées : `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/snap-etape2/` (drapeau faux) et `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/snap-etape2-on/` (drapeau vrai). Sondes et sorties : `C:/Users/jhf/AppData/Local/Temp/claude/s/636837113307/scratchpad/etape2/`.
+État : branché. `ES.features.induction = false` dans l'arbre vivant (`src/core/const.js:4`), et les moteurs atmo restent identiques au bit près à `snap-etape1`. Avec le drapeau vrai, 9a à 9l passent tous, 12/12. Copies figées : `scratch/snap-etape2/` (drapeau faux) et `scratch/snap-etape2-on/` (drapeau vrai). Sondes et sorties : `scratch/etape2/`.
 
 **Garde NA.** `test/core/na-reference.test.js` compare au fichier `test/core/fixtures/na-reference.json`, tiré de `snap-etape1`. Il couvre trois cas :
 - test-i4 et test-v8, 2 s chacun ;
