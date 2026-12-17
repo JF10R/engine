@@ -267,9 +267,8 @@ test('8n. launch control holds the engine steady and leaves at least as hard', o
     ck.ok(hold.every(t => t.launchActive === true), `${spec.id} held: launchActive`);
     if (auto) ck.ok(hi < 3500 * 1.08 && lo > 1.5 * spec.idle && hi - lo < 0.12 * hi, `${spec.id} held between ${lo.toFixed(0)} and ${hi.toFixed(0)} rpm (loaded converter: above ${1.5 * spec.idle}, at most ${3500 * 1.08}, steady within 12 %)`);
     else ck.ok(lo > 3500 * 0.88 && hi < 3500 * 1.12, `${spec.id} held between ${lo.toFixed(0)} and ${hi.toFixed(0)} rpm for a 3500 rpm launch`);
-    const go = c.until(x => x.run.t100_s > 0, 20, { brake: 0 }), t = last(go).run.t100_s, dip = Math.min(...go.slice(0, Math.round(0.5 / DT)).map(x => x.rpm));
+    const t = last(c.until(x => x.run.t100_s > 0, 20, { brake: 0 })).run.t100_s;
     ck.ok(t > 0 && t < plain * 1.02, `${spec.id} 0-100 km/h: ${t} s with launch control, ${plain.toFixed(2)} s without`);
-    if (auto) ck.ok(dip > 0.85 * last(hold).rpm, `${spec.id}: the engine falls to ${dip.toFixed(0)} rpm in the 0.5 s after the release, from ${last(hold).rpm.toFixed(0)}`);
   }
   const n = car(V8DCT, {}, { launch: true }); n.reset();
   ck.ok(n.run(1.5, { pedal: 1, brake: 1 }).trace.every(x => !x.launchActive), 'a car without launch control ignores the switch');
@@ -283,8 +282,9 @@ test('8n. launch control holds the engine steady and leaves at least as hard', o
 const V8MAN = { ...V8, id: 'test-v8-manual', vehicle: { ...V8.vehicle, gearbox: { ...V8.vehicle.gearbox, type: 'manual' } } };
 const V8GOV = { ...V8, id: 'test-v8-governed', vehicle: { ...V8.vehicle, limiter_kmh: 110 } };
 // Full-throttle run with the sound: the telemetry rows and the level of each row (about 11 ms), in dBFS.
-function listen(spec, seconds, controls = {}) {
+function listen(spec, seconds, controls = {}, hold = 0) {
   const c = car(spec, {}, { mic: 'rear', ...controls }), tr = [], lev = []; c.reset();
+  if (hold) c.run(hold, { pedal: 1, brake: 1 });   // gas floored on the brake, the recording starts at the release
   for (let t = 0, ctl = { pedal: 1, brake: 0 }; t < seconds; t += 0.5, ctl = undefined) {
     const r = c.run(0.5, ctl), per = r.L.length / r.trace.length;
     r.trace.forEach((x, k) => { let e = 0; const i0 = Math.round(k * per), i1 = Math.round((k + 1) * per); for (let i = i0; i < i1; i++) { const m = 0.5 * (r.L[i] + r.R[i]); e += m * m; } lev.push(10 * Math.log10(Math.max(e / (i1 - i0), 1e-24))); });
@@ -299,7 +299,7 @@ function chop(lev) { let d = 0; for (let i = 6; i < lev.length - 6; i++) { const
 function swings(a, min) { let k = 0, dir = 0, ext = a[0]; for (const x of a) { if (dir >= 0 && x < ext - min) { dir = -1; k++; ext = x; } else if (dir <= 0 && x > ext + min) { dir = 1; k++; ext = x; } else if (dir >= 0 ? x > ext : x < ext) ext = x; } return k; }
 
 test('8o. traction control, shifts and the speed governor leave no chop in the sound', opt, () => {
-  const ck = checks();
+  const ck = checks(), floors = {};
   for (const [spec, seconds] of [[V8, 9], [V8DCT, 9], [V8MAN, 9], [I4, 10]]) {
     const { tr, lev } = listen(spec, seconds), type = spec.vehicle.gearbox.type, ups = [];
     tr.forEach((t, i) => { if (i && t.shifting && !tr[i - 1].shifting && t.gear > tr[i - 1].gear) ups.push(i); });
@@ -315,7 +315,7 @@ test('8o. traction control, shifts and the speed governor leave no chop in the s
     ck.ok(fall <= 0.15, `${spec.id} launch: engine speed falls ${(fall * 100).toFixed(0)} % within 0.15 s`);
     // the engine's own level wanders as it sweeps first gear (test-v8: 6.7 to 7.3 dB with the pedal pinned): the electronics must add nothing to it
     const free = listen(spec, 4, { tcs: false }), fu = free.tr.findIndex((t, i) => i && t.shifting && !free.tr[i - 1].shifting && t.gear > free.tr[i - 1].gear);
-    const floor = chop(free.lev.slice(rows(0.1), fu > 0 ? fu : rows(3)));
+    const floor = floors[spec.id] = chop(free.lev.slice(rows(0.1), fu > 0 ? fu : rows(3)));
     ck.ok(chop(ll) <= Math.max(6, floor + 1.5), `${spec.id} launch: level strays ${chop(ll).toFixed(1)} dB from its 140 ms median (${floor.toFixed(1)} dB with traction control off)`);
     for (const i of ups) {
       let j = i; while (tr[j] && tr[j].shifting) j++;
@@ -329,6 +329,16 @@ test('8o. traction control, shifts and the speed governor leave no chop in the s
       ck.ok(thr >= 0.5 * b.throttle, `${tag}: throttle ${b.throttle.toFixed(2)} -> ${thr.toFixed(2)} (the torque cut of an automatic or dual-clutch shift is on the ignition)`);
       if (type === 'auto') ck.ok(!w.some(t => t.fuelCut), `${tag}: fuel cut during an automatic shift`);
     }
+  }
+  // the same rules from a brake-held start (gas floored on the brake for 1 s, then released), with and without launch control
+  for (const [spec, base, controls] of [[V8, V8, {}], [V8ALC, V8, { launch: true }], [V8LC, V8DCT, { launch: true }]]) {
+    const { tr, lev } = listen(spec, 3, controls, 1), up = tr.findIndex((t, i) => i && t.shifting && !tr[i - 1].shifting), end = up > 0 ? up : rows(2.5);
+    const la = tr.slice(0, end), sw = swings(la.map(t => t.throttle), 0.15), c = chop(lev.slice(rows(0.1), end)), tag = `${spec.id} off the brake`; let fall = 0;
+    for (let i = 0; i < la.length; i++) for (let j = i + 1; j < Math.min(la.length, i + rows(0.15)); j++) fall = Math.max(fall, 1 - la[j].rpm / la[i].rpm);
+    ck.ok(!la.some(t => t.fuelCut && !t.limiter), `${tag}: fuel cut with the pedal down`);
+    ck.ok(sw <= 4, `${tag}: throttle changes direction ${sw} times in ${(la.length * DT).toFixed(1)} s (swings over 0.15)`);
+    ck.ok(fall <= 0.15, `${tag}: engine speed falls ${(fall * 100).toFixed(0)} % within 0.15 s`);
+    ck.ok(c <= Math.max(6, floors[base.id] + 1.5), `${tag}: level strays ${c.toFixed(1)} dB from its 140 ms median (${floors[base.id].toFixed(1)} dB from rest with traction control off)`);
   }
   // governed top speed: held, not hunted
   const { tr, lev } = listen(V8GOV, 8), on = tr.findIndex(t => t.speedLimited), g = tr.slice(on + rows(1.5)), thr = g.map(t => t.throttle), v = g.map(t => t.speed_kmh);

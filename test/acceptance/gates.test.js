@@ -157,6 +157,22 @@ test('3d. the stock line: louder with revs, variants evenly spaced, the note abo
   c.done();
 });
 
+// The user, 2026-12-16: « la Camry 2.5 sonne étrangement beaucoup trop agressive ». Measured that day: at full load the Camry is
+// as loud as the C63 AMG (3 dB louder at 0.85 redline). `spec.exhaust.factory` says which line the car left the factory with.
+test('3e. the factory line follows the car: quiet saloon, standard, factory sport exhaust', { skip: MICS ? false : 'kernel does not expose its microphone table (ES.MIC)' }, t => {
+  const c = checks(), dbA = x => A.levelDbA(x, B.FS), lv = {}, bp = {};
+  const run = (spec, factory, mic) => B.steady(factory ? { ...spec, exhaust: { ...spec.exhaust, factory } } : spec, {}, { rpm: Math.round(0.85 * spec.redline), pedal: 1, settle: 2.5, seconds: 1.5, controls: { ...flat, mic } });
+  for (const f of ['quiet', 'standard', 'sport', '']) { const r = run(I4, f, 'exOnly'); lv[f] = dbA(A.mid(r.L, r.R)); bp[f] = r.avg.backpressure_kPa; }
+  t.diagnostic(`test-i4, exhaust alone: quiet ${lv.quiet.toFixed(1)}, standard ${lv.standard.toFixed(1)}, sport ${lv.sport.toFixed(1)} dB(A); back-pressure ${bp.quiet.toFixed(0)}, ${bp.standard.toFixed(0)}, ${bp.sport.toFixed(0)} kPa`);
+  c.ok(Math.abs(lv[''] - lv.standard) < 0.1, `a car without the field has the standard line (${lv[''].toFixed(1)} against ${lv.standard.toFixed(1)} dB(A))`);
+  c.ok(lv.sport - lv.standard >= 4 && lv.sport - lv.standard <= 9, `factory sport sits ${(lv.sport - lv.standard).toFixed(1)} dB(A) above standard (4 to 9)`);
+  c.ok(lv.standard - lv.quiet >= 4 && lv.standard - lv.quiet <= 9, `quiet sits ${(lv.standard - lv.quiet).toFixed(1)} dB(A) under standard (4 to 9)`);
+  c.ok(bp.quiet >= bp.standard && bp.standard >= bp.sport && bp.quiet <= 45, `back-pressure quiet ${bp.quiet.toFixed(0)}, standard ${bp.standard.toFixed(0)}, sport ${bp.sport.toFixed(0)} kPa (in that order, 45 at most)`);
+  const camry = dbA((r => A.mid(r.L, r.R))(run(B.specById('toyota-camry-a25a'), 'quiet', 'rear'))), amg = dbA((r => A.mid(r.L, r.R))(run(B.specById('mercedes-c63-amg-edition-507'), 'sport', 'rear')));
+  c.ok(amg >= camry + 6, `behind the car at full load: C63 AMG ${amg.toFixed(1)} dB(A), Camry ${camry.toFixed(1)} (the AMG is at least 6 dB louder)`);
+  c.done();
+});
+
 // name, engine, tune or controls before and after, the measurement, and the least change expected (sign = direction).
 const level = r => A.stats(A.mid(r.L, r.R)).rmsDb;
 const loud = r => A.levelDbA(A.mid(r.L, r.R), B.FS);   // A-weighted: ranks loudness as an ear does
