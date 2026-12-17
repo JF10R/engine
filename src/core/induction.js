@@ -8,18 +8,31 @@ function esInduction(ES) {
     PRref: 2.5, nRefA: 185000, nRefB: 85000, cap: 1.30, Jsmall: 1.2e-5, Jbig: 6e-5,
     etaT: 0.65, etaC: 0.7, expT: 0.248, expC: 0.286, Tsize: 1100, Tnom: 320, fillNom: 0.9,
     xA: 0.18, xB: 0.6, mrefA: 1.4, mrefB: 0.8, exhPerAir: 1.07,
+    // balance flow x atK (lot 2): at the bare x the balance at the target is neutral, the shaft stayed low (GTI 39 kPa for 93
+    // at 1500 rpm); turbine area x 0.8 reached it on gasoline, the diesels needed x 0.52 (TDI 87 kPa for 118 at x 0.65)
+    atK: 0.65,
+    atKD: 0.52,
     idleFrac: 0.15,            // turbo idle speed / N_ref: floor of the shaft
     fricRef: 500,              // bearing loss (W) at N_ref, grows with omega^2 (unmeasured; spool-down tau J*w_ref^2/500 ~ 16 s)
-    wgMax: 3, wgKp: 4, wgKi: 8, spread: 0.02,
+    // spread 0.02 -> 0.025: with both wastegates holding the target the V8 twin shafts sat 0.19 % apart (9c wants > 0.2), 0.34
+    // at 0.025; areas 1.051 apart (core test: 1.02 to 1.06)
+    wgMax: 3, wgKp: 4, wgKi: 8, spread: 0.025,
+    // wastegate actuator lag (s): opening by the PI each sample made the orifice a modulator, test I4 straight pipe
+    // 4000 rpm 2.0 dB quieter per unit of air than NA (9j), 11.1 with 10 ms; 30 ms made the GTI no-valve lift-off +0.2 dB(A) (9m)
+    wgTau: 0.01,
     prMin: 1.2, prMax: 3.5, bmepRef: 12.5e5, prFactor: 1.08,
-    blades: 6, fadeLo: 8000, fadeHi: 16000, wS: 0.01, wB: 0.012, wH: 0.005, hissFc: 3500,   // wB 0.005 -> 0.012: H2 blade pass (9l)
+    // diesel: at 12.5 bar the Cummins made 902/1084 N.m and the TDI 256/320 on target (lot 2); 10.2 from torque ~ (P0 + boost)
+    bmepRefD: 10.2e5,
+    // whistle levels, non mesurés: wS 0.01 -> 0.0022 (9m full load vs 9d), wB 0.012 -> 0.0065 (9l), wH 0.005 -> 0.0014 (9l hiss)
+    blades: 6, fadeLo: 8000, fadeHi: 10000, wS: 0.0022, wB: 0.0065, wH: 0.0014, hissFc: 3500,
     blowerRatio: 2, blowerSwept: 0.57, blowerFill: 0.9, centriNref: 60000,   // swept 0.55 -> 0.57 and / (1 - leak): stage 2 measurement
     lobes: { roots: 6, twinscrew: 8 }, depth: { roots: 0.3, twinscrew: 0.1 }, leak: { roots: 0.15, twinscrew: 0.08 },
     rootsEta: 0.85, teeth: 30, wGear: 0.002,
     // wiring (stage 2) ⚙: charge volume / Vd, compressor-inlet pressure smoothing (Hz), blow-off valve (area / throttle
     // area, vent pipe length m, opening time s, turbulence n), Roots bypass (area / throttle area, pedal open..shut, time s),
     // intercooler (T = T0 + icK (T_out - T0)), outlet temperature smoothing (s), rich mixture above this boost (kPa)
-    chargeVol: 1.5, pinHz: 500, bovArea: 0.25, bovLen: 0.05, bovTau: 0.01, bovNoise: 0.3,
+    // bovNoise 0.3 -> 0.015: at 0.3 the GTI vent sat 22 dB(A) over full load (9m), past where it scales with n
+    chargeVol: 1.5, pinHz: 500, bovArea: 0.25, bovLen: 0.05, bovTau: 0.01, bovNoise: 0.015,
     bpArea: 1, bpLo: 0.25, bpHi: 0.55, bpTau: 0.05, icK: 0.3, tOutTau: 0.3, richKPa: 20,
     centriMargin: 1.25,        // centrifugal PR_ref - 1 x this: inlet depression, throttle drop, real filling (measured, V8 6900 rpm)
     reqLo: 0.4, reqHi: 0.9     // wastegate target = boost x ramp of the pedal (0 at reqLo, full at reqHi): the ECU's load request
@@ -89,7 +102,7 @@ function esInduction(ES) {
       // target: the tune's, else the catalogue's, else (catalogue figure marked estimated) derived from the rated torque
       var boost = e.boost_kPa;
       if (!(fromTune && finite(boost)) && (est.indexOf('boost_kPa') >= 0 || !finite(boost))) {
-        if (rated.torque_Nm > 0) boost = (clamp(IK.prFactor * 4 * Math.PI * rated.torque_Nm / vd / IK.bmepRef, IK.prMin, IK.prMax) - 1) * P0 / 1000;
+        if (rated.torque_Nm > 0) boost = (clamp(IK.prFactor * 4 * Math.PI * rated.torque_Nm / vd / (spec.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef), IK.prMin, IK.prMax) - 1) * P0 / 1000;
         else if (!finite(boost)) fail('élément ' + i + ' : pression de consigne inconnue');
       }
       boost = clamp(boost, 5, 250);   // resolved target; the page shows this one, not the request
@@ -104,7 +117,7 @@ function esInduction(ES) {
           bov: e.bov === 'atmo' || e.bov === 'none' ? e.bov : 'recirc', size: size, boost_kPa: boost, PRt: PRt, PRref: IK.PRref,
           nRef: nRef, omegaRef: omegaRef, omegaCap: IK.cap * omegaRef, omegaIdle: IK.idleFrac * omegaRef,
           J: IK.Jsmall + (IK.Jbig - IK.Jsmall) * size, mNom: mNom, mRef: (IK.mrefA + IK.mrefB * size) * mNom / count,
-          x: IK.xA + IK.xB * size, fric: IK.fricRef / (omegaRef * omegaRef), At: 0 };
+          x: (IK.xA + IK.xB * size) * (spec.fuel === 'diesel' ? IK.atKD : IK.atK), fric: IK.fricRef / (omegaRef * omegaRef), At: 0 };
         u.At = sizeTurbine(u);
         units.push(u);
       } else if (e.type === 'supercharger') {
@@ -122,6 +135,8 @@ function esInduction(ES) {
           b.lobes = IK.lobes[kind]; b.depth = IK.depth[kind];
           var rho0 = P0 / (R * T0);
           b.leak = IK.leak[kind] * rho0 * b.Vc * b.ratio * (0.5 * redline / 60) / (boost * 1000);   // kg/s per Pa
+          // relief valve, outlet back to inlet (lot 2): fully open, it passes the displacement flow at the redline at the target
+          b.relK = rho0 * b.Vc * b.ratio * (redline / 60) / (boost * 1000);
         }
         units.push(b);
       } else fail('élément ' + i + ' : type « ' + e.type + ' » inconnu (turbo ou supercharger)');
@@ -153,9 +168,9 @@ function esInduction(ES) {
     var om = new Float64Array(ns), wgI = new Float64Array(ns), wgU = new Float64Array(ns), phS = new Float64Array(ns), phB = new Float64Array(ns);
     var hz = new Float64Array(ns), hz2 = new Float64Array(ns), At = new Float64Array(ns);
     for (k = 0; k < nt; k++) { om[k] = tu[k].omegaIdle; At[k] = tu[k].At * tsh[k]; }
-    var aH = 1 - Math.exp(-TWO_PI * IK.hissFc / fs);
+    var aH = 1 - Math.exp(-TWO_PI * IK.hissFc / fs), aWg = IK.wgTau > 0 ? 1 - Math.exp(-dt / IK.wgTau) : 1;
     var rpmTel = new Array(nt); for (k = 0; k < nt; k++) rpmTel[k] = 0;
-    var io = new Float64Array(26), st = new Float64Array(2);   // st: blower rotor angle, gear phase
+    var io = new Float64Array(26), st = new Float64Array(5);   // st: blower rotor angle, gear phase, relief integrator, relief opening, outlet pressure
     io[IO.frac] = 1; io[IO.PR] = 1; io[IO.Tout] = T0; io[IO.bPR] = 1; io[IO.boostReq] = 1;
 
     // One sample of turbo k. In: Pin, Pout (compressor inlet, charge), mExh (exhaust flow through turbine + wastegate,
@@ -177,27 +192,28 @@ function esInduction(ES) {
       // wastegate: PI on the boost error (normalised by the full target), output = opening 0..1
       var tg = u.boost_kPa * 1000, e = (Pout - P0 - tg * io[24]) / tg, I = wgI[k] + IK.wgKi * e * dt;
       I = I < 0 ? 0 : I > 1 ? 1 : I; wgI[k] = I;
-      var g = IK.wgKp * e + I; g = g < 0 ? 0 : g > 1 ? 1 : g; wgU[k] = g;
+      var g = IK.wgKp * e + I; g = g < 0 ? 0 : g > 1 ? 1 : g; g = wgU[k] + aWg * (g - wgU[k]); wgU[k] = g;
       var cda = At[k] * (1 + g * IK.wgMax);
       io[8] = mc; io[9] = cda; io[10] = At[k] / cda; io[11] = PR; io[12] = w; io[14] = Pc; io[15] = Pt;
       // compressor outlet, before the intercooler (two stores, not a ternary: a phi with the context's T0 boxed a double)
       io[13] = T0; if (PR > 1) io[13] = T0 * (1 + (Math.pow(PR, IK.expC) - 1) / IK.etaC);
     }
 
-    // Whistle of shaft k (§11), after turbo(k) or, for the centrifugal impeller (k = turbos), after blower(): shaft line
-    // and blade-pass line (full under 8 kHz, gone at 16 kHz), level tied to PR - 1, broadband hiss tied to the compressor
-    // flow and tip speed. Reads io[PR], io[mdotC]. Out: io[whistle], a mass-flow injection (kg/s).
+    // Whistle of shaft k (§11), after turbo(k) or, for the centrifugal impeller (k = turbos), after blower(): shaft line,
+    // blade-pass line (full under 8 kHz, gone at 16 kHz) and broadband hiss. Reads io[PR], io[mdotC]. Out: io[whistle],
+    // a mass-flow injection (kg/s).
     function whistle(k) {
       var u = sh[k], f = om[k] / TWO_PI, fb = IK.blades * f, PR = io[11], mc = io[8];
       var s = phS[k] + TWO_PI * f * dt; if (s >= TWO_PI) s -= TWO_PI * Math.floor(s / TWO_PI); phS[k] = s;
       var b = phB[k] + TWO_PI * fb * dt; if (b >= TWO_PI) b -= TWO_PI * Math.floor(b / TWO_PI); phB[k] = b;
       var fade = fb <= IK.fadeLo ? 1 : fb >= IK.fadeHi ? 0 : (IK.fadeHi - fb) / (IK.fadeHi - IK.fadeLo);
-      var lvl = PR > 1 ? (PR - 1) * u.mRef : 0;
+      // both lines ~ the loading m_ref (PR - 1) (stage 2); the blade pass also x (w/w_ref)^2: its rotor-locked field radiates
+      // better as the tip Mach rises (cut off at low tip speed), so it is gone at idle (exponent non mesuré).
+      var rs = om[k] / u.omegaRef, r2 = rs * rs, ld = PR > 1 ? u.mRef * (PR - 1) : 0;
       var n = (rnd() - 0.5) * 2, h = hz[k]; h += aH * (n - h); hz[k] = h;
       var h2 = hz2[k]; h2 += aH * (h - h2); hz2[k] = h2;
       // hiss: compressor flow x (shaft / reference speed)^2, tip speed (stage 2: flow alone put the GTI idle at -6.5 dB in 4-10 kHz)
-      var rs = om[k] / u.omegaRef;
-      io[16] = lvl * (IK.wS * Math.sin(s) + IK.wB * fade * Math.sin(b)) + IK.wH * (mc > 0 ? mc : 0) * rs * rs * (h - h2) * 4;
+      io[16] = ld * (IK.wS * Math.sin(s) + IK.wB * r2 * fade * Math.sin(b)) + IK.wH * (mc > 0 ? mc : 0) * r2 * (h - h2) * 4;
     }
 
     // Crank-driven blower: speed = ratio x crank. Roots/twin-screw: displacement flow pulsed at lobe pass, minus leakage,
@@ -215,9 +231,12 @@ function esInduction(ES) {
         om[nt] = wc; io[8] = m; io[11] = PR;
       } else {
         var th = st[0] + wc * dt; if (th >= TWO_PI) th -= TWO_PI * Math.floor(th / TWO_PI); st[0] = th;
-        var vdot = b.Vc * wc / TWO_PI * IK.blowerFill, al = vdot * (1 + b.depth * Math.sin(b.lobes * th)) / (R * Tin), lk = b.leak;
+        var vdot = b.Vc * wc / TWO_PI * IK.blowerFill, al = vdot * (1 + b.depth * Math.sin(b.lobes * th)) / (R * Tin), lk = b.leak + st[3] * b.relK;
         m = (al * aIn - lk * (aOut - aIn)) / (1 + al * Zi + lk * (Zi + Zo));
         var Pin = aIn - Zi * m, Pout = aOut + Zo * m;
+        // relief: the wastegate's PI and lag on the outlet pressure over the full target; opens the next sample's leak
+        var tg = b.boost_kPa * 1000, pf = st[4] + aWg * (Pout - st[4]), er = (pf - P0 - tg) / tg, Ir = st[2] + IK.wgKi * er * dt; Ir = Ir < 0 ? 0 : Ir > 1 ? 1 : Ir; st[2] = Ir; st[4] = pf;
+        var gr = IK.wgKp * er + Ir; gr = gr < 0 ? 0 : gr > 1 ? 1 : gr; st[3] += aWg * (gr - st[3]);
         PR = Pin > 0 ? Pout / Pin : 1;
         if (b.kind === 'roots') P = Pout > Pin ? vdot * (Pout - Pin) / IK.rootsEta : 0;
         else P = PR > 1 && m > 0 ? m * CP * Tin * (Math.pow(PR, IK.expC) - 1) / IK.etaC : 0;
