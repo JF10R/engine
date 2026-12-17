@@ -11,7 +11,23 @@ class E {
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   fire(t, ev) { (this.listeners[t] || []).forEach((f) => f(Object.assign({ target: this, preventDefault() {}, pointerId: 1 }, ev))); }
   getBoundingClientRect() { return { width: 320, height: 240 }; } setPointerCapture() {} select() {} focus() { doc.activeElement = this; } blur() { if (doc.activeElement === this) doc.activeElement = null; }
-  getContext() { return new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); }
+  getContext() {
+    if (!this._ctx) {
+      const self = this;
+      this._draws = 0;
+      this._ctx = new Proxy({}, {
+        get: (t, k) => {
+          if (k in t) return t[k];
+          if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+          if (k === 'measureText') return (s) => ({ width: String(s || '').length * 6 });
+          if (k === 'clearRect') return () => { self._draws++; };
+          return () => {};
+        },
+        set: (t, k, v) => { t[k] = v; return true; }
+      });
+    }
+    return this._ctx;
+  }
   get width() { return this._w || 300; } set width(v) { this._w = v; } get height() { return this._h || 150; } set height(v) { this._h = v; }
   observe() {}
 }
@@ -38,11 +54,11 @@ const doc = { readyState: 'complete', hidden: false, title: '', createElement: (
   querySelectorAll: (sel) => statics.filter((e) => ('data-i18n' + (sel.indexOf('-attr') > 0 ? '-attr' : '')) in e.attrs),
   addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, documentElement: htmlEl, fonts: { ready: Promise.resolve() } };
 const w = { document: doc, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, Float32Array, Math, JSON, Array, Object, String, Number, isFinite, parseFloat, parseInt, RegExp, Error,
-  getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => rafs.push(f), devicePixelRatio: 1,
+  getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => rafs.push(f), cancelAnimationFrame: () => {}, devicePixelRatio: 1,
   matchMedia: () => ({ matches: false }), navigator: { language: process.env.SELFTEST_LANG || 'fr-FR' }, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem(k, v) { store[k] = String(v); } }, addEventListener() {}, encodeURIComponent, URL, Blob };
 w.window = w; vm.createContext(w);
 function load(f) { vm.runInContext(fs.readFileSync(f, 'utf8').replace(/if \(typeof module[^\n]*/, ''), w, { filename: f }); }
-['data/layouts.js', 'src/ui/sample-engines.js', 'src/ui/test-vehicles.js', 'src/audio/stub-core.js', 'src/audio/host.js', 'src/ui/i18n.js', 'src/ui/gauges.js'].forEach(load);
+['data/layouts.js', 'src/ui/sample-engines.js', 'src/ui/test-vehicles.js', 'src/audio/stub-core.js', 'src/audio/host.js', 'src/ui/i18n.js', 'src/ui/gauges.js', 'src/ui/engine-view.js'].forEach(load);
 // Spy on the host: keep the telemetry callback (to inject contract telemetry) and every control sent.
 let telCb = null; const sent = [];
 const realHost = w.createEngineHost; let configs = 0;
@@ -228,9 +244,9 @@ setTimeout(() => {
       ok(bad.length === 0, 'English dictionary text equals the default English markup: ' + bad.map((e) => e.attrs['data-i18n']));
       ok(/<html lang="en">/.test(html) && /<link rel="icon"[^>]+href="data:image\/svg\+xml,/.test(html), 'index.html defaults to English and embeds an inline SVG favicon');
       ok(!htmlEl.classList.contains('i18n-wait'), 'I18N.apply() removes i18n-wait class');
-      const pre = new Set(kf.map((k) => k.split('.')[0])), src = fs.readFileSync('src/ui/app.js', 'utf8'), cited = new Set();
+      const pre = new Set(kf.map((k) => k.split('.')[0])), src = fs.readFileSync('src/ui/app.js', 'utf8') + '\n' + fs.readFileSync('src/ui/engine-view.js', 'utf8'), cited = new Set();
       for (const m of src.matchAll(/'([a-zA-Z]+\.[A-Za-z0-9.\-]*[A-Za-z0-9\-])'/g)) if (pre.has(m[1].split('.')[0])) cited.add(m[1]);
-      ok(cited.size > 100 && [...cited].every((k) => k in FR && k in EN), 'every dictionary key cited in app.js exists in both languages (' + cited.size + '): ' + [...cited].filter((k) => !(k in FR && k in EN)));
+      ok(cited.size > 100 && [...cited].every((k) => k in FR && k in EN), 'every dictionary key cited in app.js / engine-view.js exists in both languages (' + cited.size + '): ' + [...cited].filter((k) => !(k in FR && k in EN)));
       // live nodes only: re-walk from the registered roots each time, since a re-render replaces children
       const live = () => { const all = [], seen = new Set(), walk = (e) => { if (!e || seen.has(e)) return; seen.add(e); all.push(e); (e.children || []).forEach(walk); };
         walk(htmlEl); Object.keys(reg).forEach((id) => walk(reg[id])); statics.forEach(walk); return all; };
@@ -279,6 +295,90 @@ setTimeout(() => {
 
       reg['lang-fr'].fire('click'); run(2);
       ok(nonPedal() === sentN && configs === cfgN, 'four language switches: still no control and no config sent: ' + nonPedal() - sentN + ' / ' + (configs - cfgN));
+
+      // ---- engine view: every catalogue entry in EN & FR, all layouts, slow-motion >1800 rpm, reduced motion, hidden tab ----
+      {
+        const fullCat = require('../../data/engines.js');
+        const allLayouts = require('../../data/layouts.js');
+        const realES = require('../../src/core/index.js');
+        const evCanvas = new E('canvas');
+        const ev = w.EngineView.create();
+        let catOk = 0, catErr = '';
+        for (const langCode of ['fr', 'en']) {
+          w.I18N.setLang(langCode);
+          for (const entry of fullCat) {
+            try {
+              const rCfg = realES.buildConfig(entry, {}, allLayouts);
+              ev.setConfig(rCfg, entry, allLayouts);
+              const tRun = {
+                rpm: Math.min(entry.redline * 0.6, 3600), throttle: 0.65, map_kPa: 140, boost_kPa: 40,
+                egt_K: 980, fuelCut: false, limiter: false, running: true,
+                turbo_rpm: rCfg.induction && rCfg.induction[0] && rCfg.induction[0].type === 'turbo' ? [95000, 92000] : [],
+                blower_rpm: rCfg.induction && rCfg.induction[0] && rCfg.induction[0].type === 'supercharger' ? 7500 : 0
+              };
+              ev.step(0.016, tRun, false);
+              ev.draw(evCanvas, tRun, { reduced: false });
+              ev.draw(evCanvas, tRun, { reduced: true });
+              catOk++;
+            } catch (e) {
+              catErr = langCode + ':' + entry.id + ': ' + (e && e.message || e);
+              break;
+            }
+          }
+        }
+        ok(catErr === '' && catOk === fullCat.length * 2, 'engine view builds and renders every catalogue entry in FR and EN (' + catOk + '/' + (fullCat.length * 2) + '): ' + catErr);
+
+        // Exhaust variants + all layouts
+        let layOk = 0;
+        for (const lk of Object.keys(allLayouts)) {
+          const L = allLayouts[lk];
+          const synth = Object.assign({}, fullCat[0], { id: 'lay-' + lk, layoutKey: lk, cylinders: L.cylinders });
+          for (const v of ['stock', 'sport', 'straight', 'open']) {
+            const c = realES.buildConfig(synth, { exhaust: { variant: v } }, allLayouts);
+            ev.setConfig(c, synth, allLayouts);
+            ev.step(0.016, { rpm: 2400, throttle: 0.5, map_kPa: 95, boost_kPa: 0, egt_K: 900, running: true, turbo_rpm: [], blower_rpm: 0 }, false);
+            ev.draw(evCanvas, { rpm: 2400, throttle: 0.5, map_kPa: 95, boost_kPa: 0, egt_K: 900, running: true, turbo_rpm: [], blower_rpm: 0 }, { reduced: false });
+          }
+          layOk++;
+        }
+        ok(layOk === Object.keys(allLayouts).length, 'engine view renders all ' + layOk + ' layouts across all 4 exhaust variants');
+
+        // Slow-motion factor: 1x <= 1800 rpm, slowed above 1800 rpm and displayed in meta()
+        const evSlow = w.EngineView.create();
+        evSlow.setConfig(realES.buildConfig(fullCat[0], {}, allLayouts), fullCat[0], allLayouts);
+        w.I18N.setLang('en');
+        evSlow.step(0.016, { rpm: 1000, running: true }, false);
+        const m1 = evSlow.meta({ rpm: 1000, running: true }, false);
+        evSlow.step(0.016, { rpm: 3600, running: true }, false);
+        const m2 = evSlow.meta({ rpm: 3600, running: true }, false);
+        evSlow.step(0.016, { rpm: 7000, running: true }, false);
+        const m3 = evSlow.meta({ rpm: 7000, running: true }, false);
+        ok(m1.factor === 1 && /1×/.test(m1.text) && m2.factor === 10 && /1\/10×/.test(m2.text) && m3.factor === 20 && /1\/20×/.test(m3.text),
+          'slow-motion factor activates above 1800 rpm and displays factor: ' + JSON.stringify([m1, m2, m3]));
+
+        // Reduced motion: crank angle stays static
+        const evRed = w.EngineView.create();
+        evRed.setConfig(realES.buildConfig(fullCat[0], {}, allLayouts), fullCat[0], allLayouts);
+        evRed.step(0.016, { rpm: 4000, running: true }, true);
+        const th0 = evRed.getState().theta;
+        evRed.step(0.05, { rpm: 4000, running: true }, true);
+        const th1 = evRed.getState().theta;
+        const mRed = evRed.meta({ rpm: 4000, running: true }, true);
+        ok(th0 === th1 && mRed.mode === 'static' && mRed.text === 'Static', 'prefers-reduced-motion keeps crank static: ' + th0 + ' vs ' + th1 + ' ' + JSON.stringify(mRed));
+
+        // Hidden tab: zero drawing work while document.hidden is true
+        w.I18N.setLang('fr');
+        doc.hidden = true;
+        if (doc.l.visibilitychange) doc.l.visibilitychange();
+        const drawsBefore = reg['engine-view']._draws || 0;
+        run(5);
+        const drawsWhileHidden = (reg['engine-view']._draws || 0) - drawsBefore;
+        doc.hidden = false;
+        if (doc.l.visibilitychange) doc.l.visibilitychange();
+        run(2);
+        const drawsAfterVisible = (reg['engine-view']._draws || 0) - drawsBefore;
+        ok(drawsWhileHidden === 0 && drawsAfterVisible > 0, 'hidden tab skips drawing work and resumes when visible: hidden=' + drawsWhileHidden + ' visible=' + drawsAfterVisible);
+      }
 
       const child = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { SELFTEST_LANG: 'en-US' }), encoding: 'utf8' });
       ok(child.status === 0, 'first load with navigator.language en-US shows the English start button: ' + (child.stdout || '') + (child.stderr || ''));

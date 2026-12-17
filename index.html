@@ -106,11 +106,18 @@
 
       <div class="readouts" id="readouts"></div>
 
-      <!-- Spectrum: a row container so a second panel can later sit beside it. -->
+      <!-- Spectrum and animated engine schematic side by side. -->
       <div class="panels">
-        <div class="panel">
+        <div class="panel panel-spec">
           <div class="lbl panel-cap" data-i18n="spectrum.caption">Spectrum, 20 Hz to 12 kHz</div>
           <div class="spectrum"><canvas id="spectrum" role="img" aria-label="Live spectrum" data-i18n-attr="aria-label:gauge.specAria"></canvas></div>
+        </div>
+        <div class="panel panel-view">
+          <div class="panel-head">
+            <div class="lbl panel-cap" data-i18n="view.caption">Engine view</div>
+            <div class="panel-meta" id="view-meta"></div>
+          </div>
+          <div class="engine-view"><canvas id="engine-view" role="img" aria-label="Animated engine schematic" data-i18n-attr="aria-label:view.aria"></canvas></div>
         </div>
       </div>
     </section>
@@ -198,6 +205,7 @@
 <script src="src/audio/host.js"></script>
 <script src="src/ui/i18n.js"></script>
 <script src="src/ui/gauges.js"></script>
+<script src="src/ui/engine-view.js"></script>
 <script src="src/ui/app.js"></script>
 </body>
 </html>

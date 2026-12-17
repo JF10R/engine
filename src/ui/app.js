@@ -24,7 +24,9 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function nz(v, d) { return (v === null || v === undefined) ? d : v; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var REDUCED_MQ = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  var REDUCED = !!(REDUCED_MQ && REDUCED_MQ.matches);
+  var engineView = (typeof EngineView !== 'undefined' && EngineView.create) ? EngineView.create() : null;
 
   // ---------- data ----------
   var LAYOUTS = (typeof ENGINE_LAYOUTS !== 'undefined') ? ENGINE_LAYOUTS : {};
@@ -119,8 +121,9 @@
     coreFlag = c.stub ? 'stub.stub' : 'stub.wip'; renderFlag();
     clearErrors();
     host.setConfig(c);
+    if (engineView) engineView.setConfig(c, spec, LAYOUTS);
     if (loadSeg) syncDrive();
-    dirty = true;
+    dirty = true; lastKey.view = null;
     return true;
   }
 
@@ -656,7 +659,15 @@
     });
     document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = false; if (!textual(e.target)) e.preventDefault(); } });
     window.addEventListener('blur', releaseGas);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) releaseGas(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        releaseGas();
+        if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = 0; }
+      } else {
+        t0 = 0; dirty = true; lastKey.spec = null; lastKey.view = null;
+        scheduleFrame();
+      }
+    });
   }
   function gasTarget() { return Math.max(gasPtr || gasKey ? 1 : 0, parseFloat($('pedal-hold').value) / 100); }
   function pedalStep(dt, now) {
@@ -685,7 +696,11 @@
   }
 
   // ---------- render loop ----------
-  var cells = {}, shown = { rpm: 0, map: 101.3 }, lastKey = {}, t0 = 0;
+  var cells = {}, shown = { rpm: 0, map: 101.3 }, lastKey = {}, t0 = 0, rafId = 0;
+  function scheduleFrame() {
+    if (rafId || document.hidden) return;
+    rafId = requestAnimationFrame(frame);
+  }
   var ZERO = { rpm: 0, torque_Nm: 0, power_kW: 0, lambda: 1, egt_K: 293.15, turbo_rpm: [], boost_kPa: 0, map_kPa: 101.3, fuelCut: false, limiter: false, running: false };
   function setCell(id, text, dim) {
     var c = cells[id];
@@ -737,8 +752,10 @@
     return st + (run.rolling_kmh > 1 ? tr(run.armed ? 'run.rollLast' : 'run.roll', { v: fmt(run.rolling_kmh) }) : '') + '.';
   }
   function frame(now) {
-    requestAnimationFrame(frame);
-    var dt = Math.min(0.1, (now - t0) / 1000); t0 = now;
+    rafId = 0;
+    if (document.hidden) return;
+    scheduleFrame();
+    var dt = t0 ? Math.min(0.1, Math.max(0, (now - t0) / 1000)) : 0.016; t0 = now;
     if (!spec) return;
     pedalStep(dt, now);
     var t = tel || ZERO;
@@ -806,6 +823,21 @@
       Gauges.spectrum($('spectrum'), { analyser: started ? host.getAnalyser() : null, sampleRate: host.getSampleRate(),
         fireHz: live ? t.rpm / 60 * cyl / 2 : 0, idleText: tr('spectrum.idle'), fireLabel: tr('spectrum.fire') });
     }
+    // animated engine view (page-side only; static on prefers-reduced-motion; paused when document.hidden)
+    if (engineView) {
+      engineView.step(dt, t, REDUCED);
+      var vm = engineView.meta(t, REDUCED);
+      var vmEl = $('view-meta');
+      if (vmEl) {
+        txt('view-meta', vm.text);
+        vmEl.classList.toggle('slow', vm.mode === 'slow');
+      }
+      var vKey = vm.mode + '|' + vm.factor + '|' + (live ? '1' : '0') + '|' + I18N.lang();
+      if (dirty || (live && !REDUCED) || vKey !== lastKey.view) {
+        lastKey.view = vKey;
+        engineView.draw($('engine-view'), t, { reduced: REDUCED });
+      }
+    }
     dirty = false;
   }
 
@@ -844,7 +876,7 @@
     renderSheet(); renderVehicleSheet(); syncLaunch(); renderDriveReason();
     relabelFields(); segLabels.forEach(function (x) { x.el.textContent = optText(x.o); });
     relabelCells(); showHold();
-    txtCache = {}; dirty = true; lastKey.spec = null;
+    txtCache = {}; dirty = true; lastKey.spec = null; lastKey.view = null;
   }
   function init() {
     I18N.apply(); syncLangButtons(); renderAudioPath(); setStartButton(startState);
@@ -870,10 +902,13 @@
     var lastId = store('banc-moteur:last');
     var first = CATALOG.filter(function (s) { return s.id === lastId; })[0] || CATALOG.filter(function (s) { return /stinger/i.test(s.label || ''); })[0] || CATALOG[0];
     selectEngine(first);
-    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { dirty = true; lastKey.spec = null; }); ['tach', 'mapgauge', 'spectrum'].forEach(function (id) { ro.observe($(id)); }); }
-    else window.addEventListener('resize', function () { dirty = true; });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { dirty = true; });
-    requestAnimationFrame(function (n) { t0 = n; frame(n); });
+    if (REDUCED_MQ && REDUCED_MQ.addEventListener) {
+      REDUCED_MQ.addEventListener('change', function (e) { REDUCED = !!e.matches; dirty = true; lastKey.view = null; });
+    }
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { dirty = true; lastKey.spec = null; lastKey.view = null; }); ['tach', 'mapgauge', 'spectrum', 'engine-view'].forEach(function (id) { if ($(id)) ro.observe($(id)); }); }
+    else window.addEventListener('resize', function () { dirty = true; lastKey.view = null; });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { dirty = true; lastKey.view = null; });
+    scheduleFrame();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
