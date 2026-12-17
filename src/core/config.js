@@ -36,7 +36,7 @@ function esConfig(ES) {
     var bore = numIn(pick(tune.bore, spec.bore), 40, 200, 'bore (mm)') / 1000;
     var stroke = numIn(pick(tune.stroke, spec.stroke), 30, 200, 'stroke (mm)') / 1000;
     var cr = numIn(pick(tune.compression, spec.compression), 6, 25, 'compression ratio');
-    var idle = numIn(pick(tune.idle, spec.idle), 300, 2000, 'idle (rpm)');
+    var idle = numIn(pick(tune.idle, spec.idle), 300, 6000, 'idle (rpm)');
     var redline = numIn(pick(tune.redline, spec.redline), 1500, 20000, 'redline (rpm)');
     if (redline < idle + 1000) fail('redline (' + redline + ') must exceed idle (' + idle + ') by at least 1000 rpm');
     var valves = spec.valvesPerCyl === undefined ? 4 : numIn(spec.valvesPerCyl, 2, 5, 'valvesPerCyl');

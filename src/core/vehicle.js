@@ -38,7 +38,7 @@ function esVehicle(ES) {
     var generic = !spec.vehicle, sv = spec.vehicle || GENERIC;
     if (typeof sv !== 'object') fail('spec.vehicle doit être un objet');
     var sg = sv.gearbox || {};
-    var idle = num(pick(tune.idle, spec.idle), 300, 3000, 'le ralenti (tr/min)');
+    var idle = num(pick(tune.idle, spec.idle), 300, 6000, 'le ralenti (tr/min)');
     var redline = num(pick(tune.redline, spec.redline), 1500, 20000, 'le régime maxi (tr/min)');
     if (redline < idle + 1000) fail('le régime maxi (' + redline + ') doit dépasser le ralenti (' + idle + ') d’au moins 1000 tr/min');
     var mass = num(pick(tv.mass_kg, sv.mass_kg), 80, 8000, 'la masse (kg)');

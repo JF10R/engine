@@ -29,7 +29,7 @@ function esStubCore(ES) {
     if (!(bore >= 30 && bore <= 150)) throw new Error('Alésage hors limites (30 à 150 mm).');
     if (!(stroke >= 30 && stroke <= 150)) throw new Error('Course hors limites (30 à 150 mm).');
     if (!(comp >= 5 && comp <= 25)) throw new Error('Taux de compression hors limites (5 à 25).');
-    if (!(idle >= 300 && idle <= 2000)) throw new Error('Ralenti hors limites (300 à 2000 tr/min).');
+    if (!(idle >= 300 && idle <= 6000)) throw new Error('Ralenti hors limites (300 à 6000 tr/min).');
     if (!(redline >= idle + 1000)) throw new Error('Le rupteur doit dépasser le ralenti d’au moins 1000 tr/min.');
     var ind = tune.induction === null || tune.induction === undefined ? (spec.induction || []) : tune.induction;
     var boost = 0, turbos = 0, blower = null;
