@@ -1,24 +1,23 @@
 {
-  "tree": "scratch/pcut",
   "seconds": 2,
   "engines": {
     "test-i4": {
       "samples": 96000,
-      "L": "3d2c6839a7b15cc7b2b9c08ae26f3ac57995469c1d1be224defd17abe85778b9",
-      "R": "301edaa27e78ebea91bddf7c2ec29adbc72a6bd43ab63b21faf38c1aacffa8d2",
-      "peak": 0.11339212208986282
+      "L": "57f6ae16b26bebde8304b168448fbc75b4ba8bc9df2cf0d57294f6fd376f94fe",
+      "R": "8eb67238ed671a45b3a3d3a0e718f35596a5854006193563131f67c39b477928",
+      "peak": 0.10691849142313004
     },
     "test-v8": {
       "samples": 96000,
-      "L": "19a337b4b609f79a4a37c49b69fe285eef40583a98bf4c8b53e05c4374e6a152",
-      "R": "4da758ac3d88635540fbbe74fd284d453f7b64f6ae9c8ee7438e6c13c3de1b20",
-      "peak": 0.07156524062156677
+      "L": "b1b7e7cb642e500c6a2f85bb95d0255baa5d8c14bff45b6bfb65fd167545aefb",
+      "R": "bbd469684377faec5d9f4f6c243a6d64bbf20799b0eb211c8cd7a1f995dd3fd8",
+      "peak": 0.06763177365064621
     },
     "test-i4:lift-swap": {
       "samples": 96128,
-      "L": "90e64e7eff955756de8c3e8e880679613490ef2eab181e10bc2afc9d09f0b7e3",
-      "R": "6944085ecb9600e296460c52632ea9e9c88d15269d60290412909d5ec1abbedf",
-      "peak": 0.6386434435844421
+      "L": "bfd3bd23c95e7144e7166728ce424fa00ec5207a3e70941981aac87bacfb39b2",
+      "R": "ad167f559f425993ba5d06f7197fa98e077614b69a3b6d0ea8597b166b541231",
+      "peak": 0.6338481903076172
     }
   }
 }

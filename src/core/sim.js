@@ -57,7 +57,7 @@ function esSim(ES) {
     var pin = N.pin, pout = N.pout, Zend = N.Zend, orificeB = ES.orificeB, ob = N.ob;
     var cm = S.cm, cT = S.cT, cmb = S.cmb, cV = S.cV, cP = S.cP, cPhi = S.cPhi, cH = S.cH, bagM = S.bagM, bagB = S.bagB;
     var tpN = S.tpN, tpD = S.tpD, nzE = S.nzE, nzI = S.nzI, nzE2 = S.nzE2, nzI2 = S.nzI2, nzE3 = S.nzE3, nzI3 = S.nzI3, aH = S.coef[8], fire = S.fire, priEnd = S.priEnd, runEnd = S.runEnd;
-    var cOn = S.cOn, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
+    var cOn = S.cOn, cIvc = S.cIvc, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
     var ivc = cfg.cam.ivc, evc = cfg.cam.evc, bore = cfg.bore, vdTot = cfg.vdTotal, diesel = cfg.fuel === 'diesel';
     var thr = S.thr, thrFull = S.thrFull, oCda = N.oCda, nthr = thr.length;
     var co = S.coef, aE = co[0], nzNorm = co[1];   // per-chunk constants precomputed by engineBuild
@@ -256,9 +256,10 @@ function esSim(ES) {
         tauInd += (Pbar - P0) * (dthRad > 1e-9 ? dV / dthRad : TdV[k0]);
         dPsum += (Pn - cP[i]) * fs;
         if (Pn > S.acPmax) S.acPmax = Pn;
-        // valve events: combustion decision at IVC, closing clicks
+        // valve events: combustion decision at IVC (latched per cycle so VVT phasing moves cannot skip or repeat it), closing clicks
         var phOld = cPhi[i], ivcE = ivc + shI, evcE = evc + shE;
-        if (phOld < ivcE && ph >= ivcE && ph - ivcE < 90) { cm[i] = mn; cmb[i] = mbn; decide(S, C, i, rnd); mbn = cmb[i]; mn = cm[i]; Pn = mn * R * Tn / Vn; click += 1; }
+        if (ph < 360) cIvc[i] = 0;
+        else if (!cIvc[i] && ph >= ivcE) { cIvc[i] = 1; cm[i] = mn; cmb[i] = mbn; decide(S, C, i, rnd); mbn = cmb[i]; mn = cm[i]; Pn = mn * R * Tn / Vn; click += 1; }
         if (phOld < evcE && ph >= evcE && ph - evcE < 90) click += 1;
         cm[i] = mn; cT[i] = Tn; cmb[i] = mbn; cV[i] = Vn; cP[i] = Pn; cPhi[i] = ph;
       }
@@ -415,7 +416,7 @@ function esSim(ES) {
       Bn.ind.copyFrom(A.ind);
     }
     if (A.n === Bn.n) {
-      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cVe', 'cXr'];
+      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cIvc', 'cVe', 'cXr'];
       for (i = 0; i < arr.length; i++) { var a = A[arr[i]], b = Bn[arr[i]]; for (j = 0; j < a.length; j++) b[j] = a[j]; }
       for (j = 0; j < Bn.n; j++) {
         var ph = Bn.cPhi[j], x4 = ph * 4, k0 = x4 | 0, fr = x4 - k0, TV = Bn.tab.V;
@@ -467,7 +468,7 @@ function esSim(ES) {
     var C = { pedal: 0, pedalE: 0, retard: 0, engineOn: true, load: 0, holdW: 2500 * Math.PI / 30, gear: 2, motored: false, thrFix: -1,
       veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0 } };
     // cylinders already past intake closing get their combustion now, so the first cycle is fired
-    for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
+    for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc) S.cIvc[ci] = 1; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };
     var pending = null, pendMap = null, fadeMode = 0, settle = 0;   // 0 none, 1 fading out to swap, 3 muted settle, 2 fading in
     var tel = { rpm: 0, pedal: 0, throttle: 0, map_kPa: 0, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1, egt_K: 0,

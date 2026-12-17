@@ -35,7 +35,10 @@ function esConst(ES) {
     // §10 elements
     // mufDia was 3.4 (3.4·d chamber = low-pass, knee near 100 Hz: stock 31-38 dB under straight); mufLen1 0.45, baffleLen 0.10
     // were raised so the note rises with revs; absGain was 0.8 (sport line too close to straight). docs/rapports/noyau-echappement-diag.md
-    catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, mufLen1: 0.7, mufLen2: 0.28, mufDia: 2.0, mufGain: 0.88, mufFc: 3500, baffleLen: 0.30, baffleCd: 1.0,
+    // packed stock muffler + resonator chambers: 15-25 dB broadband insertion loss (Munjal, Acoustics of Ducts and Mufflers, §4.5/§8.4;
+    // Bies & Hansen, Engineering Noise Control, §9.8); 1400 Hz per-pass low-pass damps the ~750 Hz chamber passband (-2.2 dB/pass in c1/c2,
+    // -1.1 dB/pass in resonator) while keeping low-order firing harmonics (<= 467 Hz) within 2.6 dB.
+    catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, resGain: 1, resFc: 1400, mufLen1: 0.7, mufLen2: 0.28, mufDia: 2.0, mufGain: 0.88, mufFc: 1400, baffleLen: 0.30, baffleCd: 1.0,
     boxLen: 0.30, filterGain: 0.8, filterFc: 2500, absLen: 0.5, absGain: 0.6, absFc: 2500,
     // spec.exhaust.factory, stock line only: factors on the chambered muffler's [chamber dia, chamber lengths, gain, fc, baffle Cd]
     factoryMuf: { quiet: [1.2, 1.15, 0.92, 0.8, 0.9], standard: [1, 1, 1, 1, 1], sport: [0.75, 0.85, 1.13, 1.7, 1.25] },
