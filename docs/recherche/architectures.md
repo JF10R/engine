@@ -47,5 +47,9 @@ Bilan : 22 lignes avec URL, 1 sans source (f12) ; données changées : v8-flat (
 - Longueur de primaire (formule de départ) 850 x ED / tr/min - 3 pouces (R, résultats physicsforums, hybridz, attribuée à A. Graham Bell). Log contre tubulaire : **non trouvé**.
 - Écart de longueur des collecteurs Subaru : non trouvé. Pales : 4-7 (R). Lobes Roots : 3 ou 4 (V). Rapport d'entraînement Roots/vis : non trouvé. Centrifuge : multiplicateur 3,45-3,61 (R), rapport global au moins 9:1 selon un brevet (R, US 6,763,812).
 
+## Lot 2 : clés course et hypercars (détail : docs/rapports/architectures-2.md)
+- `w16` : ordre 1-14-9-4-7-12-15-6-13-8-3-16-11-2-5-10 (V, motor-car.net) ; 45 régulier supposé, bancs 1-8 / 9-16 = choix de R1. `v6-120` : manetons 120, tir régulier (V, carexpert) ; table déduite. `v4-90-70` : 90-200-90-340 (V, Wikipedia Big-bang) ; cylindres par banc non vérifiés. `v16-90` : non fait. Yamaha CP3 (MT-09) : couvert par `i3` (V, Big-bang : 120, 240x3).
+- Tests non exécutés (pas d'outil d'exécution).
+
 ## Couverture
 Recherches : Wikipedia (Firing_order, Crossplane, Big-bang, V6, V10, VR6, S85, EJ, flat-plane, flat-12, turbo, Roots, supercharger, muffler, straight twin, V-twin, flat twin), meeknet, kfz-tech, rerev, aa1car, jalopnik, slashgear, autozine, ~15 recherches. Non couvert : manuels constructeurs, papiers acoustiques payants (SAE 2012-32-0106 etc.), mesures de spectre. WebFetch passe par un résumeur : ma citation "V" est une lecture de son résumé.
