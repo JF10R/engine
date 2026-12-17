@@ -221,7 +221,7 @@ test('4e. a longer cam trades low-speed torque for high-speed breathing', () => 
   assert.ok(mid1 > mid0 * 1.02, `torque at 5000 rpm: ${mid0.toFixed(0)} → ${mid1.toFixed(0)} N·m`);
 });
 
-test('4f. a longer cam breathes better near the redline', { todo: 'kernel: 30° more duration leaves the filling at 6500 rpm unchanged (0.87)' }, () => {
+test('4f. a longer cam breathes better near the redline', () => {
   const q = cam => at(I4, { exhaust: { variant: 'straight', headers: 'equal' }, cam: { duration: cam } }, { rpm: 6500 }).avg.ve;
   assert.ok(q(30) >= q(0) + 0.02, `volumetric efficiency at 6500 rpm: ${q(0).toFixed(3)} → ${q(30).toFixed(3)}`);
 });

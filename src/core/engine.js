@@ -57,7 +57,7 @@ function esEngine(ES) {
     } else if (I.variant === 'itb' && !pump) {
       // §9 open trumpets: the throttle sits between two pipes of the runner section, full-open CdA = thrRunFull x A
       for (i = 0; i < n; i++) {
-        var hn = B.pipe({ len: I.itb.hornLen, dia: I.itb.dia, side: 0, key: keyOf('in:horn' + i, { len: I.itb.hornLen, dia: I.itb.dia }) });
+        var hn = B.pipe({ len: I.itb.hornLen, dia: I.itb.dia, side: 0, gain: K.hornGain, key: keyOf('in:horn' + i, { len: I.itb.hornLen, dia: I.itb.dia }) });
         B.openEnd({ end: B.A(hn), radius: I.itb.dia / 2, stem: 0 });
         var rr = B.pipe({ len: I.itb.runnerLen, dia: I.itb.dia, side: 0, key: keyOf('in:itbrun' + i, { len: I.itb.runnerLen, dia: I.itb.dia }) });
         thr.push(B.orifice({ end: B.B(hn) }, { end: B.A(rr) }, { cda: 0.01 * area(I.itb.dia), full: K.thrRunFull * area(I.itb.dia), noise: 1, fc: K.nzThrottleFc, key: 'in:thr' + i }));

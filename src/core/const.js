@@ -36,8 +36,8 @@ function esConst(ES) {
     catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, mufLen1: 0.45, mufLen2: 0.28, mufDia: 3.4, mufGain: 0.88, mufFc: 3500, baffleLen: 0.10, baffleCd: 1.0,
     boxLen: 0.30, filterGain: 0.8, filterFc: 2500, absLen: 0.5, absGain: 0.8, absFc: 2500,
     // §9 throttle in a runner (between two pipes of one section): full-open CdA = thrRunFull x runner area; position of the
-    // individual throttles along the runner, fraction of its length from the box
-    thrRunFull: 3, thrPosIndiv: 0.35,
+    // individual throttles along the runner, fraction of its length from the box; open trumpet lip/shaft damping per pass
+    thrRunFull: 3, thrPosIndiv: 0.35, hornGain: 0.85,
     collectorLen: 0.25, hLen: 0.15, shortPipe: 0.1,
     // §13 noise and radiation
     nzEx: 0.03, nzIn: 0.015, nzThrottle: 0.01, nzFc: 4000, nzThrottleFc: 4000, nzHp: 300,

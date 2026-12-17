@@ -14,7 +14,7 @@ const FS = 48000, BLOCK = 128;
 // Stand-in specs, used until the catalogue has the matching entry.
 const FALLBACK = {
   'test-i4': { id: 'test-i4', label: 'Test · 4 en ligne 2,0 L', layoutKey: 'i4', cylinders: 4, bore: 86, stroke: 86, compression: 11, displacement_cc: 1998,
-    valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'port', idle: 750, redline: 7000, position: 'front', induction: [],
+    valvesPerCyl: 4, vvt: true, breath: 0.81, fuel: 'gasoline', injection: 'port', idle: 750, redline: 7000, position: 'front', induction: [],
     exhaust: { layout: 'single', headers: 'log', crossover: 'none' }, firingOrder: '1-3-4-2', rated: { power_kW: 110, power_rpm: 6200, torque_Nm: 190, torque_rpm: 4400 } },
   'test-v8': { id: 'test-v8', label: 'Test · V8 6,2 L', layoutKey: 'v8-cross', cylinders: 8, bore: 102.2, stroke: 94.6, compression: 11.3, displacement_cc: 6208,
     valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'port', idle: 650, redline: 7200, position: 'front', induction: [],

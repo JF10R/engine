@@ -34,6 +34,6 @@ if (require.main === module) {
   const root = process.argv[2] || path.join(__dirname, '..', '..', '..'), file = process.argv[3] || OUT;
   const fp = fingerprint(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ tree: path.resolve(root), seconds: 2, engines: fp }, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ seconds: 2, engines: fp }, null, 2) + '\n');
   console.log(JSON.stringify(fp, null, 2));
 }
