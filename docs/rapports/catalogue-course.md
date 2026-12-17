@@ -27,3 +27,17 @@ Bornes de ralenti du noyau [300, 2000] excluent les F1. Schéma : `count` turbo 
 Entrées retenues : 6. Les deux F1 sont rangées dans `data/parked/formula1.js` (non chargé) : à la borne de l'ajustement elles font 429 kW sur 645 et 354 sur 577.
 Posé : slicks et appui du tableau ci-dessus sur F2, F3 et les deux GT3 ; ralenti de la F3 à 2500 (elle cale à 2000 une fois ajustée) ; turbos de la Veyron en parallèle.
 Pointe mesurée après ajustement : Veyron 400 (407 publiés), Zonda F 358 (345), F2 317 (335), F3 284 (300), AMG GT3 318 (332), 911 GT3 R 284 (295).
+
+## Vague 2b (4 entrées ; total 63 moteurs, 63 véhicules)
+- abarth-f4-t421 (Tatuus F4-T421) : Pirelli press, Wikipedia T421/Fiat FIRE, fiaformula4.com. Estimés : cotes (celles du 1.4 T-Jet de série), CR, redline, boost, couple, régimes, rapports, Cd, appui. Puissance 129/129 kW ; 228 km/h pour 240 (generique FIA), rapport 6 atteint.
+- koenigsegg-agera-rs : koenigsegg.com (fiche RS), Wikipedia. Rapports 3,13...0,68 / 3,364 d'un extrait Agera R non ouvert : estimés. Fiche contradictoire (couple 1280 vs 1100 N.m ; redline 8250 vs 7500) : 1280 et 8250 pris. Puissance 869/865 kW ; 437 km/h pour 447 (record), 7e atteint ; 0-100 3,0 s pour 2,8. Ralenti 900 calait (827) : 1100.
+- oreca-07-gk428 (LMP2) : Wikipedia GK428/Oreca 07/GL458, lemansultimate. Cotes DÉRIVÉES de 4200 cc avec le rapport alésage/course 1,315 du GL458 (95,8 x 72,8) : estimées. 450 kW = chiffre 2017-20 (536 ch depuis 2021). Puissance 428/450 kW (95,1 %), breath 1,60 = borne : à garder, couple -8 %. 306 km/h pour 320, 6e atteint ; ralenti 2500 calait : 3500 (3424).
+- porsche-963-9rd (GTP, thermique seul) : Wikipedia, newsroom Porsche, racing.porsche.com. Cotes publiées 96 x 81 donnent +2,1 % : course 79,3 estimée (4593 cc). Puissance 499/500 kW ; 317 km/h pour >330, 7e atteint. Hybride non modélisé.
+- Ralenti tenu à moins de 5 % : f4 1524/1500, 963 2506/2500, oreca 3424/3500 ; Agera 1100 : 1058 (3,8 %). Suite data : 5/5 ; catalogue.test.js : voir le message final.
+- Écartées : Cadillac V-Series.R (puissance moteur seul non publiée) ; Chiron et Huayra (non essayés).
+- Aéro posée : grip 'slick' + downforce_m2/aeroFront estimés (f4 1,0/0,42 ; oreca 2,7/0,40 ; 963 3,2/0,42) ; Agera 1,61 m2 dérivé de 485 kg à 250 km/h (source), grip 'track' (pneus route Cup2).
+### Après vérification (lead, 2026-12-16), sur le noyau committé
+- Corrigé : Porsche 963 à 95 x 81 mm (exactement 4593 cc ; 96 x 81 en donne 4690), `bore`, `boost_kPa` et `rated.power_kW` marqués estimés. Agera RS en vilebrequin en croix (`v8-cross`) : le vilebrequin plat a été annoncé comme nouveauté de la Jesko (souvenir, source non rouverte), reste estimé.
+- Ajustement : F4 0,84 (131/129 kW), Agera 1,26 (858/865), Oreca 1,60 = borne (422/450, 94 % ; gardée, la limite est le noyau), 963 1,00 (505/500).
+- Pointe, dernier rapport atteint : F4 228 (240 publiés), Agera 439 (447), Oreca 306 (320), 963 317 (330). Ralenti au frein tenu pour les quatre.
+- Nouvelle ligne rouge du contrôle catalogue : 963, couple 727 N.m à 6500 pour 640, valeur de référence estimée et non sourcée.

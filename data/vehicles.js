@@ -431,6 +431,34 @@ var VEHICLE_CATALOG = {
   tire: '310/41R18', grip: 'slick', downforce_m2: 3.4, aeroFront: 0.40, cd: 0.40, frontalArea_m2: 2.00,
   limiter_kmh: null, rated: { zeroTo100_s: 3.3, topSpeed_kmh: 295 },
   sources: ['https://www.bosshunting.com.au/motors/cars/porsche-911-gt3-r', 'https://www.stuttcars.com/?p=545800'],
-  estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'grip', 'downforce_m2', 'aeroFront'] }
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'grip', 'downforce_m2', 'aeroFront'] },
+'abarth-f4-t421': {
+  mass_kg: 530, drive: 'rwd', weightFront: 0.43, wheelbase_m: 2.750, cgHeight_m: 0.28,
+  gearbox: { type: 'dct', ratios: [2.750, 2.000, 1.550, 1.250, 1.040, 0.880], final: 3.50 },
+  tire: '250/49R13', grip: 'slick', downforce_m2: 1.0, aeroFront: 0.42, cd: 0.65, frontalArea_m2: 0.95,
+  limiter_kmh: null, rated: { zeroTo100_s: 4.0, topSpeed_kmh: 240 },
+  sources: ['https://fiaformula4.com/technical/', 'https://en.wikipedia.org/wiki/Tatuus_F4-T421', 'https://press.pirelli.com/the-2023-italian-formula-4-season-gets-underway-on-pirelli-tyres/', 'https://en.wikipedia.org/wiki/FIA_Formula_4'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'cd', 'frontalArea_m2', 'downforce_m2', 'aeroFront', 'rated.zeroTo100_s'] },
+'oreca-07-gk428': {
+  mass_kg: 855, drive: 'rwd', weightFront: 0.45, wheelbase_m: 3.005, cgHeight_m: 0.35,
+  gearbox: { type: 'dct', ratios: [2.60, 1.95, 1.58, 1.33, 1.17, 1.05], final: 4.53 },
+  tire: '310/71R18', grip: 'slick', downforce_m2: 2.7, aeroFront: 0.40, cd: 0.60, frontalArea_m2: 1.15,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 320 },
+  sources: ['https://en.wikipedia.org/wiki/Oreca_07', 'https://lemansultimate.com/cars/oreca-07-gibson'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'tire', 'cd', 'frontalArea_m2', 'downforce_m2', 'aeroFront', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] },
+'porsche-963-9rd': {
+  mass_kg: 955, drive: 'rwd', weightFront: 0.45, wheelbase_m: 3.148, cgHeight_m: 0.35,
+  gearbox: { type: 'dct', ratios: [2.80, 2.15, 1.74, 1.45, 1.24, 1.12, 1.07], final: 4.50 },
+  tire: '340/71R18', grip: 'slick', downforce_m2: 3.2, aeroFront: 0.42, cd: 0.58, frontalArea_m2: 1.35,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.7, topSpeed_kmh: 330 },
+  sources: ['https://en.wikipedia.org/wiki/Porsche_963', 'https://newsroom.porsche.com/en_US/2023/motorsport/porsche-hypercar-gtp-prototype-963-technology-31050.html'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'cd', 'frontalArea_m2', 'downforce_m2', 'aeroFront', 'rated.zeroTo100_s'] },
+'koenigsegg-agera-rs': {
+  mass_kg: 1395, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.662, cgHeight_m: 0.45,
+  gearbox: { type: 'dct', ratios: [3.13, 2.10, 1.52, 1.17, 0.94, 0.78, 0.68], final: 3.364 },
+  tire: '345/30R20', grip: 'track', downforce_m2: 1.61, aeroFront: 0.40, cd: 0.37, frontalArea_m2: 1.873,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 447 },
+  sources: ['https://www.koenigsegg.com/technical-specifications-agera-rs', 'https://en.wikipedia.org/wiki/Koenigsegg_Agera'],
+  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;
