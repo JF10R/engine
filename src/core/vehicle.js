@@ -97,13 +97,14 @@ function esVehicle(ES) {
       eta: (type === 'auto' ? 0.90 : 0.92) - (drive === 'awd' ? 0.03 : 0),
       Jr: nDriven * jw, Fmax: Fmax, Tcap: 1.6 * tMax, kc: 3.2 * tMax, Je: spec.inertia_kgm2 > 0 ? spec.inertia_kgm2 : 0.06 + 0.04 * vdL,
       cvK: 1.6 * tMax * KCAL,   // converter capacity: Tp = cvK * we^2 * (1 - sr^4)
+      boost: Array.isArray(ind) && ind.length > 0,   // supercharged or turbocharged: torque lags the throttle
       idle: idle, redline: redline, curveRpm: [nT, nP, redline], curveNm: [tMax, tP, nP < redline ? 0.9 * tP : tP]
     };
   };
 
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, vLim, auto, dct, Je, Kp, Ki, cr, ct;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, vLim, auto, dct, Je, Kp, Ki, cr, ct;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -119,7 +120,7 @@ function esVehicle(ES) {
 
     function load(cf) {
       ratios = cf.ratios.slice(); n = ratios.length; fin = cf.final; R = cf.radius; mEff = cf.mEff; Jr = cf.Jr;
-      Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; kc = cf.kc; eta = cf.eta;
+      Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; kc = cf.kc; eta = cf.eta;
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
       auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
@@ -393,10 +394,10 @@ function esVehicle(ES) {
         if (wH > 0) {   // speed holds: the spark answers the speed itself, the throttle integral its 50 ms lead (aE carries firing pulses)
           var en = (we - wH) / wH, enL = en + 0.05 * aE / wH; if (en > es) es = en; if (enL > ei) ei = enL; }
         if (S.rmpW > 0 && we < S.rmpW) { es = -1; ei = RMP_KP * (we - S.rmpW) / S.rmpW; }   // the glide: below the floor the slip error waits, the throttle opens
-        var rT = TC_RET * es, dI = TC_KI * ei;
+        var rT = TC_RET * es, dI = TC_KI * ei; if (dI < 0) dI *= tcK;   // boosted: the throttle reopens slower than the boost builds
         rT = rT < 0 ? 0 : rT > TC_RMAX ? TC_RMAX : rT;
         if (dI < 0 && atCap) dI *= 3;   // clutch launch: give the torque back faster than it was taken, no thrust hole
-        dI = dI > TC_RATE ? TC_RATE : dI < -3 * TC_RATE ? -3 * TC_RATE : dI;
+        dI = dI > TC_RATE ? TC_RATE : dI < -3 * tcK * TC_RATE ? -3 * tcK * TC_RATE : dI;
         var tcsI = S.tcsI + dI * dt;
         tcsI = tcsI < 0 ? 0 : tcsI > 1 ? 1 : tcsI;
         if (S.rmpW > 0 && tcsI > RMP_Q) tcsI = RMP_Q;   // the glide: the manifold stays charged, the spark takes the flare
