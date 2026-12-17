@@ -498,8 +498,11 @@ test('launch control: holds its rpm with the car still, then launches from it wi
       assert.ok(err < 0.08 && hold.every(s => s.launchActive) && maxOf(tr, 'speed_kmh') === 0 && cuts > 0, `${id}: held at ${rpm} rpm within ${(100 * err).toFixed(1)} % for 1.5 s, still, ignition cut`);
     }
     const rel = last(tr).rpm;
-    const go = r.run(2.5, { brake: 0 }), early = go.filter(s => s.t < go[0].t + 0.3), moving = go.filter(s => s.speed_kmh > 5 && s.gear === 1);
+    const go = r.run(2.5, { brake: 0 }), early = go.filter(s => s.t < go[0].t + 0.3);
+    // automatic: the wheels may spin 0.5 s off the brake, slip under 0.25 from 0.6 s (lead's rule); the slip bounds below count from there
+    const moving = go.filter(s => s.speed_kmh > 5 && s.gear === 1 && (!auto || s.t >= go[0].t + 0.6));
     const slipMax = maxOf(moving, 'slip'), slipMean = mean(moving, 'slip');
+    if (auto) assert.ok(!moving.some(s => s.slip >= 0.25), `${id}: slip back under 0.25 by 0.6 s after the release (max ${slipMax.toFixed(3)})`);
     t.diagnostic(`${id}: launch at ${rpm} rpm, lowest ${minOf(early, 'rpm').toFixed(0)} rpm in the first 0.3 s, slip in first gear mean ${slipMean.toFixed(3)} max ${slipMax.toFixed(3)}, ${last(go).speed_kmh.toFixed(0)} km/h after 2.5 s`);
     // clutch gearboxes keep the launch rpm while the clutch slips; an automatic keeps near its stall speed. The lead's bound is 85 % on the real
     // engine (measured 87 to 97 %); this fake engine loses 2 % of torque per degree of retard, far more than the kernel: 70 % for the Hellcat here

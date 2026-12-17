@@ -8,6 +8,7 @@ function esVehicle(ES) {
   var TC_RET = 300, TC_RMAX = 30, TC_KI = 15, TC_RATE = 6, TC_TD = 0.08, PFLOOR = 0.03;   // traction: retard deg per unit error, max; throttle integral /s, max /s, slip-rate lead s; pedal floor
   var GAS_T = 0.12;                            // manual: gas given back over this time after a shift
   var QS_UP = 0.07, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300; // quickshifter: shortest cut (s), downshift time (s), longest wait for the engine to reach the gear (s)
+  var RMP = 0.70, RMP_T = 0.6, RMP_KP = 10, RMP_Q = 0.65;   // brake release, converter: rpm floor falls 10 % per 0.15 s for RMP_T s; its throttle gain; max traction cut
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
   var KCAL = 1 / Math.pow(2400 * RPM, 2);      // converter: 1 / omega_cal^2
   var MOTO_KG = 500;                           // catalogue mass under which the vehicle is a motorcycle
@@ -106,7 +107,7 @@ function esVehicle(ES) {
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
-      TgG: -1, shT: 0, shDur: 0, shLim: 0, shLo: 0, shHi: 0, since: 0, decT: 0, pedal: 0, brake: 0, req: 1, gas: 1, tcR: 0, slD: 0, slP: 0, qbI: 0,
+      TgG: -1, shT: 0, shDur: 0, shLim: 0, shLo: 0, shHi: 0, since: 0, decT: 0, pedal: 0, brake: 0, req: 1, gas: 1, tcR: 0, slD: 0, slP: 0, qbI: 0, rmpW: 0, rmT: 0, brP: 0,
       tRun: 0, dist: 0, nV: 26.8224, nD: 201.168, roll: 0, t60: 0, t100: 0, t200: 0, t18: 0, v18: 0, t14: 0, v14: 0, t12: 0, v12: 0, t1m: 0, v1m: 0, vmax: 0 };
     var g = 0, decN = 0, lock = false, kick = false, shUp = false, manualMode = false, tcsOn = true, resetTag;
     var qsU = false, qsD = false, qsSh = 0;          // quickshifter: up, down; shift under way: 0 none, 1 up, 2 down
@@ -134,7 +135,7 @@ function esVehicle(ES) {
     function unit(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }
 
     function reset() {
-      S.v = 0; S.wr = 0; S.c = 0; S.aF = 0; S.slip = 0; S.lnI = 0; S.tcsI = 0; S.sTcs = 1; S.govI = 0; S.sGov = 1; S.gas = 1; S.tcR = 0; S.slD = 0; S.slP = 0; S.qbI = 0;
+      S.v = 0; S.wr = 0; S.c = 0; S.aF = 0; S.slip = 0; S.lnI = 0; S.tcsI = 0; S.sTcs = 1; S.govI = 0; S.sGov = 1; S.gas = 1; S.tcR = 0; S.slD = 0; S.slP = 0; S.qbI = 0; S.rmpW = 0; S.brP = 0;
       S.shDur = 0; S.shT = 0; S.since = 1e9; lock = false; kick = false; dnPh = 0; lcSt = 0; atCap = false; cvSeed = false; qsSh = 0;
       setGear(manualMode ? Math.min(n, Math.max(0, Math.floor(S.req) || 0)) - 1 : 0);
       running = false; armed = true; moved = false; clearRun();
@@ -252,6 +253,8 @@ function esVehicle(ES) {
       var hold = brake > 0.1 && pedal >= 0.02 && v < 0.3 && g >= 0, slipCl = false, launch = false;   // slipCl: clutch slipping under power, capped at the grip
       // a slipping clutch under power passes no more than the tyre can take (traction control or launch control on)
       var gripOn = (tcsOn || lcSt !== 0) && g >= 0, Tg = gripOn ? S.TgG : -1;
+      if (auto && gripOn && v < 0.3 && S.brP >= 0.1 && brake < 0.1 && pedal >= 0.5 && we > 1.2 * idleW) { S.rmpW = we; S.rmT = 0; cvSeed = true; }   // brake released at stall: the glide replaces the converter seed
+      S.brP = brake;
       if (shDur > 0) {
         var shT = S.shT + dt, dw = we - wg, synced = dw < 0.03 * wg && dw > -0.03 * wg;
         S.shT = shT;
@@ -342,6 +345,10 @@ function esVehicle(ES) {
       }
 
       if (pedal < 0.05 || brake >= 0.1) cvSeed = false;   // a new press, a new converter launch
+      if (S.rmpW > 0) {   // the glide: an rpm floor falling from stall; the wheels may spin meanwhile
+        S.rmT += dt; S.rmpW -= dt * RMP * S.rmpW; if (0.97 * we > S.rmpW) S.rmpW = 0.97 * we;   // it follows a flare up
+        if (pedal < 0.5 || shDur > 0 || brake >= 0.1 || S.rmT > RMP_T) S.rmpW = 0;
+      }
 
       // driven wheels: implicit in the clutch and the tyre slope, then saturation
       var B = A * wr + (Tt > 0 ? Tt * iG * eta : Tt * iG);
@@ -385,12 +392,14 @@ function esVehicle(ES) {
         var wH = atCap ? 1.04 * wNL : lcSt === 2 ? -1 : wcM;   // just above N_L: the clutch stays at the grip; converter: its grip speed
         if (wH > 0) {   // speed holds: the spark answers the speed itself, the throttle integral its 50 ms lead (aE carries firing pulses)
           var en = (we - wH) / wH, enL = en + 0.05 * aE / wH; if (en > es) es = en; if (enL > ei) ei = enL; }
+        if (S.rmpW > 0 && we < S.rmpW) { es = -1; ei = RMP_KP * (we - S.rmpW) / S.rmpW; }   // the glide: below the floor the slip error waits, the throttle opens
         var rT = TC_RET * es, dI = TC_KI * ei;
         rT = rT < 0 ? 0 : rT > TC_RMAX ? TC_RMAX : rT;
         if (dI < 0 && atCap) dI *= 3;   // clutch launch: give the torque back faster than it was taken, no thrust hole
         dI = dI > TC_RATE ? TC_RATE : dI < -3 * TC_RATE ? -3 * TC_RATE : dI;
         var tcsI = S.tcsI + dI * dt;
         tcsI = tcsI < 0 ? 0 : tcsI > 1 ? 1 : tcsI;
+        if (S.rmpW > 0 && tcsI > RMP_Q) tcsI = RMP_Q;   // the glide: the manifold stays charged, the spark takes the flare
         S.tcsI = tcsI; S.tcR = rT; sTcs = 1 - tcsI;
         if (rT > ret) ret = rT;
       } else { S.tcsI = 0; S.tcR = 0; }
