@@ -349,3 +349,34 @@ test('8o. traction control, shifts and the speed governor leave no chop in the s
   ck.ok(!tr.some(t => t.pedal >= 0.9 && t.speedLimited && t.fuelCut && !t.limiter && !t.shifting), 'governor: fuel cut with the pedal down');
   ck.done();
 });
+
+// The user, 2026-12-16: « les changements de vitesse sur les motos font des gros bruits étranges ». Baseline that day (ef614d7):
+// the cut is 6.0 to 6.7 dB louder than the pull, braking downshifts stray 6.4 to 7.6 dB, overrun exhaust is 12.5 dB over full throttle.
+const BIKE = B.specById('kawasaki-ninja-h2');   // the bike of the complaint: quickshifter, 14 000 rpm, supercharged
+test('8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle', opt, () => {
+  const ck = checks(), c = car(BIKE, {}, { mic: 'rear' }), tr = [], lev = [], dB = x => 20 * Math.log10(Math.max(x, 1e-9)); c.reset();
+  const go = (seconds, ctl) => { for (let t = 0; t < seconds; t += 0.5, ctl = undefined) { const r = c.run(0.5, ctl), per = r.L.length / r.trace.length;
+    r.trace.forEach((x, k) => { let e = 0; const i0 = Math.round(k * per), i1 = Math.round((k + 1) * per); for (let i = i0; i < i1; i++) { const m = 0.5 * (r.L[i] + r.R[i]); e += m * m; } lev.push(10 * Math.log10(Math.max(e / (i1 - i0), 1e-24))); });
+    tr.push(...r.trace); } };
+  go(9, { pedal: 1, brake: 0 }); go(1.5, { pedal: 0 }); go(6, { brake: 0.6 });   // pull through the gears, lift, brake
+  const shifts = []; tr.forEach((t, i) => { if (i && t.shifting && !tr[i - 1].shifting) { let j = i; while (tr[j] && tr[j].shifting) j++; if (j + rows(0.6) < tr.length) shifts.push([i, j]); } });
+  const ups = shifts.filter(([i, j]) => tr[j].gear > tr[i - 1].gear), downs = shifts.filter(([i, j]) => tr[j].gear < tr[i - 1].gear);
+  ck.ok(ups.length >= 2 && downs.length >= 2, `${ups.length} upshift(s) at full throttle, ${downs.length} downshift(s) on the brake`);
+  for (const [i, j] of ups) {
+    const tag = `${tr[i - 1].gear} -> ${tr[j].gear} at ${tr[i].speed_kmh.toFixed(0)} km/h`, pull = avg(lev.slice(i - rows(0.1), i));
+    // an ignition cut removes energy: whatever the line, the cut cannot sound louder than the pull it interrupts
+    ck.ok(Math.max(...lev.slice(i, j)) - pull <= 1.5, `${tag}: the cut is ${(Math.max(...lev.slice(i, j)) - pull).toFixed(1)} dB louder than the pull before it (${((j - i) * DT * 1000).toFixed(0)} ms)`);
+    const burst = Math.max(...lev.slice(j, j + rows(0.3))) - Math.max(pull, avg(lev.slice(j + rows(0.4), j + rows(0.6))));
+    ck.ok(burst <= 4, `${tag}: the sound comes back ${burst.toFixed(1)} dB above the level before and after`);
+  }
+  for (const [i, j] of downs) {
+    const hole = chop(lev.slice(i - 6, j + rows(0.2) + 6));
+    ck.ok(hole <= 5, `${tr[i - 1].gear} -> ${tr[j].gear} on the brake: level strays ${hole.toFixed(1)} dB from its 140 ms median`);
+  }
+  // overrun with the fuel cut moves a fraction of the air of full throttle (closed throttle, a third of the speed): its exhaust is well under
+  const wot = avg(tr.slice(ups[0][0] - rows(0.1), ups[0][0]).map(t => t.stemRms.exhaust));
+  const coast = tr.filter(t => t.pedal < 0.02 && t.fuelCut && !t.shifting && t.clutch >= 0.99), loud = coast.reduce((a, t) => t.stemRms.exhaust > a.stemRms.exhaust ? t : a, coast[0]);
+  ck.ok(coast.length > rows(1), `${coast.length} row(s) of fuel-cut overrun in gear`);
+  if (loud) ck.ok(dB(loud.stemRms.exhaust / wot) <= -6, `overrun at ${Math.round(loud.rpm)} rpm: exhaust ${dB(loud.stemRms.exhaust / wot).toFixed(1)} dB against full throttle at ${Math.round(tr[ups[0][0] - 1].rpm)} rpm (at least 6 dB under)`);
+  ck.done();
+});
