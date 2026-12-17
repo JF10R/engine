@@ -16,7 +16,7 @@ Seul `p2/src/core/induction.js` a changé (copie de la version finale : `scratch
 - Non mesurés physiquement, seulement calés sur ces portes : `atK`, `atKD`, `wgTau`, `bmepRefD`, `relK`.
 
 ## Avant / après (maintien 5 s pleine charge ; kPa relatifs)
-« Avant » : `induction.js` de D:/GitHub/engine réinstallé dans p2, qui reproduit `p2-base.txt`.
+« Avant » : `induction.js` de l'arbre vivant réinstallé dans p2, qui reproduit `p2-base.txt`.
 
 | moteur | cible | p@couple | couple | p@puissance |
 |---|---|---|---|---|

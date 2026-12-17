@@ -1,6 +1,6 @@
 # Noyau : boucle de ralenti et inertie (lot noyau-ralenti, 2026-12-16)
 
-Copie : scratchpad/pidle (flag induction true). Scripts : scratchpad/pidlechk/chk.js (critères 1-2 ; `node chk.js <racine> [1|p<exp>]`, 1 = ancienne loi), fix2.js (papillon figé), blip3.js (instant du coup de gaz).
+Copie : scratch/pidle (flag induction true). Scripts : scratch/pidlechk/chk.js (critères 1-2 ; `node chk.js <racine> [1|p<exp>]`, 1 = ancienne loi), fix2.js (papillon figé), blip3.js (instant du coup de gaz).
 
 **Fichiers.** `src/core/config.js:243-244` champ `idleJr` ; `src/core/sim.js:66` (lecture `jR`), `:122` (`K.idleItbGain * jR`). Seule la branche sans plenum (papillons individuels) est mise à l'échelle.
 

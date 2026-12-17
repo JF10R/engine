@@ -1,6 +1,6 @@
 # Noyau : niveaux du sifflement (9l, 9m) — 2026-12-16
 
-Fichier touché : `src/core/induction.js` seul, dans la copie `scratchpad/p3` (features.induction = true). Chiffres : mes runs, scripts dans `scratchpad/diag/` (all.js, wh.js, bov.js, h2.js, d9.js, costi.js).
+Fichier touché : `src/core/induction.js` seul, dans la copie `scratch/p3` (features.induction = true). Chiffres : mes runs, scripts dans `scratch/diag/` (all.js, wh.js, bov.js, h2.js, d9.js, costi.js).
 
 ## Lois
 - Raie d'arbre : `wS · m_ref · (PR − 1)` (loi de l'étape 2 gardée, constante seule changée).
