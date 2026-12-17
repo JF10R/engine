@@ -590,12 +590,14 @@
     $('pedal-hold').addEventListener('input', function (e) { $('pedal-hold-out').textContent = fmt(parseFloat(e.target.value)) + '\u202f%'; });
     syncBenchVisibility();
   }
-  var brakePtr = false, brakeKey = false, brk = 0, brkSent = 0;
+  var brakePtr = false, brakeKey = false, brk = 0, brkSent = 0, autoHold = false;
   function gearShift(d) {
     var n = (tel && tel.gearCount) || (cfg && cfg.vehicle ? cfg.vehicle.ratios.length : 6);
     sendControls({ gearReq: clamp(controls.gearReq + d, 0, n) });
   }
   function doRunReset() {
+    // put back at rest and held there: without this a pedal still ramping down relaunches the car before the hold sees it stopped
+    if (gasTarget() === 0) { ped = lastSent = 0; autoHold = true; brk = brkSent = 1; sendControls({ pedal: 0, brake: 1 }); }
     sendControls({ runReset: controls.runReset + 1 });
     if (controls.shiftMode === 'manual') sendControls({ gearReq: 1 });
   }
@@ -657,16 +659,24 @@
     window.addEventListener('blur', releaseGas);
     document.addEventListener('visibilitychange', function () { if (document.hidden) releaseGas(); });
   }
+  function gasTarget() { return Math.max(gasPtr || gasKey ? 1 : 0, parseFloat($('pedal-hold').value) / 100); }
   function pedalStep(dt, now) {
-    var held = gasPtr || gasKey;
-    var target = Math.max(held ? 1 : 0, parseFloat($('pedal-hold').value) / 100);
+    var held = gasPtr || gasKey, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
     ped = target > ped ? Math.min(target, ped + dt * 6) : Math.max(target, ped - dt * 8);
-    if ((Math.abs(ped - lastSent) > 0.004 || (ped === target && ped !== lastSent)) && now - lastSendAt >= 30) {
-      lastSent = ped; lastSendAt = now; sendControls({ pedal: ped });
+    // Auto-hold: at rest in drive mode with no throttle the page holds the brake, so nothing creeps and the next press is a standing start.
+    // It lets go in the message that carries the pedal past the clock's 0.2 threshold: earlier, a car that creeps leaves rest before the clock starts.
+    if (controls.loadMode !== 'drive') autoHold = false;
+    else if (target === 0) { if (!(tel && tel.speed_kmh >= 0.5)) autoHold = true; }
+    else if (autoHold && ped >= Math.min(0.2, target)) { autoHold = false; go = true; if (!bh) brk = 0; }
+    var bOn = bh || autoHold;
+    brk = bOn ? Math.min(1, brk + dt * 8) : Math.max(0, brk - dt * 8);
+    if (go) { brkSent = brk; lastSent = ped; lastSendAt = now; sendControls({ brake: brk, pedal: ped }); }
+    else {
+      if (Math.abs(brk - brkSent) > 0.01 || (brk === (bOn ? 1 : 0) && brk !== brkSent)) { brkSent = brk; sendControls({ brake: brk }); }
+      if ((Math.abs(ped - lastSent) > 0.004 || (ped === target && ped !== lastSent)) && now - lastSendAt >= 30) {
+        lastSent = ped; lastSendAt = now; sendControls({ pedal: ped });
+      }
     }
-    var bh = brakePtr || brakeKey;
-    brk = bh ? Math.min(1, brk + dt * 8) : Math.max(0, brk - dt * 8);
-    if (Math.abs(brk - brkSent) > 0.01 || (brk === (bh ? 1 : 0) && brk !== brkSent)) { brkSent = brk; sendControls({ brake: brk }); }
     $('brake').classList.toggle('down', bh); $('brake').setAttribute('aria-pressed', bh ? 'true' : 'false');
     $('gas').classList.toggle('down', held);
     $('gas').setAttribute('aria-pressed', held ? 'true' : 'false');
@@ -761,6 +771,7 @@
       $('flag-tcs').classList.toggle('on', !!t.tcsActive);
       $('flag-vlim').classList.toggle('on', !!t.speedLimited);
       $('flag-launch').classList.toggle('on', !!t.launchActive);
+      $('flag-hold').classList.toggle('on', autoHold);
       txt('run-state', runState(run));
       txt('tm-t60', secs(run.t60mph_s));
       txt('tm-t100200', run.t100_s && run.t200_s ? secs(run.t200_s - run.t100_s) : '—');

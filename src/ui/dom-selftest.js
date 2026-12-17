@@ -54,7 +54,7 @@ let fails = 0;
 function ok(c, msg) { if (!c) { fails++; console.log('FAIL:', msg); } }
 const N = ' ', lastSent = (k) => { for (let i = sent.length - 1; i >= 0; i--) if (k in sent[i]) return sent[i][k]; };
 function feed(extra) { telCb(Object.assign({ rpm: 3000, map_kPa: 90, torque_Nm: 300, power_kW: 90, lambda: 1, egt_K: 900, turbo_rpm: [], boost_kPa: 0, running: true }, extra)); }
-const run = (n) => { for (let i = 0; i < n; i++) { const f = rafs.shift(); if (f) f(i * 16); } };
+let clock = 0; const run = (n) => { for (let i = 0; i < n; i++) { const f = rafs.shift(); if (f) f(clock += 16); } };
 run(3);
 if (process.env.SELFTEST_LANG) { // child run: a first load in another browser language (no saved choice)
   const en = w.I18N.DICT.en, good = w.I18N.lang() === 'en' && reg['start'].textContent === en['start.off'] && htmlEl.attrs.lang === 'en';
@@ -122,8 +122,29 @@ pick('stinger'); run(2);
 ok(reg['launch-row'].hidden === false && reg['flag-launch'].hidden === false, 'launch toggle + lamp shown for launchControl car');
 ok(/4000/.test(reg['launch-label'].textContent) && reg['launch'].checked === false && lastSent('launch') === false, 'launch label rpm, off by default');
 ok(reg['loadmode-drive'].checked === true && reg['brake'].hidden === false && reg['drive-console'].hidden === false && reg['times-panel'].hidden === false, 'first engine selected: load mode is Drive, brake / console / times visible (default for a drivable car)');
+// auto-hold: the page holds the brake at rest in drive mode, and lets go at once on the first throttle press
+run(12);
+ok(lastSent('brake') === 1 && reg['flag-hold'].classList.contains('on'), 'at rest in drive mode with no throttle: brake held, lamp on (got ' + lastSent('brake') + ')');
+{
+  const i0 = sent.length; reg['gas'].fire('pointerdown'); run(6);
+  const after = sent.slice(i0), bs = after.filter((c) => 'brake' in c), early = after.slice(0, after.indexOf(bs[0]));
+  ok(bs.length === 1 && bs[0].brake === 0 && bs[0].pedal >= 0.2 && early.every((c) => c.pedal < 0.2) && !reg['flag-hold'].classList.contains('on'),
+    'first throttle press: one brake message, 0, in the same message as the first pedal >= 0.2: ' + JSON.stringify(after.slice(0, 4)));
+  feed({ speed_kmh: 30 }); reg['gas'].fire('pointerup'); run(30);
+  ok(lastSent('brake') === 0 && lastSent('pedal') === 0, 'moving with the throttle released: no hold');
+  feed({ speed_kmh: 0 }); run(12);
+  ok(lastSent('brake') === 1, 'back at rest: held again');
+  // "Standing start" pressed while the pedal is still ramping down: pedal 0 and brake 1 go out before the reset
+  reg['gas'].fire('pointerdown'); run(12); feed({ speed_kmh: 80 }); reg['gas'].fire('pointerup'); run(2);
+  const j0 = sent.length; reg['run-reset'].fire('click');
+  const rs = sent.slice(j0), ri = rs.findIndex((c) => 'runReset' in c);
+  ok(ri > 0 && rs[0].pedal === 0 && rs[0].brake === 1, 'standing start with the pedal still ramping down: pedal 0 and brake 1 sent before the reset: ' + JSON.stringify(rs));
+  feed({ speed_kmh: 0 }); run(12);
+  ok(lastSent('brake') === 1 && lastSent('pedal') === 0 && reg['flag-hold'].classList.contains('on'), 'after a standing start: held at rest');
+}
 reg['loadmode-hold'].checked = true; reg['loadmode-hold'].fire('change');
 ok(reg['brake'].hidden === true && reg['drive-console'].hidden === true && reg['times-panel'].hidden === true && reg['seg-shift-wrap'].hidden === true && reg['drive-flags'].hidden === true && reg['row-hold'].hidden === false, 'hold mode: drive-only parts hidden, hold slider shown');
+run(12); ok(lastSent('brake') === 0, 'outside drive mode the brake is let go (got ' + lastSent('brake') + ')');
 reg['loadmode-drive'].checked = true; reg['loadmode-drive'].fire('change');
 reg['tune-ind-type'].value = 'centrifugal'; reg['tune-ind-type'].fire('change');
 reg['tune-bore'].value = '5'; reg['tune-bore'].fire('input');
@@ -209,7 +230,7 @@ setTimeout(() => {
       feed({ speed_kmh: 120, gear: 3, gearCount: 8, launchActive: true, run: { armed: false, rolling_kmh: 0, t_s: 13.2, t60mph_s: 4.61, t100_s: 4.8, t200_s: 15.9,
         t18mile_s: 8.01, v18mile_kmh: 141.2, t14mile_s: 12.9, v14mile_kmh: 178.6, t12mile_s: 0, v12mile_kmh: 0, t1mile_s: 0, v1mile_kmh: 0, vmax_kmh: 181 } }); run(3);
       reg['gas'].fire('pointerup'); run(80);   // let the pedal settle: frames send pedal values on their own
-      const nonPedal = () => sent.filter((c) => !('pedal' in c) && !('brake' in c)).length;   // the frame loop sends pedal/brake on its own (the test's frame clock restarts at 0)
+      const nonPedal = () => sent.filter((c) => !('pedal' in c) && !('brake' in c)).length;   // the frame loop sends pedal/brake on its own
       const frSnap = snap(), sentN = nonPedal(), cfgN = configs, startTxt = reg['start'].textContent, bar = (id) => reg[id].attrs['aria-pressed'];
       ok(bar('lang-fr') === 'true' && bar('lang-en') === 'false', 'toggle shows FR pressed');
       reg['lang-en'].fire('click'); run(3);
