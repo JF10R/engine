@@ -167,25 +167,25 @@ test('buildVehicle: tune.vehicle overrides, generic saloon, missing geometry', (
   assert.ok(b.weightFront === 0.5 && b.wheelbase === 2.7 && b.cgHeight === 0.55 && b.Fmax > 0, 'missing weight split, wheelbase and CG height take defaults');
 });
 
-test('buildVehicle: invalid input throws a clear French message', () => {
+test('buildVehicle: invalid input throws a clear English message', () => {
   const s = specOf(S2000), v = VEHICLES[S2000];
   const bad = (vehicle, tune, re) => assert.throws(() => ES.buildVehicle(vehicle === undefined ? s : specOf(S2000, vehicle), tune || {}), re);
-  bad(undefined, { vehicle: { mass_kg: -5 } }, /masse \(kg\) vaut -5/);
-  bad(undefined, { vehicle: { mass_kg: 'lourd' } }, /masse \(kg\) doit être un nombre fini/);
-  bad(undefined, { vehicle: { ratios: [3.1, 3.4, 1.2] } }, /rapports doivent décroître/);
-  bad(undefined, { vehicle: { ratios: 'courts' } }, /rapports de boîte doivent être une liste/);
-  bad(undefined, { vehicle: { ratios: [] } }, /rapports de boîte doivent être une liste/);
-  bad(undefined, { vehicle: { tire: '225-50-16' } }, /pneu illisible/);
-  bad({ ...v, tire: undefined }, {}, /pneu illisible/);
-  bad(undefined, { vehicle: { final: 0 } }, /rapport final vaut 0/);
-  bad({ ...v, gearbox: { ...v.gearbox, final: undefined } }, {}, /rapport final doit être un nombre fini/);
-  bad(undefined, { vehicle: { gearboxType: 'cvt' } }, /boîte « cvt » inconnue/);
-  bad(undefined, { vehicle: { drive: '4x4' } }, /transmission « 4x4 » inconnue/);
-  bad({ ...v, downforce_m2: 9 }, {}, /appui aérodynamique Cz·S \(m²\) vaut 9/);
-  bad({ ...v, aeroFront: 1.5 }, {}, /part de l’appui sur l’avant vaut 1.5/);
-  bad({ ...v, grip: 'pluie' }, {}, /adhérence « pluie » inconnue/);
-  assert.throws(() => ES.buildVehicle(null, {}), /fiche du moteur manque/);
-  assert.throws(() => ES.buildVehicle({ ...s, redline: 1200 }, {}), /régime maxi/);
+  bad(undefined, { vehicle: { mass_kg: -5 } }, /mass \(kg\) = -5/);
+  bad(undefined, { vehicle: { mass_kg: 'heavy' } }, /mass \(kg\) must be a finite number/);
+  bad(undefined, { vehicle: { ratios: [3.1, 3.4, 1.2] } }, /gear ratios must decrease/);
+  bad(undefined, { vehicle: { ratios: 'short' } }, /gearbox ratios must be an array/);
+  bad(undefined, { vehicle: { ratios: [] } }, /gearbox ratios must be an array/);
+  bad(undefined, { vehicle: { tire: '225-50-16' } }, /unreadable tire/);
+  bad({ ...v, tire: undefined }, {}, /unreadable tire/);
+  bad(undefined, { vehicle: { final: 0 } }, /final drive = 0/);
+  bad({ ...v, gearbox: { ...v.gearbox, final: undefined } }, {}, /final drive must be a finite number/);
+  bad(undefined, { vehicle: { gearboxType: 'cvt' } }, /unknown gearbox 'cvt'/);
+  bad(undefined, { vehicle: { drive: '4x4' } }, /unknown drive '4x4'/);
+  bad({ ...v, downforce_m2: 9 }, {}, /downforce Cl·A \(m²\) = 9/);
+  bad({ ...v, aeroFront: 1.5 }, {}, /front downforce share = 1.5/);
+  bad({ ...v, grip: 'rain' }, {}, /unknown grip 'rain'/);
+  assert.throws(() => ES.buildVehicle(null, {}), /engine spec is missing/);
+  assert.throws(() => ES.buildVehicle({ ...s, redline: 1200 }, {}), /redline/);
 });
 
 // ---------------------------------------------------------------- driveline

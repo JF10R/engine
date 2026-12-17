@@ -20,6 +20,8 @@ function intervals(fire, keep = () => true) {
 
 test('layouts: every row is well formed', () => {
   for (const [key, row] of Object.entries(LAYOUTS)) {
+    assert.ok(typeof row.label === 'string' && row.label.length > 0, `${key}: label`);
+    assert.ok(typeof row.labelEn === 'string' && row.labelEn.length > 0, `${key}: labelEn`);
     assert.strictEqual(row.fire.length, row.cylinders, `${key}: fire length`);
     assert.strictEqual(row.bank.length, row.cylinders, `${key}: bank length`);
     assert.ok(row.fire.every(a => a >= 0 && a < 720), `${key}: angles in [0, 720)`);
@@ -54,7 +56,8 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
   for (const e of CATALOG) {
     const at = `${e.id}:`;
     assert.ok(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(e.id) && !ids.has(e.id), `${at} id`); ids.add(e.id);
-    for (const k of ['make', 'model', 'label', 'layoutKey', 'firingOrder', 'fuel', 'injection', 'position']) assert.strictEqual(typeof e[k], 'string', `${at} ${k}`);
+    for (const k of ['make', 'model', 'label', 'labelEn', 'layoutKey', 'firingOrder', 'fuel', 'injection', 'position']) assert.strictEqual(typeof e[k], 'string', `${at} ${k}`);
+    assert.ok(e.labelEn.length > 0 && !/\b(atmo|biturbo|en ligne|à plat|compresseur|vilebrequin|tr\/min|papillons|cyl\.)\b/i.test(e.labelEn), `${at} labelEn contains French: ${e.labelEn}`);
     const row = LAYOUTS[e.layoutKey];
     assert.ok(row, `${at} unknown layoutKey ${e.layoutKey}`);
     assert.strictEqual(row.cylinders, e.cylinders, `${at} cylinders vs layout`);

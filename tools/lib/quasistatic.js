@@ -7,7 +7,7 @@ const GAP = { manual: 0.35, auto: 0.25, dct: 0.09 };
 
 function tireRadius(tire) {
   const m = /^(\d{3})\/(\d{2})Z?R(\d{2})$/.exec(tire);
-  if (!m) throw new Error(`pneu illisible : ${tire}`);
+  if (!m) throw new Error(`unreadable tire: ${tire}`);
   return 0.97 * (+m[3] * 12.7 + +m[1] * +m[2] / 100) / 1000;
 }
 

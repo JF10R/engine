@@ -21,7 +21,7 @@ const SCENARIOS = {
 function render(spec, tune, scenario, controls) {
   const b = B.open(spec, tune, { controls });
   const steps = scenario === 'hold' ? [[1.5, { loadMode: 'hold', holdRpm: +arg('rpm', 3000), pedal: +arg('pedal', 1) }], [5, {}]] : SCENARIOS[scenario];
-  if (!steps) throw new Error(`scénario inconnu : ${scenario}`);
+  if (!steps) throw new Error(`unknown scenario: ${scenario}`);
   const parts = steps.map(([s, c]) => b.run(s, c)), n = parts.reduce((a, p) => a + p.L.length, 0);
   const L = new Float32Array(n), R = new Float32Array(n);
   let o = 0; for (const p of parts) { L.set(p.L, o); R.set(p.R, o); o += p.L.length; }
@@ -37,7 +37,7 @@ if (require.main === module) {
   const { L, R } = render(spec, tune, scenario, { mic: arg('mic', 'rear'), room: arg('room', 'open') });
   writeWav(out, L, R, B.FS);
   const s = A.stats(A.mid(L, R));
-  console.log(`${out} : ${(L.length / B.FS).toFixed(1)} s, niveau ${s.rmsDb.toFixed(1)} dBFS, crête ${s.peak.toFixed(2)}, non finis ${s.nonFinite}`);
+  console.log(`${out}: ${(L.length / B.FS).toFixed(1)} s, level ${s.rmsDb.toFixed(1)} dBFS, peak ${s.peak.toFixed(2)}, non-finite ${s.nonFinite}`);
 }
 
 module.exports = { render };

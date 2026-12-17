@@ -18,33 +18,33 @@ function esStubCore(ES) {
 
   ES.buildConfig = function (spec, tune, layouts) {
     tune = tune || {};
-    if (!spec || !layouts) throw new Error('Moteur ou architectures manquants.');
+    if (!spec || !layouts) throw new Error('Engine spec or layouts missing.');
     var key = pick(tune.layoutKey, spec.layoutKey);
     var L = layouts[key];
-    if (!L) throw new Error('Architecture inconnue : ' + key);
-    if (L.cylinders !== spec.cylinders) throw new Error('Cette architecture a ' + L.cylinders + ' cylindres, le moteur en a ' + spec.cylinders + '.');
+    if (!L) throw new Error('Unknown layout: ' + key);
+    if (L.cylinders !== spec.cylinders) throw new Error('Layout has ' + L.cylinders + ' cylinders, engine has ' + spec.cylinders + '.');
     var bore = pick(tune.bore, spec.bore), stroke = pick(tune.stroke, spec.stroke);
     var comp = pick(tune.compression, spec.compression);
     var idle = pick(tune.idle, spec.idle), redline = pick(tune.redline, spec.redline);
-    if (!(bore >= 30 && bore <= 150)) throw new Error('Alésage hors limites (30 à 150 mm).');
-    if (!(stroke >= 30 && stroke <= 150)) throw new Error('Course hors limites (30 à 150 mm).');
-    if (!(comp >= 5 && comp <= 25)) throw new Error('Taux de compression hors limites (5 à 25).');
-    if (!(idle >= 300 && idle <= 6000)) throw new Error('Ralenti hors limites (300 à 6000 tr/min).');
-    if (!(redline >= idle + 1000)) throw new Error('Le rupteur doit dépasser le ralenti d’au moins 1000 tr/min.');
+    if (!(bore >= 30 && bore <= 150)) throw new Error('Bore out of range (30 to 150 mm).');
+    if (!(stroke >= 30 && stroke <= 150)) throw new Error('Stroke out of range (30 to 150 mm).');
+    if (!(comp >= 5 && comp <= 25)) throw new Error('Compression ratio out of range (5 to 25).');
+    if (!(idle >= 300 && idle <= 6000)) throw new Error('Idle out of range (300 to 6000 rpm).');
+    if (!(redline >= idle + 1000)) throw new Error('Redline must exceed idle by at least 1000 rpm.');
     var ind = tune.induction === null || tune.induction === undefined ? (spec.induction || []) : tune.induction;
     var boost = 0, turbos = 0, blower = null;
     for (var i = 0; i < ind.length; i++) {
       var b = num(ind[i].boost_kPa, 0);
-      if (b < 0 || b > 400) throw new Error('Pression de suralimentation hors limites (0 à 400 kPa).');
+      if (b < 0 || b > 400) throw new Error('Boost pressure out of range (0 to 400 kPa).');
       if (b > boost) boost = b;
       if (ind[i].type === 'turbo') turbos += (ind[i].count === 2 ? 2 : 1);
       else blower = ind[i].kind || 'roots';
     }
     var ex = tune.exhaust || {};
     var variant = ex.variant || 'stock';
-    if (!VARIANT[variant]) throw new Error('Variante d’échappement inconnue : ' + variant);
+    if (!VARIANT[variant]) throw new Error('Unknown exhaust variant: ' + variant);
     var dscale = num(ex.diameterScale, 1);
-    if (!(dscale >= 0.5 && dscale <= 2)) throw new Error('Diamètre d’échappement hors limites.');
+    if (!(dscale >= 0.5 && dscale <= 2)) throw new Error('Exhaust diameter scale out of range.');
     var cam = tune.cam || {}, ign = tune.ignition || {};
     var rated = spec.rated || {};
     var dispCc = Math.PI / 4 * bore * bore * stroke * L.cylinders / 1000;
@@ -53,7 +53,7 @@ function esStubCore(ES) {
     var sg = sv && sv.gearbox ? sv.gearbox : {};
     var tire = pick(tv.tire, sv ? sv.tire : '205/55R16');
     var tm = /(\d+)\/(\d+)R(\d+)/.exec(tire);
-    if (!tm) throw new Error('Pneus illisibles : ' + tire);
+    if (!tm) throw new Error('Unreadable tire: ' + tire);
     var veh = {
       generic: !sv,
       mass: pick(tv.mass_kg, sv ? sv.mass_kg : 1500),
@@ -66,8 +66,8 @@ function esStubCore(ES) {
       cd: pick(tv.cd, sv ? sv.cd : 0.32), area: pick(tv.frontalArea_m2, sv ? sv.frontalArea_m2 : 2.2),
       limiter_kmh: tv.limiter === false ? null : (sv ? nz2(sv.limiter_kmh) : null)
     };
-    if (!(veh.mass >= 150 && veh.mass <= 6000)) throw new Error('Masse hors limites (150 à 6000 kg).');
-    if (!(veh.final >= 1 && veh.final <= 10)) throw new Error('Rapport final hors limites (1 à 10).');
+    if (!(veh.mass >= 150 && veh.mass <= 6000)) throw new Error('Mass out of range (150 to 6000 kg).');
+    if (!(veh.final >= 1 && veh.final <= 10)) throw new Error('Final drive out of range (1 to 10).');
     return {
       vehicle: veh,
       stub: true,
@@ -88,7 +88,7 @@ function esStubCore(ES) {
   };
 
   ES.calibrate = function (spec, layouts) {
-    if (!spec || !layouts) throw new Error('Moteur ou architectures manquants.');
+    if (!spec || !layouts) throw new Error('Engine spec or layouts missing.');
     // deterministic: the real one renders the stock config; here a constant is enough
     return { refGain: 0.55, refLevel: 1 };
   };

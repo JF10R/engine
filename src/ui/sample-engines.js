@@ -2,7 +2,7 @@
 // Figures typed from memory for page testing; every uncertain field is listed in `estimated`.
 var SAMPLE_ENGINES = [
   { id: 'sample-kia-stinger-33t', make: 'Kia', model: 'Stinger GT', years: '2018-2023', code: 'Lambda II T-GDi',
-    label: 'Kia Stinger GT 3.3T · V6 biturbo',
+    label: 'Kia Stinger GT 3.3T · V6 biturbo', labelEn: 'Kia Stinger GT 3.3T · V6 twin-turbo',
     layoutKey: 'v6-60', cylinders: 6, bore: 92.0, stroke: 83.8, compression: 10.0, displacement_cc: 3342,
     valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'direct', idle: 700, redline: 6500, position: 'front',
     induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 90 }],
@@ -12,7 +12,7 @@ var SAMPLE_ENGINES = [
     sources: ['https://en.wikipedia.org/wiki/Kia_Stinger'],
     estimated: ['idle', 'boost_kPa', 'exhaust'] },
   { id: 'sample-ford-coyote-50', make: 'Ford', model: 'Mustang GT', years: '2018-2023', code: 'Coyote 5.0',
-    label: 'Ford Mustang GT 5.0 · V8 atmosphérique',
+    label: 'Ford Mustang GT 5.0 · V8 atmosphérique', labelEn: 'Ford Mustang GT 5.0 · naturally aspirated V8',
     layoutKey: 'v8-cross', cylinders: 8, bore: 93.0, stroke: 92.7, compression: 12.0, displacement_cc: 4951,
     valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'dual', idle: 700, redline: 7400, position: 'front',
     induction: [],
@@ -21,7 +21,7 @@ var SAMPLE_ENGINES = [
     sources: ['https://en.wikipedia.org/wiki/Ford_Coyote_engine'],
     estimated: ['idle', 'compression', 'exhaust'] },
   { id: 'sample-subaru-fa24', make: 'Subaru', model: 'BRZ', years: '2022-', code: 'FA24D',
-    label: 'Subaru BRZ 2.4 · 4 à plat atmosphérique',
+    label: 'Subaru BRZ 2.4 · 4 à plat atmosphérique', labelEn: 'Subaru BRZ 2.4 · naturally aspirated flat-4',
     layoutKey: 'f4', cylinders: 4, bore: 94.0, stroke: 86.0, compression: 12.5, displacement_cc: 2387,
     valvesPerCyl: 4, vvt: true, fuel: 'gasoline', injection: 'dual', idle: 750, redline: 7400, position: 'front',
     induction: [],

@@ -26,7 +26,7 @@ test('build: reference speeds, inertia, size from the rated torque speed, derive
   assert.strictEqual(one({ ...I4, estimated: ['boost_kPa'] }, turbo({ boost_kPa: 80 })).boost_kPa, 80);
   assert.strictEqual(one(I4, { induction: [{ type: 'turbo', count: 2, arrangement: 'sequential', boost_kPa: 90 }] }).arrangement, 'parallel');
   assert.strictEqual(one(I4, { induction: [{ type: 'turbo', count: 1, arrangement: 'twin-scroll', boost_kPa: 90 }] }).arrangement, 'single');
-  assert.throws(() => ES.buildInduction(I4, { induction: [{ type: 'jet' }] }), /inconnu/);
+  assert.throws(() => ES.buildInduction(I4, { induction: [{ type: 'jet' }] }), /unknown type/);
   assert.deepStrictEqual(ES.buildInduction(I4, {}).units, []);
   assert.doesNotThrow(() => JSON.stringify(ES.buildInduction(I4, turbo())));
 });

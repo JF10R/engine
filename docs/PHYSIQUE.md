@@ -1,327 +1,327 @@
-# Physique du noyau (décision du lead, 2026-12-16)
+# Kernel physics (lead decision, 2026-12-16)
 
-Unités SI dans le noyau. `fs` : fréquence d'échantillonnage (48 000 par défaut, 44 100 accepté), `dt = 1/fs`.
-Les valeurs marquées ⚙ sont des départs : les régler pour atteindre les cibles du §15 et noter chaque écart dans le rapport.
-Toutes les constantes vivent dans `ES.K` (`src/core/const.js`).
-Étape 1 : tout sauf le §11. Étape 2 : le §11. L'étape 1 prévoit déjà les nœuds où le §11 se branche.
+SI units inside the kernel. `fs`: sample rate (48 000 default, 44 100 accepted), `dt = 1/fs`.
+Values marked ⚙ are starting points: tune them to meet the targets in §15 and record every deviation in the report.
+All constants live in `ES.K` (`src/core/const.js`).
+Stage 1: everything except §11. Stage 2: §11. Stage 1 already provides the nodes where §11 connects.
 
-## 1. Constantes
+## 1. Constants
 
-`P0 = 101325`, `T0 = 293.15`, `R = 287`. γ : air froid 1,40 ; échappement 1,33 ; cylindre 1,36 (frais) à 1,27 (brûlé), linéaire en fraction brûlée. `cv = R/(γ-1)`, `cp = cv + R`.
-Essence : `q_air = 2.95e6` J par kg d'air pour λ ≤ 1. Diesel : `LHV = 42.8e6` J/kg, `AFRs = 14.5`.
+`P0 = 101325`, `T0 = 293.15`, `R = 287`. γ: cold air 1.40; exhaust 1.33; cylinder 1.36 (fresh) to 1.27 (burned), linear in burned fraction. `cv = R/(γ-1)`, `cp = cv + R`.
+Gasoline: `q_air = 2.95e6` J per kg of air for λ ≤ 1. Diesel: `LHV = 42.8e6` J/kg, `AFRs = 14.5`.
 
-## 2. Orifice : une seule fonction pour toute restriction
+## 2. Orifice: one function for every restriction
 
-Soupapes, papillon, turbine, wastegate, catalyseur, chicanes, entrées et sorties de volume.
-Un orifice relie deux ports. Port = `(a, Z, T)` : `a` pression absolue à débit nul, `Z` variation de pression par kg/s, `T` température.
+Valves, throttle, turbine, wastegate, catalytic converter, baffles, volume inlets and outlets.
+An orifice connects two ports. Port = `(a, Z, T)`: `a` zero-flow absolute pressure, `Z` pressure change per kg/s, `T` temperature.
 
-| Port | a | Z | Après résolution |
+| Port | a | Z | After solving |
 |---|---|---|---|
-| Bout de tuyau | `P0 + 2·p_in` | `c/A` | `p_out = p_in − Z·ṁ` si le débit quitte le tuyau, `p_in + Z·ṁ` s'il y entre |
-| Cylindre | `P` | `dt·γ·R·T/V` | cumule masse et enthalpie, intégrées en fin d'échantillon |
-| Volume isotherme | `P` | `dt·R·T/V` | cumule la masse |
+| Pipe end | `P0 + 2·p_in` | `c/A` | `p_out = p_in − Z·ṁ` if flow leaves the pipe, `p_in + Z·ṁ` if it enters |
+| Cylinder | `P` | `dt·γ·R·T/V` | accumulates mass and enthalpy, integrated at end of sample |
+| Isothermal volume | `P` | `dt·R·T/V` | accumulates mass |
 
-`orifice(a1, Z1, T1, a2, Z2, T2, CdA)` rend `ṁ` signé (1 vers 2). Si `a1 < a2`, échanger les côtés et changer le signe. Si `CdA < 1e-9`, rendre 0. Sinon, côté amont = 1 :
+`orifice(a1, Z1, T1, a2, Z2, T2, CdA)` returns signed `ṁ` (1 to 2). If `a1 < a2`, swap sides and negate the sign. If `CdA < 1e-9`, return 0. Otherwise, upstream side = 1:
 
 ```
 K  = 0.6847·CdA / sqrt(R·T1)          b = 0.528
 u0 = (a2 − b·a1)/(1−b)                u1 = (Z2 + b·Z1)/(1−b)
 A  = 1/K² − Z1² + u1²                 B = 2·(a1·Z1 + u0·u1)          C = u0² − a1²
-ṁ  = −2·C / (B + sqrt(B² − 4·A·C))                    // débit subsonique, loi en ellipse
-si u0 + u1·ṁ < 0 :  ṁ = K·a1 / (1 + K·Z1)             // col sonique
+ṁ  = −2·C / (B + sqrt(B² − 4·A·C))                    // subsonic flow, ellipse law
+if u0 + u1·ṁ < 0:  ṁ = K·a1 / (1 + K·Z1)              // choked (sonic) flow
 ```
-C'est la solution exacte de `(ṁ/K)² = P1² − ((P2 − b·P1)/(1−b))²` avec `P1 = a1 − Z1·ṁ`, `P2 = a2 + Z2·ṁ`. Elle est implicite : aucune oscillation quand les pressions s'égalisent. Ne pas la remplacer par une forme explicite.
+This is the exact solution to `(ṁ/K)² = P1² − ((P2 − b·P1)/(1−b))²` with `P1 = a1 − Z1·ṁ`, `P2 = a2 + Z2·ṁ`. It is implicit: no oscillation when pressures equalize. Do not replace it with an explicit form.
 
-Bruit de turbulence : là où le §13 le demande, multiplier `CdA` par `(1 + n·bruit)` avant l'appel ; le souffle se propage ensuite dans les tuyaux comme le reste.
+Turbulence noise: where §13 requests it, multiply `CdA` by `(1 + n·noise)` before the call; the hiss then propagates through the pipes like everything else.
 
-## 3. Tuyau : guide d'ondes à deux sens
+## 3. Pipe: bidirectional waveguide
 
-Deux lignes à retard (A vers B, B vers A) en ondes de pression relatives à `P0`. `c = sqrt(γ·R·T)`, `Z = c/A`, retard `D = L/c·fs` échantillons, lu en interpolation linéaire, borné à `[1.5, taille−2]`. Tampons dimensionnés pour `c = 330`.
-Débit en un point, de A vers B : `ṁ = (p⁺ − p⁻)/Z`. Pression : `p⁺ + p⁻`.
-Pertes à la lecture : gain `exp(−α·L)`, `α = 0.02 + 0.5·f·M/D` par mètre, `f = 0.03` ⚙, `M` = moyenne sur 20 ms de `|v|/c` dans le tuyau (frottement turbulent : un tuyau qui débite résonne moins) ; passe-bas un pôle `fc = 9000/(1+L)` Hz ⚙.
-Preuve (essai à `α = 0.10` fixe, 4 en ligne, tube droit) : énergie hors ordres d'allumage −9,3 → −24,0 dB avec des primaires à ±1,5 % ; plus grand saut de niveau entre régimes voisins 5,2 → 1,3 dB. Ne couvre pas : la loi en `M` elle-même. Un tuyau absorbant (§10) reçoit ses propres valeurs.
-`T` vient du §12 ; `D` suit sa cible à 0,002 échantillon par échantillon au plus.
-Ordre d'un échantillon : tous les nœuds lisent les ondes entrantes, calculent, écrivent les ondes sortantes ; puis les tuyaux avancent.
+Two delay lines (A to B, B to A) carrying pressure waves relative to `P0`. `c = sqrt(γ·R·T)`, `Z = c/A`, delay `D = L/c·fs` samples, read with linear interpolation, clamped to `[1.5, size−2]`. Buffers sized for `c = 330`.
+Mass flow at a point, A to B: `ṁ = (p⁺ − p⁻)/Z`. Pressure: `p⁺ + p⁻`.
+Read losses: gain `exp(−α·L)`, `α = 0.02 + 0.5·f·M/D` per meter, `f = 0.03` ⚙, `M` = 20 ms moving average of `|v|/c` in the pipe (turbulent friction: a flowing pipe resonates less); one-pole low-pass `fc = 9000/(1+L)` Hz ⚙.
+Evidence (test at fixed `α = 0.10`, inline-4, straight pipe): off-order energy −9.3 → −24.0 dB with ±1.5% primary spread; largest level jump between adjacent rpms 5.2 → 1.3 dB. Does not cover: the `M` law itself. An absorptive pipe (§10) receives its own values.
+`T` comes from §12; `D` tracks its target at most 0.002 sample per sample.
+Per-sample order: all nodes read incoming waves, compute, and write outgoing waves; then pipes advance.
 
-## 4. Nœuds sans perte
+## 4. Lossless nodes
 
-Jonction à N tuyaux, injection `ṁ_ext` facultative : `p_J = (2·Σ p_in,i/Z_i + ṁ_ext) / Σ(1/Z_i)`, puis `p_out,i = p_J − p_in,i`.
-Sert au collecteur, au Y, au X (4 tuyaux), au H (deux jonctions à 3 reliées par un tuyau court) et à tout changement de section (2 tuyaux).
+N-pipe junction, optional external injection `ṁ_ext`: `p_J = (2·Σ p_in,i/Z_i + ṁ_ext) / Σ(1/Z_i)`, then `p_out,i = p_J − p_in,i`.
+Used for the collector, Y, X (4 pipes), H (two 3-pipe junctions joined by a short pipe), and any cross-section change (2 pipes).
 
-Bout ouvert de rayon `r` : `p_out = −ρ_M·LP1(p_in)` avec `fc = c/(2π·r)` et `ρ_M = (1 − M)/(1 + M)`, `M = |ṁ_end|/(ρ·A·c)` lissé sur 20 ms, borné à 0,5 : un bout qui débite réfléchit moins. Débit sortant `ṁ_end = (p_in − p_out)/Z`. Source rayonnée : `S = d(ṁ_end)/dt`.
+Open end of radius `r`: `p_out = −ρ_M·LP1(p_in)` with `fc = c/(2π·r)` and `ρ_M = (1 − M)/(1 + M)`, `M = |ṁ_end|/(ρ·A·c)` smoothed over 20 ms, capped at 0.5: a flowing end reflects less. Outgoing flow `ṁ_end = (p_in − p_out)/Z`. Radiated source: `S = d(ṁ_end)/dt`.
 
-## 5. Volume isotherme
+## 5. Isothermal volume
 
-Plénum, boîte à air, chambres de silencieux, volume de suralimentation. État : masse `m`. `P = m·R·T/V`, `T` imposée (§9, §12). Relié au reste par des orifices seulement ; un tuyau s'y branche par un orifice de `CdA = 0.9·A_tuyau`.
+Plenum, airbox, muffler chambers, charge volume. State: mass `m`. `P = m·R·T/V`, `T` prescribed (§9, §12). Connected to the rest only through orifices; a pipe connects via an orifice of `CdA = 0.9·A_pipe`.
 
-## 6. Cylindre
+## 6. Cylinder
 
-Angle `φ` en degrés de vilebrequin depuis son PMH d'allumage : 0 détente, 180 PMB, 360 PMH de croisement, 540 PMB, 720.
-`V(φ) = Vc + (π·B²/4)·x`, `x = r·(1−cos φ) + l − sqrt(l² − r²·sin² φ)`, `r = S/2`, `Vc = Vd/(CR−1)`. Tables de `V`, `dV/dφ` et des `CdA` de soupapes au pas de 0,25°.
+Angle `φ` in crank degrees from firing TDC: 0 expansion, 180 BDC, 360 overlap TDC, 540 BDC, 720.
+`V(φ) = Vc + (π·B²/4)·x`, `x = r·(1−cos φ) + l − sqrt(l² − r²·sin² φ)`, `r = S/2`, `Vc = Vd/(CR−1)`. Lookup tables for `V`, `dV/dφ`, and valve `CdA` at 0.25° steps.
 
-État : masse `m`, température `T`, masse brûlée `mb`. `P = m·R·T/V`.
+State: mass `m`, temperature `T`, burned mass `mb`. `P = m·R·T/V`.
 
-Soupapes (§2) : échappement entre le cylindre et le bout de son primaire ; admission entre le bout de son conduit et le cylindre.
-`CdA(φ) = Cd·n·min(π·Dv·L(φ), 0.85·π·Dv²/4)`, `L = Lmax·sin(π·x)^1.5` ⚙ sur l'ouverture, `Cd` = 0,62 admission, 0,68 échappement ⚙.
+Valves (§2): exhaust between the cylinder and the end of its primary; intake between the end of its runner and the cylinder.
+`CdA(φ) = Cd·n·min(π·Dv·L(φ), 0.85·π·Dv²/4)`, `L = Lmax·sin(π·x)^1.5` ⚙ across opening, `Cd` = 0.62 intake, 0.68 exhaust ⚙.
 
-Bilan par échantillon :
+Per-sample balance:
 ```
-m·cv·dT = −P·dV + Σ ṁ_in·(cp·T_in − cv·T)·dt − Σ ṁ_out·R·T·dt + dQ_comb − dQ_paroi
+m·cv·dT = −P·dV + Σ ṁ_in·(cp·T_in − cv·T)·dt − Σ ṁ_out·R·T·dt + dQ_comb − dQ_wall
 dm = Σ ṁ_in·dt − Σ ṁ_out·dt
 ```
-Gaz qui rentre par l'échappement : brûlé, à la température du port (moyenne glissante 20 ms de ce qui sort).
-Gaz refoulé dans l'admission : mis dans un « sac » par cylindre (masse, part brûlée) ; l'admission le reprend en premier, à la température de l'air d'admission. C'est ce qui donne le ralenti irrégulier des grosses cames.
+Backflow from exhaust: burned gas, at the port temperature (20 ms moving average of outgoing exhaust).
+Backflow into intake: stored in a per-cylinder "bag" (mass, burned fraction); the intake draws it back first, at intake air temperature. This produces the rough idle of aggressive cams.
 
-Paroi : `h = Cw·3.26·B^−0.2·(P/1000)^0.8·T^−0.55·w^0.8`, `w = 2.28·(2·S·N/60) + 3` m/s, surface `π·B²/2 + π·B·x`, `T_paroi = 450`, `Cw = 1` ⚙. `h` peut n'être recalculé que tous les 4 échantillons.
+Wall heat transfer: `h = Cw·3.26·B^−0.2·(P/1000)^0.8·T^−0.55·w^0.8`, `w = 2.28·(2·S·N/60) + 3` m/s, area `π·B²/2 + π·B·x`, `T_wall = 450`, `Cw = 1` ⚙. `h` may be recomputed every 4 samples.
 
-Combustion, décidée à la fermeture de l'admission pour le cycle qui vient :
-- `m_air = m − mb`, résidus `xr = mb/m`, charge `load = m_air/(ρ0·Vd)` avec `ρ0 = P0/(R·T0)`.
-- Essence : `Q = η·m_air·q_air·min(1, 1/λ)`. Diesel : `m_f = pédale·m_air/(1.25·AFRs)`, `Q = η·m_f·LHV`.
-- `η = 0.93 ⚙ · (1 − 0.5·smoothstep(0.25, 0.50, xr))`, raté complet avec probabilité `smoothstep(0.38, 0.55, xr)` ⚙ : un moteur réel tient le ralenti avec 20 à 30 % de résidus.
-- Durée `Δθ = 42°·(1 + 2.2·xr)·(0.8 + 0.2·N/3000)·(1 + 0.3·(1−min(load,1)))` ⚙, bornée à [30, 110].
-- Wiebe `x(θ) = 1 − exp(−5·((θ−θ0)/Δθ)³)`, `θ0 = CA50 − 0.517·Δθ`. `CA50` vient du §8.
-- Dispersion cycle à cycle, `v = clamp(0.08 + 2·xr + 0.25·(1−load), 0, 1.5)` ⚙ : `CA50 += 5°·v·g`, `Δθ ×= 1 + 0.12·v·g`, `η ×= 1 + 0.03·v·g`, `g` gaussiennes indépendantes.
-- Diesel : deux Wiebe, part prémélangée `0.4 − 0.2·pédale` sur 6°, le reste sur 45°, début à −4°.
-- `dQ_comb = Q·dx`. `mb` suit `x` jusqu'à `m` (tout est brûlé en fin de combustion). Sans carburant : pas de `dQ`, `mb` inchangé.
+Combustion, decided at intake valve closing for the upcoming cycle:
+- `m_air = m − mb`, residuals `xr = mb/m`, load `load = m_air/(ρ0·Vd)` with `ρ0 = P0/(R·T0)`.
+- Gasoline: `Q = η·m_air·q_air·min(1, 1/λ)`. Diesel: `m_f = pedal·m_air/(1.25·AFRs)`, `Q = η·m_f·LHV`.
+- `η = 0.93 ⚙ · (1 − 0.5·smoothstep(0.25, 0.50, xr))`, full misfire with probability `smoothstep(0.38, 0.55, xr)` ⚙: a real engine holds idle with 20 to 30% residuals.
+- Duration `Δθ = 42°·(1 + 2.2·xr)·(0.8 + 0.2·N/3000)·(1 + 0.3·(1−min(load,1)))` ⚙, clamped to [30, 110].
+- Wiebe `x(θ) = 1 − exp(−5·((θ−θ0)/Δθ)³)`, `θ0 = CA50 − 0.517·Δθ`. `CA50` comes from §8.
+- Cycle-to-cycle variation, `v = clamp(0.08 + 2·xr + 0.25·(1−load), 0, 1.5)` ⚙: `CA50 += 5°·v·g`, `Δθ ×= 1 + 0.12·v·g`, `η ×= 1 + 0.03·v·g`, independent Gaussian `g`.
+- Diesel: dual Wiebe, premixed fraction `0.4 − 0.2·pedal` over 6°, remainder over 45°, start at −4°.
+- `dQ_comb = Q·dx`. `mb` tracks `x` up to `m` (everything is burned at end of combustion). Without fuel: no `dQ`, `mb` unchanged.
 
-Couple indiqué du cylindre : `(P − P0)·dV/dθ` par radian.
+Cylinder indicated torque: `(P − P0)·dV/dθ` per radian.
 
-## 7. Vilebrequin et charge
+## 7. Crankshaft and load
 
-`J·dω/dt = Σ couple indiqué − couple de frottement − couple de charge + démarreur`.
-Frottement : `fmep = 1.0 + 0.0244·Sp + 0.00243·Sp²` bar ⚙, `Sp = 2·course·N/60` (vitesse moyenne de piston, m/s) ; couple `fmep·Vd_total/(4π)`. Égale l'ancienne loi en `N` pour une course de 86 mm. Au régime de puissance, tout le catalogue tourne à 19–24 m/s ; la loi en `N` donnait 5,6 bar à la R1 (PME constructeur 13,2).
-  Terme constant 1,0 (0,4 au départ) : relevé à l'étape 1 pour porter la MAP de ralenti vers la plage du §15 et tenir la porte 2.
-`J = 0.06 + 0.04·Vd_litres` kg·m² ⚙.
-Charges : `neutral` rien ; `hold` frein de banc régulé en vitesse (peut aussi entraîner le moteur), régime moyen à ±1 % de la consigne ; `gear` inertie ajoutée 2,5 / 5 / 9 kg·m² ⚙ pour 2e / 3e / 4e, plus un couple en `ω²` qui équilibre le couple nominal vers le régime maxi.
-Démarreur : `90·max(0, 1 − N/400)` N·m ⚙ quand `engineOn` passe à vrai et tant que `N < 500`, 3 s au plus. Sous 150 tr/min sans démarreur : calé.
+`J·dω/dt = Σ indicated torque − friction torque − load torque + starter`.
+Friction: `fmep = 1.0 + 0.0244·Sp + 0.00243·Sp²` bar ⚙, `Sp = 2·stroke·N/60` (mean piston speed, m/s); torque `fmep·Vd_total/(4π)`. Matches the old `N`-based law at 86 mm stroke. At rated power rpm, the entire catalog runs at 19–24 m/s; the old `N` law gave 5.6 bar on the R1 (rated BMEP 13.2).
+  Constant term 1.0 (originally 0.4): raised in stage 1 to bring idle MAP into the §15 range and pass gate 2.
+`J = 0.06 + 0.04·Vd_liters` kg·m² ⚙.
+Loads: `neutral` none; `hold` speed-controlled dyno brake (can also motor the engine), mean rpm within ±1% of setpoint; `gear` added inertia 2.5 / 5 / 9 kg·m² ⚙ for 2nd / 3rd / 4th, plus an `ω²` torque that balances rated torque near redline.
+Starter: `90·max(0, 1 − N/400)` N·m ⚙ when `engineOn` becomes true while `N < 500`, 3 s at most. Below 150 rpm without starter: stalled.
 
-## 8. Calculateur
+## 8. ECU
 
-- Papillon : `CdA = CdA_ralenti + pédale^1.5·(CdA_plein − CdA_ralenti)`, `CdA_plein = 0.85·π·D_th²/4`. Diesel : toujours plein, le régulateur de ralenti dose le carburant.
-- Ralenti : PI sur `CdA_ralenti` quand `pédale < 0.02`, borné à [0,2 %, 8 %] de `CdA_plein`. Tenue : moyenne à ±40 tr/min pour une came douce.
-  Cascade régime → MAP de consigne → papillon ; l'intégrateur de MAP part de 28 kPa ⚙. À 35 kPa, 25 moteurs du catalogue restaient 15 à 25 % au-dessus de leur ralenti après 4,5 s (mesuré 2026-12-16, nouvelle loi de dilution).
-- λ essence : 0,88 si `pédale > 0.8` ou suralimentation > 20 kPa, sinon 1.
-- `CA50 = 8° − tune.ignition.advance + 0.06°/kPa·max(0, MAP − 110 kPa)` ; 14° au ralenti.
-- Coupure au régime maxi : tout coupé au-dessus de `redline`, repris sous `redline − 120` ⚙.
-- Coupure en décélération : `pédale < 0.02` et `N > ralenti + 600` ; reprise sous `ralenti + 250`.
-- Pétarades (`tune.ignition.pops`) : en décélération au-dessus de `ralenti + 900`, pas de coupure ; papillon tenu à 6 % ; chaque cycle brûle avec probabilité 0,35, `CA50 = 60° + 40°·hasard`, λ 0,8.
-- Calage variable (`spec.vvt`) : `w = clamp((MAP − 45 kPa)/40 kPa, 0, 1)`. À `w = 0` les déphaseurs ramènent le croisement à 10° ⚙ : décalage total `clamp(croisement − 10°, 0, 70°)·(1−w)`, 4/7 sur l'admission (retard), 3/7 sur l'échappement (avance).
-- Air en décélération : pendant la coupure, le papillon tient le collecteur à 22 kPa ⚙ (PI sur log `CdA`, gains du ralenti ; pas en papillons individuels, faute de MAP utilisable).
-  Mesuré (4 en ligne, 3000 tr/min, porte 3b) : marge 0,9 dB(A) à 22 kPa, 0,7 à 25, 0,0 à 28, −0,5 à 30 ; sans papillon (11 kPa) −0,9.
-- `engineOn` faux : carburant coupé, papillon fermé.
+- Throttle: `CdA = CdA_idle + pedal^1.5·(CdA_full − CdA_idle)`, `CdA_full = 0.85·π·D_th²/4`. Diesel: always wide open, the idle controller meters fuel.
+- Idle: PI on `CdA_idle` when `pedal < 0.02`, clamped to [0.2%, 8%] of `CdA_full`. Accuracy: mean within ±40 rpm for a mild cam.
+  Cascade rpm → target MAP → throttle; the MAP integrator starts at 28 kPa ⚙. At 35 kPa, 25 catalog engines remained 15 to 25% above idle after 4.5 s (measured 2026-12-16, new dilution law).
+- Gasoline λ: 0.88 if `pedal > 0.8` or boost > 20 kPa, otherwise 1.
+- `CA50 = 8° − tune.ignition.advance + 0.06°/kPa·max(0, MAP − 110 kPa)`; 14° at idle.
+- Rev limiter: full cut above `redline`, resumes below `redline − 120` ⚙.
+- Deceleration fuel cut: `pedal < 0.02` and `N > idle + 600`; resumes below `idle + 250`.
+- Overrun pops (`tune.ignition.pops`): on overrun above `idle + 900`, no cut; throttle held at 6%; each cycle fires with probability 0.35, `CA50 = 60° + 40°·rand`, λ 0.8.
+- Variable valve timing (`spec.vvt`): `w = clamp((MAP − 45 kPa)/40 kPa, 0, 1)`. At `w = 0`, phasers reduce overlap back to 10° ⚙: total shift `clamp(overlap − 10°, 0, 70°)·(1−w)`, 4/7 on intake (retard), 3/7 on exhaust (advance).
+- Deceleration air: during fuel cut, the throttle holds the manifold at 22 kPa ⚙ (PI on log `CdA`, idle gains; not used on individual throttles, which lack a usable MAP).
+  Measured (inline-4, 3000 rpm, gate 3b): margin 0.9 dB(A) at 22 kPa, 0.7 at 25, 0.0 at 28, −0.5 at 30; unthrottled (11 kPa) −0.9.
+- `engineOn` false: fuel cut, throttle closed.
 
-## 9. Admission
+## 9. Intake
 
-Température de l'air : `T0` (§11 la modifie).
-`stock` : bout ouvert rayonnant, puis tuyau de prise d'air, boîte à air, tuyau, papillon (orifice), plénum (chambre, ci-dessous), conduits (tuyaux), soupapes.
-Boîte à air : chambre d'expansion en guide d'onde (§10), tuyau de 0,30 m dont la section donne le volume de la boîte ; filtre : orifice, gain 0,8 et passe-bas 2,5 kHz par traversée ⚙. Cibles à pleine charge, 60 % du régime maxi : papillons individuels 8 à 30 dB au-dessus de l'admission d'origine (26,5 mesurés), et pas plus de 5 dB au-dessus du tube droit (6,6 mesurés : hors cible, porte 4d ; 24,2 et 4,3 avant la loi du papillon en conduit, ci-dessous).
-Le répartiteur suit la règle du §10 : chambre en guide d'onde (longueur = entraxe × cylindres d'un banc, entraxe `1.1·alésage` ⚙, section = volume / longueur), papillon à un bout, bout opposé fermé. Chaque conduit s'y raccorde à la place de son cylindre par une jonction sans perte, sans orifice. MAP = moyenne des pressions de jonction.
-Raison : la soupape prend en amont la pression statique du bout de conduit (`sim.js`, port linéaire `P0 + 2·p_in`), sans ½ρu². Avec la jonction, la soupape voit la pression du répartiteur, soit à peu près la pression totale d'un vrai conduit. Un orifice de Bernoulli lui retirerait en plus une hauteur dynamique entière (1/Cd²) ; c'est ce qui faisait sous-remplir le modèle localisé en haut. La perte réelle du pavillon, environ 0,05 hauteur, est négligée.
-Mesuré (2026-12-16), couple pleine charge à 6000 tr/min, 4 en ligne, en fonction des hauteurs retirées : 1,23 → 172,8 N·m (localisé, Cd 0,9) ; 1,0 → 176,8 (localisé, Cd 1) ; 1,11 → 176,9 (chambre et orifice Cd 0,95) ; 0 → 199,7 (chambre seule).
-`open` : bout ouvert rayonnant, tuyau de 0,3 m, papillon, plénum, conduits. Avec papillons par cylindre, seule la boîte part : jamais de plénum à papillon unique.
-`itb` : par cylindre, bout ouvert rayonnant, cornet de 0,12 m, papillon (orifice entre deux tuyaux), conduit de 0,15 m, soupape. Pas de plénum ; `MAP` = moyenne des pressions de conduit.
-Papillons par cylindre (`spec.throttles: 'individual'`, admissions `stock` et `open`) : la sortie du tuyau se répartit sans perte entre les conduits ; chaque conduit est coupé par son papillon à 35 % ⚙ de sa longueur depuis la boîte, diamètre du conduit. Pas de plénum ; `MAP` comme `itb`.
-Suralimenté : prise d'air → compresseur → volume de suralimentation → filtre → boîte → tuyau → papillons. En `open` : tuyau ouvert → compresseur → volume → orifice `0.85·A_tuyau` → tuyau → papillons. Roots ou vis : un papillon unique devant le compresseur, donc plénum.
-Loi du papillon en conduit : entre deux tuyaux de même section (papillons par cylindre, `itb`), `CdA_plein = 3·A_conduit` ⚙, soit 1/9 ≈ 0,11 hauteur dynamique retirée, l'ordre d'une plaque vue de chant. Raison : ce papillon ne débouche pas dans une chambre, rien ne justifie d'y perdre plus d'une hauteur dynamique. Le papillon unique devant un plénum garde `0.85·A_papillon` : le jet s'y détend de toute façon. `itb` derrière un compresseur (volume → conduit) le garde aussi.
-Les bornes de ralenti restent des fractions d'un corps de papillon d'origine, comptées sur les papillons à `0.85·A` puis ramenées à l'aire pleine réelle : la loi ne change pas l'air de ralenti, ni au changement d'admission moteur tournant.
-Mesuré (2026-12-16), pleine charge, papillons par cylindre contre plénum (plafond de croisement coupé) : R1 13500 tr/min +7,7 %, H2 11000 +1,5 %, S54 +4,9 % ; Panigale 10750 −15,8 % : ni le papillon (0,7 %) ni la boîte (`open` pareil), cause non isolée. Détail : `docs/rapports/noyau-papillons.md`.
+Air temperature: `T0` (§11 modifies it).
+`stock`: radiating open end, then snorkel pipe, airbox, duct pipe, throttle (orifice), plenum (chamber, below), runners (pipes), valves.
+Airbox: waveguide expansion chamber (§10), 0.30 m pipe whose cross-section gives the airbox volume; filter: orifice, gain 0.8 and 2.5 kHz low-pass per pass ⚙. Full-load targets at 60% redline: ITBs 8 to 30 dB above stock intake (26.5 measured), and at most 5 dB above straight pipe (6.6 measured: out of target, gate 4d; 24.2 and 4.3 before the in-runner throttle law below).
+The plenum follows the §10 rule: waveguide chamber (length = bore spacing × cylinders per bank, spacing `1.1·bore` ⚙, area = volume / length), throttle at one end, opposite end closed. Each runner joins at its cylinder position via a lossless junction, with no orifice. MAP = average of junction pressures.
+Rationale: the valve sees the static pressure at the runner end (`sim.js`, linear port `P0 + 2·p_in`), without ½ρu². With a lossless junction, the valve sees plenum pressure, roughly the total pressure of a real runner. A Bernoulli orifice would remove an extra full dynamic head (1/Cd²), which starved the lumped model at high rpm. Real bellmouth loss (~0.05 dynamic head) is neglected.
+Measured (2026-12-16), full-load torque at 6000 rpm, inline-4, vs dynamic heads removed: 1.23 → 172.8 N·m (lumped, Cd 0.9); 1.0 → 176.8 (lumped, Cd 1); 1.11 → 176.9 (chamber + orifice Cd 0.95); 0 → 199.7 (chamber only).
+`open`: radiating open end, 0.3 m pipe, throttle, plenum, runners. With individual throttles, only the airbox is removed: never a single-throttle plenum.
+`itb`: per cylinder, radiating open end, 0.12 m trumpet, throttle (orifice between two pipes), 0.15 m runner, valve. No plenum; `MAP` = average of runner pressures.
+Individual throttles (`spec.throttles: 'individual'`, `stock` and `open` intakes): the duct outlet splits losslessly among the runners; each runner is split by its throttle at 35% ⚙ of its length from the airbox, at runner diameter. No plenum; `MAP` as in `itb`.
+Forced induction: snorkel → compressor → charge volume → filter → airbox → duct → throttles. In `open`: open pipe → compressor → volume → orifice `0.85·A_pipe` → duct → throttles. Roots or twin-screw: single throttle ahead of the blower, hence plenum.
+In-runner throttle law: between two equal-section pipes (individual throttles, `itb`), `CdA_full = 3·A_runner` ⚙, i.e. 1/9 ≈ 0.11 dynamic head lost, on the order of an edge-on butterfly plate. Rationale: this throttle does not discharge into a chamber, so there is no reason to lose more than a dynamic head. A single throttle ahead of a plenum keeps `0.85·A_throttle`, since the jet expands there anyway. `itb` downstream of a blower (volume → runner) keeps it too.
+Idle bounds remain fractions of a stock throttle body, computed on `0.85·A` throttles and scaled to actual full area: the law does not alter idle air or cause a jump when switching intakes while running.
+Measured (2026-12-16), full load, individual throttles vs plenum (overlap cap off): R1 13500 rpm +7.7%, H2 11000 +1.5%, S54 +4.9%; Panigale 10750 −15.8%: neither the throttle (0.7%) nor the airbox (`open` identical), root cause not isolated. Details: `docs/rapports/noyau-papillons.md`.
 
-## 10. Échappement : une chaîne d'éléments
+## 10. Exhaust: a chain of elements
 
 `cfg.exhaust = { groups, branches, merge, tail, tips }`.
-- `groups` : listes de cylindres qui partagent un collecteur. Un tuyau primaire par cylindre, puis une jonction, puis le tuyau de collecteur.
-- `branches[g]` : éléments après le collecteur du groupe `g`, avant la réunion.
-- `merge` : `none` (chaque branche garde sa ligne et sa sortie), `y` (jonction vers une ligne commune), `x` ou `h` (§4, les lignes restent séparées).
-- `tail` : éléments après la réunion, jusqu'à `{ t: 'tip' }` (bout ouvert). Avec `merge` `none`, `x` ou `h`, chaque branche reçoit sa copie de `tail`.
+- `groups`: lists of cylinders sharing a collector. One primary pipe per cylinder, then a junction, then the collector pipe.
+- `branches[g]`: elements after group `g`'s collector, before the merge.
+- `merge`: `none` (each branch keeps its own line and tip), `y` (junction into a single shared line), `x` or `h` (§4, lines stay separate).
+- `tail`: elements after the merge, ending at `{ t: 'tip' }` (open end). With `merge` `none`, `x`, or `h`, each branch gets its own copy of `tail`.
 
-| Élément | Réalisation |
+| Element | Realization |
 |---|---|
-| `pipe` `{len, dia}` | tuyau |
-| `cat` `{flow}` | orifice `CdA = flow·A` entre deux tuyaux ; le tuyau aval perd 1,5 dB et passe-bas 3 kHz ⚙ |
-| `resonator` | chambre d'expansion : tuyau de 0,35 m et de diamètre 2,2 fois la ligne (les deux changements de section sont des jonctions) |
-| `muffler` `chambered` | 2 chambres d'expansion en guide d'onde : tuyaux de diamètre `3.4·d`, longs de 0,45 et 0,28 m × `clamp((Vd/2 L)^(1/3), 0.8, 1.5)`, gain 0,88 et passe-bas 3,5 kHz par traversée ; entre elles un tube de 0,10 m au diamètre de la ligne ⚙ |
-| `muffler` `absorptive` | tuyau de 0,5 m, gain 0,8 et passe-bas 2,5 kHz par traversée ⚙ |
-| `turbine` (§11) | orifice, avec la wastegate en parallèle |
-| `tip` | bout ouvert, source rayonnée |
+| `pipe` `{len, dia}` | waveguide pipe |
+| `cat` `{flow}` | orifice `CdA = flow·A` between two pipes; downstream pipe loses 1.5 dB and 3 kHz low-pass ⚙ |
+| `resonator` | expansion chamber: 0.35 m pipe with diameter 2.2× the line (both area changes are junctions) |
+| `muffler` `chambered` | 2 waveguide expansion chambers: diameter `3.4·d`, lengths 0.45 and 0.28 m × `clamp((Vd/2 L)^(1/3), 0.8, 1.5)`, gain 0.88 and 3.5 kHz low-pass per pass; between them a 0.10 m pipe at line diameter ⚙ |
+| `muffler` `absorptive` | 0.5 m pipe, gain 0.8 and 2.5 kHz low-pass per pass ⚙ |
+| `turbine` (§11) | orifice, with wastegate in parallel |
+| `tip` | open end, radiated source |
 
-Règle (2026-12-16) : aucun volume localisé sur un chemin qui rayonne. Un volume isotherme est un passe-bas sans plancher : la ligne d'origine mesurée sortait 52 dB sous le tube droit et perdait 17 dB de 2000 à 6000 tr/min. Une chambre d'expansion a une atténuation bornée (15 dB au plus pour ce rapport de sections) et garde aux basses fréquences le passe-bas chambre + tuyau de sortie.
-Preuve : calcul par matrices de transfert, harmoniques d'allumage de 800 à 7000 tr/min : volumes −36 à −61 dB, chambres −20 à −30 dB sans pente avec le régime. Ne couvre pas : l'écoulement moyen, les ondes non planes.
-Cibles, en dB(A) (l'oreille entend mal le grave du ralenti, un niveau brut ne classe pas les sons) : ligne d'origine 12 à 32 dB(A) sous le tube droit à 30, 60 et 85 % du régime maxi ; elle gagne au moins 4 dB(A) entre 30 et 85 % à pleine charge. Mesuré (4 en ligne, souffle du papillon à 0,01) : 27, 27 et 27 dB(A) sous le tube droit, +10 dB(A) entre 30 et 85 %. À `2.6·d` et gain 0,93 : 20 et 24 dB(A), +6 : non retenu. La résistance linéaire en série est abandonnée.
+Rule (2026-12-16): no lumped volume on a radiating path. An isothermal volume is an unbounded low-pass filter: the measured stock line sat 52 dB below straight pipe and lost 17 dB from 2000 to 6000 rpm. An expansion chamber has bounded attenuation (at most 15 dB for this area ratio) while preserving the low-frequency chamber + tailpipe low-pass behavior.
+Evidence: transfer-matrix calculation, firing harmonics from 800 to 7000 rpm: volumes −36 to −61 dB, chambers −20 to −30 dB with no rpm slope. Does not cover: mean flow, non-planar waves.
+Targets, in dB(A) (the ear is insensitive to idle lows, unweighted level does not rank loudness): stock line 12 to 32 dB(A) below straight pipe at 30, 60, and 85% redline; gains at least 4 dB(A) between 30 and 85% at full load. Measured (inline-4, throttle hiss at 0.01): 27, 27, and 27 dB(A) below straight pipe, +10 dB(A) from 30 to 85%. At `2.6·d` and gain 0.93: 20 and 24 dB(A), +6: rejected. Series linear resistance is abandoned.
 
-Stock contre straight pipe : deux chaînes différentes sur le même moteur. `sim.reconfigure` ne reconstruit que ce qui a changé quand c'est possible.
+Stock vs straight pipe: two different chains on the same engine. `sim.reconfigure` rebuilds only what changed whenever possible.
 
-## 11. Suralimentation (étape 2)
+## 11. Forced induction (stage 2)
 
-Volume de suralimentation isotherme entre le compresseur et le papillon ; échangeur : `T = T0 + 0.3·(T_sortie − T0)`.
-Exception à la règle du §10 : ce volume reste localisé. L'échangeur est un faisceau de petits tubes très amorti, et un vrai turbo étouffe les pulsations d'admission.
-Pression de consigne : celle du réglage si l'utilisateur en donne une ; sinon celle du catalogue ; sinon, si `boost_kPa` figure dans `spec.estimated`, déduite du couple constructeur : `PR = clamp(1.08·PME_nominale/12.5 bar, 1.2, 3.5)` ⚙, consigne `(PR − 1)·P0`. La consigne résolue est bornée à 250 kPa et à ce que le compresseur tient à débit nul (`PR_max` à la butée d'arbre) ; la page affiche la valeur résolue (`cfg.induction`), pas la valeur demandée. Un petit turbo qui ne tient pas sa consigne en haut, c'est voulu.
-`arrangement` : `twin-scroll` se simule comme `single`, `sequential` comme `parallel`.
+Isothermal charge volume between compressor and throttle; intercooler: `T = T0 + 0.3·(T_out − T0)`.
+Exception to the §10 rule: this volume remains lumped. An intercooler is a heavily damped bundle of small tubes, and a real turbo damps intake pulsations.
+Target boost: the tuning value if supplied by the user; else the catalog value; else, if `boost_kPa` is in `spec.estimated`, derived from rated torque: `PR = clamp(1.08·BMEP_rated/12.5 bar, 1.2, 3.5)` ⚙, target `(PR − 1)·P0`. The resolved target is capped at 250 kPa and at what the compressor can hold at zero flow (`PR_max` at the shaft cap); the page displays the resolved value (`cfg.induction`), not the requested one. A small turbo falling off target at high rpm is intentional.
+`arrangement`: `twin-scroll` is simulated as `single`, `sequential` as `parallel`.
 
-Turbo, un état par turbo : vitesse d'arbre `ωt`.
-- Turbine : orifice de section `A_t` dans la ligne ; wastegate en parallèle (`A_wg`), part du débit dans la turbine `A_t/(A_t + A_wg)`.
-- Puissance de turbine `P_t = 0.65·ṁ_t·cp·T_amont·(1 − (P_aval/P_amont)^0.248)`, calculée à chaque échantillon : elle capte les bouffées.
-- Compresseur : `PR_max(ωt) = 1 + (PR_ref − 1)·(ωt/ω_ref)²`, `ṁ_c = ṁ_ref·(ωt/ω_ref)·sqrt(max(0, 1 − ((PR − 1)/(PR_max − 1))²))`. Puissance `P_c = ṁ_c·cp·T0·(PR^0.286 − 1)/0.7`.
-- Arbre : `J_t·ωt·dωt/dt = P_t − P_c − frottement`. `J_t` de 1,2e-5 (petit) à 6e-5 kg·m² (gros) selon `size` ⚙.
-- Références ⚙ (Garrett annonce 165 000 tr/min maxi pour un G25-660, 118 000 pour un GTX4294R) : `PR_ref = 2.5` à `N_ref = (185 − 85·size)·1000 tr/min`, arbre borné à `1.30·N_ref` ⚙ (`PR_max` 3,54).
-- Débit nominal `ṁ_nom = (P0 + consigne)/(R·320 K)·Vd·N_maxi/120·0.9`, partagé entre les turbos. `ṁ_ref = (1.4 + 0.8·size)·ṁ_nom/count` : un petit turbo s'étouffe en haut.
-- `A_t` : section pour laquelle, wastegate fermée et gaz à 1100 K, la turbine équilibre le compresseur à la consigne dès la fraction `x = 0.18 + 0.6·size` du débit nominal. Un petit turbo charge tôt et bouche l'échappement ; un gros charge tard. Lot 2 : `x` multiplié par `atK` 0,65 (essence) ou `atKD` 0,52 (diesel) ⚙ : au `x` seul la pression au régime de couple restait loin de la consigne (GTI 39 kPa pour 93). Wastegate : PI suivi d'un retard d'actionneur `wgTau` 10 ms ⚙ (sans lui l'orifice modulé faisait du bruit, 9j). Consigne diesel estimée sur `bmepRefD` 10,2 bar ⚙. Roots et vis : soupape de décharge sortie → entrée, même PI et même retard sur la pression de sortie, pleine ouverture = débit balayé au régime maxi à la consigne. Mesures : `docs/rapports/noyau-pression.md`.
-- `size` absent (catalogue) : `size = clamp((régime de couple maxi/N_maxi − 0.18)/0.6, 0, 1)`, pour que la pression arrive où le constructeur place son couple. `cfg.induction` porte les valeurs résolues (`size`, `boost_kPa`).
-- Wastegate : PI sur l'écart à `boost_kPa × rampe(pédale)`, rampe 0 à `0.4` et pleine à `0.9` ⚙ (`reqLo`, `reqHi`) : le calculateur ne demande la pression qu'en charge. Sans elle, l'arbre tournait déjà à 1150 Hz à mi-pédale (9d) ; avec, 665 → 1207 Hz.
-- Biturbo parallèle : un turbo par banc (V, à plat) ou par moitié des cylindres (en ligne) ; les turbines sont avant la réunion des lignes ; les deux compresseurs alimentent le même volume ; les deux turbos diffèrent de ±2 %.
-- Turbo simple sur un V : les bancs se rejoignent (Y) avant la turbine.
-- Soupape de décharge au lever de pied : `recirc` vers le tuyau d'admission, `atmo` vers l'air libre (source rayonnée propre, bruit de jet), `none` rien. Orifice de `0.25·A_papillon` ⚙, ouverture en 10 ms ⚙ ; `atmo` : tuyau de 5 cm ⚙ et bruit de turbulence `n = 0.015` ⚙ (à 0,3 l'évent de la GTI dépassait la pleine charge de 22 dB(A), 9m ; au-delà de ~0,03 le niveau sature). Mesuré (9e, I4 5000 tr/min, micro avant, 1,5 à 9 kHz) : `atmo` +28,5 dB sur `recirc`, +15,4 dB sur `none`.
-- Sifflement : deux sinus à accumulateur de phase injectés dans le tuyau d'admission : passage des pales `Npales·ωt/2π` (`Npales = 6` ⚙), plein sous 8 kHz et nul à 16 kHz (rien ne se replie) ; vitesse d'arbre `ωt/2π` (1 à 3 kHz en charge). Niveaux ⚙ non mesurés, réglés sur 9l/9m : raie d'arbre `wS·m_ref·(PR − 1)`, `wS = 0.0022` ; pales `wB·m_ref·(PR − 1)·(ωt/ω_ref)²`, `wB = 0.0065` (le facteur de vitesse les éteint au ralenti) ; souffle `wH = 0.0014`. Marges serrées (~1 dB) entre 9d (raie visible à 3000 tr/min, 35 kPa) et 9m (GTI chase ≤ −18 dB). Sans soupape, la raie d'arbre reste à débit nul (pas de modèle de pompage). Souffle large bande lié à `ṁ_c·(ωt/ω_ref)²` (vitesse en bout de pale), centré entre 2 et 5 kHz (passe-bande, deux pôles à 3,5 kHz ⚙). Lié à `ṁ_c` seul, la Golf GTI avait −6,5 dB de 4 à 10 kHz au ralenti, micro avant (porte 3c : −15) ; avec `(ωt/ω_ref)²` : −22,1 au ralenti, −18,7 au lever de pied. Rien n'est verrouillé au vilebrequin.
-- Côté échappement, la turbine est un orifice dans la ligne : elle étouffe les bouffées. À débit d'air égal, un moteur turbo sort moins fort et moins rauque qu'un atmosphérique : cela doit venir du réseau, pas d'un filtre ajouté.
+Turbocharger, one state per turbo: shaft speed `ωt`.
+- Turbine: orifice of area `A_t` in the exhaust line; wastegate in parallel (`A_wg`), flow fraction through turbine `A_t/(A_t + A_wg)`.
+- Turbine power `P_t = 0.65·ṁ_t·cp·T_up·(1 − (P_down/P_up)^0.248)`, computed every sample: captures exhaust pulses.
+- Compressor: `PR_max(ωt) = 1 + (PR_ref − 1)·(ωt/ω_ref)²`, `ṁ_c = ṁ_ref·(ωt/ω_ref)·sqrt(max(0, 1 − ((PR − 1)/(PR_max − 1))²))`. Power `P_c = ṁ_c·cp·T0·(PR^0.286 − 1)/0.7`.
+- Shaft: `J_t·ωt·dωt/dt = P_t − P_c − friction`. `J_t` from 1.2e-5 (small) to 6e-5 kg·m² (large) by `size` ⚙.
+- References ⚙ (Garrett rates a G25-660 at 165 000 rpm max, a GTX4294R at 118 000): `PR_ref = 2.5` at `N_ref = (185 − 85·size)·1000 rpm`, shaft capped at `1.30·N_ref` ⚙ (`PR_max` 3.54).
+- Nominal flow `ṁ_nom = (P0 + target)/(R·320 K)·Vd·N_max/120·0.9`, split across turbos. `ṁ_ref = (1.4 + 0.8·size)·ṁ_nom/count`: a small turbo chokes at high rpm.
+- `A_t`: area at which, with wastegate closed and gas at 1100 K, the turbine balances the compressor at target boost from fraction `x = 0.18 + 0.6·size` of nominal flow. A small turbo spools early and restricts exhaust; a large one spools late. Batch 2: `x` multiplied by `atK` 0.65 (gasoline) or `atKD` 0.52 (diesel) ⚙: at bare `x`, boost at torque peak stayed well short of target (GTI 39 kPa for 93). Wastegate: PI followed by actuator lag `wgTau` 10 ms ⚙ (without it the modulated orifice created noise, 9j). Diesel estimated target uses `bmepRefD` 10.2 bar ⚙. Roots and twin-screw: outlet-to-inlet relief valve, same PI and lag on outlet pressure, full opening = swept flow at redline at target boost. Measurements: `docs/rapports/noyau-pression.md`.
+- Absent `size` (catalog): `size = clamp((torque_rpm/N_max − 0.18)/0.6, 0, 1)`, so boost arrives where the manufacturer places peak torque. `cfg.induction` carries resolved values (`size`, `boost_kPa`).
+- Wastegate: PI on error to `boost_kPa × ramp(pedal)`, ramp 0 at `0.4` and full at `0.9` ⚙ (`reqLo`, `reqHi`): the ECU requests boost only under load. Without it, the shaft already spun at 1150 Hz at half pedal (9d); with it, 665 → 1207 Hz.
+- Parallel twin-turbo: one turbo per bank (V, flat) or per half of the cylinders (inline); turbines sit before line merges; both compressors feed the same charge volume; the two turbos differ by ±2%.
+- Single turbo on a V: banks join (Y) before the turbine.
+- Blow-off valve on lift-off: `recirc` back to intake duct, `atmo` to open air (its own radiated source, jet noise), `none` nothing. Orifice `0.25·A_throttle` ⚙, opening in 10 ms ⚙; `atmo`: 5 cm pipe ⚙ and turbulence noise `n = 0.015` ⚙ (at 0.3 the GTI vent exceeded full load by 22 dB(A), 9m; above ~0.03 level saturates). Measured (9e, I4 5000 rpm, front mic, 1.5 to 9 kHz): `atmo` +28.5 dB over `recirc`, +15.4 dB over `none`.
+- Whistle: two phase-accumulator sines injected into the intake pipe: blade-pass `N_blades·ωt/2π` (`N_blades = 6` ⚙), full under 8 kHz and zero at 16 kHz (no aliasing); shaft line `ωt/2π` (1 to 3 kHz under load). Unmeasured levels ⚙ tuned on 9l/9m: shaft line `wS·m_ref·(PR − 1)`, `wS = 0.0022`; blades `wB·m_ref·(PR − 1)·(ωt/ω_ref)²`, `wB = 0.0065` (speed factor silences them at idle); hiss `wH = 0.0014`. Tight margins (~1 dB) between 9d (line visible at 3000 rpm, 35 kPa) and 9m (GTI chase ≤ −18 dB). With no valve, the shaft line remains at zero flow (no surge model). Broadband hiss tied to `ṁ_c·(ωt/ω_ref)²` (tip speed), centered 2 to 5 kHz (two-pole bandpass at 3.5 kHz ⚙). Tied to `ṁ_c` alone, the Golf GTI sat at −6.5 dB in 4–10 kHz at idle, front mic (gate 3c: −15); with `(ωt/ω_ref)²`: −22.1 at idle, −18.7 on lift-off. Nothing is locked to the crankshaft.
+- On the exhaust side, the turbine is an orifice in the line: it damps blowdown pulses. At equal airflow, a turbo engine is quieter and less raspy than a naturally aspirated one: this must emerge from the network, not an added filter.
 
-Compresseur mécanique : vitesse = rapport d'entraînement × régime.
-- Consigne → dimension : `roots`, `twinscrew` : volume balayé par tour de vilebrequin `V_c·r = 0.57·Vd·(1 + consigne/P0)/(1 − fuite)` ⚙, `r = 2` ; `centrifugal` : `PR_ref = 1 + 1.25·(consigne/P0)/sqrt(1 − (ṁ_nom/ṁ_ref)²)` ⚙ (`ṁ_ref = 1.8·ṁ_nom`, la loi du turbo à `size` 0,5), la consigne tenue au régime maxi au débit nominal ; le 1,25 (`centriMargin`) couvre la dépression d'entrée et la chute au papillon. Mesuré, V8 d'essai, consigne 60 kPa : avec 0,55 sans la fuite, Roots 38 et vis 46 kPa ; avec la règle, Roots 59,8 et vis 61,5 à 4000 tr/min ; centrifuge 41 (à débit nul), 48,5 (débit nominal), 59,2 (×1,25) à 6900 tr/min. Le réglage de pression de la page change donc la poulie, comme en vrai.
-- `roots`, `twinscrew` : avant le plénum, après le papillon. `ṁ = ρ_amont·cylindrée_par_tour·N_c/60·0.9 − fuite·(P_aval − P_amont)`, pulsé à la fréquence de passage des lobes (6 par tour Roots, 8 par tour vis ⚙), profondeur plus forte pour Roots. By-pass ouvert à faible pédale : orifice de `1·A_papillon` ⚙ entre sortie et entrée du compresseur, ouvert sous 0,25 de pédale, fermé au-dessus de 0,55, 50 ms ⚙. Mesuré (V8 Roots 60 kPa, 4000 tr/min) : by-pass ouvert à mi-pédale, pas de pression et 5 à 19 N·m prélevés ; fermé, 55 à 60 kPa et 63 à 84 N·m.
-- `centrifugal` : loi du compresseur de turbo, vitesse = rapport × régime.
-- Couple prélevé au vilebrequin. Sifflement d'engrenage à `dents × N_c/60`. Tout est verrouillé au vilebrequin : c'est ce qui le distingue d'un turbo à l'oreille.
+Supercharger: speed = drive ratio × engine speed.
+- Target → sizing: `roots`, `twinscrew`: swept volume per crank rev `V_c·r = 0.57·Vd·(1 + target/P0)/(1 − leak)` ⚙, `r = 2`; `centrifugal`: `PR_ref = 1 + 1.25·(target/P0)/sqrt(1 − (ṁ_nom/ṁ_ref)²)` ⚙ (`ṁ_ref = 1.8·ṁ_nom`, the turbo law at `size` 0.5), holding target at redline at nominal flow; the 1.25 (`centriMargin`) covers inlet depression and throttle drop. Measured, test V8, 60 kPa target: at 0.55 without leak compensation, Roots 38 and twin-screw 46 kPa; with this rule, Roots 59.8 and twin-screw 61.5 at 4000 rpm; centrifugal 41 (zero flow), 48.5 (nominal flow), 59.2 (×1.25) at 6900 rpm. The UI boost slider therefore changes pulley ratio, as in real life.
+- `roots`, `twinscrew`: before plenum, after throttle. `ṁ = ρ_up·disp_per_rev·N_c/60·0.9 − leak·(P_down − P_up)`, pulsed at lobe-pass frequency (6 per rev Roots, 8 per rev twin-screw ⚙), deeper pulsation for Roots. Bypass open at light pedal: orifice of `1·A_throttle` ⚙ between outlet and inlet, open below 0.25 pedal, closed above 0.55, 50 ms ⚙. Measured (V8 Roots 60 kPa, 4000 rpm): bypass open at half pedal, no boost and 5 to 19 N·m drawn; closed, 55 to 60 kPa and 63 to 84 N·m.
+- `centrifugal`: turbo compressor law, speed = ratio × engine speed.
+- Drive torque taken from the crankshaft. Gear whine at `teeth × N_c/60`. Everything is locked to the crankshaft: that is what distinguishes it from a turbo by ear.
 
-Constantes ⚙ non mesurées : frottement d'arbre 500 W à `N_ref` (∝ ω²), ralenti de turbo `0.15·N_ref`, wastegate jusqu'à `3·A_t`, impulseur centrifuge à 60 000 tr/min, fuites 0,15 (Roots) / 0,08 (vis), profondeur de pulsation 0,3 / 0,1, rendement Roots 0,85, 30 dents d'engrenage.
+Unmeasured constants ⚙: shaft friction 500 W at `N_ref` (∝ ω²), turbo idle `0.15·N_ref`, wastegate up to `3·A_t`, centrifugal impeller at 60 000 rpm, leakage 0.15 (Roots) / 0.08 (twin-screw), pulsation depth 0.3 / 0.1, Roots efficiency 0.85, 30 gear teeth.
 
-État chaud : `createSim(cfg, { warm: true })` part avec les arbres de turbo à `1.1` fois la vitesse d'équilibre de la consigne et le volume de suralimentation à la consigne. `ES.calibrate` s'en sert, puis attend que la pression soit à 10 % de la consigne (2 s de plus au maximum) : jamais de mesure en pleine montée en pression.
-Changement à chaud : `reconfigure` accepte de passer d'atmosphérique à turbo, à compresseur, et retour, moteur tournant ; les arbres repartent du ralenti de turbo, sans clic.
+Warm start: `createSim(cfg, { warm: true })` starts with turbo shafts at `1.1` times equilibrium speed for target boost and the charge volume at target pressure. `ES.calibrate` uses it, then waits until boost is within 10% of target (at most 2 s extra): never measuring mid-spool.
+Hot reconfigure: `reconfigure` allows switching between naturally aspirated, turbo, supercharger, and back while running; shafts restart from turbo idle without clicking.
 
-Câblage (étape 2, `src/core/sim.js` `inductionStep`, après les orifices) :
-- Le compresseur est un bout de tuyau externe (même onde que les ports) qui débite dans le volume de suralimentation, `1.5·Vd` ⚙ (`chargeVol`). La pression amont qu'il voit est lissée à 500 Hz ⚙ (`pinHz`) : sans ce lissage, la boucle d'un échantillon par `Z` oscille près de `PR_max`.
-- Roots, vis : débit résolu implicitement entre les deux ports (linéaire, exact).
-- Échangeur : `T_charge = T0 + 0.3·(T_sortie − T0)` ⚙ (`icK`), `T_sortie` lissée sur 0,3 s ⚙. Côté 2 du réseau (volume, plénum, conduits) à `T_charge`. Mesuré : 308 à 316 K pour 340 à 372 K en sortie de compresseur.
-- Mélange riche au-dessus de 20 kPa de pression ⚙ (`richKPa`).
-- Cylindre : le travail du compresseur mécanique est retranché du couple ; l'arbre de turbo reçoit `P_t − P_c`.
-- Launch control (étape 1b, coupure d'allumage) sur un turbo : rien d'ajouté (pas d'anti-lag). GT-R, RS3, Stinger, 3 s de maintien puis départ : pas de NaN, EGT 438 à 570 K au maintien et 1168 à 1246 K après.
-- Coût, porte 5 (V8 atmo, mini de 5 essais, 5 séries alternées) : 2,67 à 3,03 µs avant, 2,79 à 2,89 après (+2 % en médiane, +4,5 % mini contre mini ; dispersion d'une série à l'autre ±6 %). Suralimenté : I4 turbo 2,61, V8 biturbo 4,33, V8 Roots 4,08 µs (I4 atmo 2,29).
+Wiring (stage 2, `src/core/sim.js` `inductionStep`, after orifices):
+- The compressor is an external pipe end (same wave convention as ports) feeding the charge volume, `1.5·Vd` ⚙ (`chargeVol`). Its upstream pressure is smoothed at 500 Hz ⚙ (`pinHz`): without smoothing, the single-sample loop through `Z` oscillates near `PR_max`.
+- Roots, twin-screw: flow solved implicitly between both ports (linear, exact).
+- Intercooler: `T_charge = T0 + 0.3·(T_out − T0)` ⚙ (`icK`), `T_out` smoothed over 0.3 s ⚙. Side 2 of the network (charge volume, plenum, runners) at `T_charge`. Measured: 308 to 316 K for 340 to 372 K compressor outlet.
+- Rich mixture above 20 kPa boost ⚙ (`richKPa`).
+- Cylinder: mechanical supercharger work is subtracted from crank torque; turbo shaft receives `P_t − P_c`.
+- Launch control (stage 1b, ignition cut) on a turbo: nothing added (no anti-lag). GT-R, RS3, Stinger, 3 s hold then launch: no NaN, EGT 438 to 570 K on hold and 1168 to 1246 K after.
+- Cost, gate 5 (NA V8, min of 5 runs, 5 alternating series): 2.67 to 3.03 µs before, 2.79 to 2.89 after (+2% median, +4.5% min-to-min; series-to-series scatter ±6%). Boosted: I4 turbo 2.61, V8 twin-turbo 4.33, V8 Roots 4.08 µs (NA I4 2.29).
 
-## 12. Températures
+## 12. Temperatures
 
-`T_port` : moyenne glissante (0,3 s) de la température des gaz sortant des cylindres, pondérée par le débit ; départ 700 K.
-Section : `T = T0 + (T_port − T0)·k` avec `k` = 0,92 primaires, 0,85 collecteur, 0,72 après turbine ou catalyseur, 0,60 milieu, 0,50 silencieux, 0,42 sortie ⚙. Mise à jour tous les 64 échantillons.
+`T_port`: moving average (0.3 s) of gas temperature leaving the cylinders, weighted by mass flow; starts at 700 K.
+Section: `T = T0 + (T_port − T0)·k` with `k` = 0.92 primaries, 0.85 collector, 0.72 after turbine or cat, 0.60 mid-pipe, 0.50 muffler, 0.42 tip ⚙. Updated every 64 samples.
 
-## 13. Rayonnement et mixage
+## 13. Radiation and mixing
 
-Bruit de turbulence (§2), passe-haut 300 Hz : soupape d'échappement `n = 0.03` ⚙ (bruit passe-bas 4 kHz, propre à chaque cylindre) ; soupape d'admission 0,015 ; papillon `0.01·smoothstep(0.5, 1, (1 − P_aval/P_amont)/0.47)` ⚙, bruit passe-bas 4 kHz ⚙.
-Mesuré à 0,3 au papillon : piste admission à 88 dB SPL au ralenti et 102 en charge légère, au-dessus de l'échappement d'origine : un souffle. À 0,03 : 68 et 82, et le micro avant garde −11,9 dB de 4 à 10 kHz au ralenti (cible −15).
+Turbulence noise (§2), 300 Hz high-pass: exhaust valve `n = 0.03` ⚙ (4 kHz low-pass noise, per cylinder); intake valve 0.015; throttle `0.01·smoothstep(0.5, 1, (1 − P_down/P_up)/0.47)` ⚙, 4 kHz low-pass noise ⚙.
+Measured at 0.3 on the throttle: intake stem at 88 dB SPL at idle and 102 at light load, louder than stock exhaust (a hiss). At 0.03: 68 and 82, and front mic stays at −11.9 dB in 4–10 kHz at idle (target −15).
 
-Pistes, en pascals à 1 m :
-- Échappement, une par sortie : `2·S/(4π)` plus un bruit de jet d'amplitude `k·(|v|/100 m/s)⁴` (Lighthill : puissance en v⁸), `v = ṁ_end/(ρ·A)`, `k = 0.03 Pa` ⚙, bande 0,5 à 5 kHz : environ 63 dB SPL à 88 m/s, audible seulement près du régime maxi. Le mordant d'un tube droit vient des bouffées, pas du jet.
-- Aucune source de bruit sans passe-bas d'ordre 2 au moins : rien au-dessus de 10 kHz à plus de −30 dB du total.
-- Admission : somme des bouts ouverts d'admission, même formule.
-- Mécanique : `Σ dP_cyl/dt` dans trois résonateurs de bloc (700, 1400, 2600 Hz × 86 mm/alésage, Q 4 à 6 ⚙) ; clic de fermeture de soupape, d'amplitude `clickGain·(0.35 + 0.65·N/6000)`, `clickGain` ⚙ réglé pour une piste mécanique de 58 à 72 dB SPL au ralenti (45 mesurés avant ; 104 à 5950 tr/min pleine charge, à garder à ±3 dB) ; clic d'injecteur à chaque cycle si `injection` vaut `direct` ou `dual`. Le claquement du diesel vient du `dP/dt` de la combustion prémélangée.
-- Tôle : pression au collecteur, passe-haut 1,2 kHz, faible.
+Stems, in pascals at 1 m:
+- Exhaust, one per tip: `2·S/(4π)` plus jet noise of amplitude `k·(|v|/100 m/s)⁴` (Lighthill: v⁸ power), `v = ṁ_end/(ρ·A)`, `k = 0.03 Pa` ⚙, 0.5 to 5 kHz band: ~63 dB SPL at 88 m/s, audible only near redline. The bite of a straight pipe comes from blowdown pulses, not jet noise.
+- No noise source without at least a 2nd-order low-pass: nothing above 10 kHz louder than −30 dB relative to total.
+- Intake: sum of intake open ends, same formula.
+- Mechanical: `Σ dP_cyl/dt` into three block resonators (700, 1400, 2600 Hz × 86 mm/bore, Q 4 to 6 ⚙); valve-closing click of amplitude `clickGain·(0.35 + 0.65·N/6000)`, `clickGain` ⚙ tuned for a mechanical stem of 58 to 72 dB SPL at idle (45 measured earlier; 104 at 5950 rpm full load, keep within ±3 dB); injector click each cycle if `injection` is `direct` or `dual`. Diesel clatter comes from the `dP/dt` of premixed combustion.
+- Sheet metal / header ping: collector pressure, 1.2 kHz high-pass, low level.
 
-Micros (gains ⚙) :
+Mics (gains ⚙):
 
-| Micro | Échappement | Admission | Mécanique | Tôle |
+| Mic | Exhaust | Intake | Mechanical | Header |
 |---|---|---|---|---|
-| `rear` | 1 | 0,15 (passe-bas 800 Hz) | 0,10 (passe-bas 1,5 kHz) | 0 |
-| `front` | 0,12 (passe-bas 600 Hz) | 0,55 | 0,3 (passe-bas 2 kHz) | 0,25 |
-| `cabin` | 0,30 (passe-bas 250 Hz) | 0,35 (passe-bas 700 Hz) | 0,20 (passe-bas 900 Hz) | 0 |
-| `chase` | 0,8 | 0,4 | 0,2 | 0,1 |
+| `rear` | 1 | 0.15 (800 Hz LP) | 0.10 (1.5 kHz LP) | 0 |
+| `front` | 0.12 (600 Hz LP) | 0.55 | 0.3 (2 kHz LP) | 0.25 |
+| `cabin` | 0.30 (250 Hz LP) | 0.35 (700 Hz LP) | 0.20 (900 Hz LP) | 0 |
+| `chase` | 0.8 | 0.4 | 0.2 | 0.1 |
 
-Stéréo : deux sorties d'échappement à gauche et à droite (±0,5, puissance constante) ; le reste au centre.
-Lieu : `open` réflexion du sol (1,2 ms à gauche, 1,6 ms à droite, −7 dB, passe-bas 3,5 kHz) ; `garage` réflexions de 8 à 45 ms et queue de 0,6 s ; `tunnel` queue de 1,8 s. Petit réseau de retards à 4 lignes ⚙.
-Niveau (v2, 2026-12-16 : une ligne d'origine est 20 à 35 dB sous un tube droit, ce qui ne tient pas dans la plage numérique sans loi de niveau) :
-- `env` : racine de la moyenne glissante de `mix²` (voie milieu, en pascals, avant tout gain), attaque 60 ms, relâchement 300 ms ⚙.
-- `gain = refGain·(refLevel/max(env, refLevel·10^(−50/20)))^dynamics`, lissé sur 20 ms. `sortie = gain·mix·volume`, passe-haut 12 Hz.
-- Plafond : `gain ≤ 0.25/env` (−12 dBFS efficace, 3 dB au-dessus du tube droit de référence). Ce qui dépasse (collecteurs ouverts : 5,5 dB au-dessus du tube droit ; pression ajoutée au réglage) est ramené au plafond au lieu d'écrêter ; `spl_dB` garde le niveau physique.
-- Limiteur de sécurité : transparent sous 0,8 ; au-dessus `0.8 + 0.2·tanh((|x| − 0.8)/0.2)`. Plus de `tanh` sur tout le signal. Il ne voit plus que les transitoires.
-- `dynamics = 0` : rapports physiques entiers. `0.5` : tout écart en dB est divisé par deux. L'ordre des niveaux ne s'inverse jamais.
-- Télémétrie `spl_dB = 20·log10(env/20 µPa)` : le niveau physique au micro, que la loi de niveau ne touche pas.
-`ES.calibrate` : le moteur d'origine avec la variante `straight` (la plus forte), 60 % du régime maxi, plein gaz, `hold`, `rear`, `open`, `dynamics 0` ; 0,5 s d'attente puis 0,5 s de mesure. `refLevel` = rms de `mix` (Pa), `refGain = 0.18/refLevel` (−15 dBFS). Rend `{ refGain, refLevel }`.
+Stereo: dual exhaust tips panned left and right (±0.5, constant power); everything else centered.
+Location: `open` ground reflection (1.2 ms left, 1.6 ms right, −7 dB, 3.5 kHz LP); `garage` reflections 8 to 45 ms and 0.6 s tail; `tunnel` 1.8 s tail. Small 4-line delay network ⚙.
+Leveling (v2, 2026-12-16: a stock exhaust is 20 to 35 dB below a straight pipe, which does not fit in the digital dynamic range without a level law):
+- `env`: square root of moving average of `mix²` (mid channel, in pascals, before any gain), 60 ms attack, 300 ms release ⚙.
+- `gain = refGain·(refLevel/max(env, refLevel·10^(−50/20)))^dynamics`, smoothed over 20 ms. `out = gain·mix·volume`, 12 Hz high-pass.
+- Ceiling: `gain ≤ 0.25/env` (−12 dBFS rms, 3 dB above the reference straight pipe). Anything louder (open headers: 5.5 dB above straight pipe; boost added in tuning) is pulled back to the ceiling instead of clipping; `spl_dB` preserves physical level.
+- Safety limiter: transparent below 0.8; above, `0.8 + 0.2·tanh((|x| − 0.8)/0.2)`. No more `tanh` across the full signal; it only catches transients.
+- `dynamics = 0`: full physical ratios. `0.5`: every dB spread is halved. Loudness order never reverses.
+- Telemetry `spl_dB = 20·log10(env/20 µPa)`: physical level at the mic, untouched by leveling.
+`ES.calibrate`: stock engine with `straight` variant (the loudest), 60% redline, wide-open throttle, `hold`, `rear`, `open`, `dynamics 0`; 0.5 s settle then 0.5 s measurement. `refLevel` = rms of `mix` (Pa), `refGain = 0.18/refLevel` (−15 dBFS). Returns `{ refGain, refLevel }`.
 
-## 14. Règles de dérivation (`buildConfig`)
+## 14. Derivation rules (`buildConfig`)
 
-Ce que le catalogue ne donne pas se déduit ici. `P_est` = puissance constructeur, sinon `55·Vd_litres` (atmo) ou `95·Vd_litres` kW. `N_pp` = régime de puissance maxi, sinon `0.85·redline`.
+Anything missing from the catalog is derived here. `P_est` = rated power, else `55·Vd_liters` (NA) or `95·Vd_liters` kW. `N_pp` = rated power rpm, else `0.85·redline`.
 
-| Grandeur | Règle ⚙ |
+| Quantity | Rule ⚙ |
 |---|---|
-| Bielle | `1.65·course` |
-| Soupapes | 4 par cylindre : `Dvi = 0.37·B`, `Dve = 0.31·B` ; 2 par cylindre : `0.45·B`, `0.38·B` |
-| Caractère de came `sc` | atmo : `clamp((N_pp − 5200)/3800, 0, 1)` ; suralimenté : ×0,6 ; diesel : 0 |
-| Durées | admission `236 + 60·sc + cam.duration`, échappement `232 + 56·sc + cam.duration` (diesel : −14) |
-| Axes | admission `112 − 8·sc − cam.overlap/2` après PMH, échappement `112 − 6·sc − cam.overlap/2` avant PMH |
-| Ouvertures | `IVO = 360 + axe_i − durée_i/2`, `IVC = IVO + durée_i`, `EVO = 360 − axe_e − durée_e/2`, `EVC = EVO + durée_e` |
-| Levée maxi | `(0.26 + 0.08·sc)·Dv·(1 + 0.5·cam.duration/240)` : une came plus longue lève plus |
-| Soufflage `spec.breath` | multiplie la section efficace des soupapes (admission et échappement), défaut 1, bornes 0,5 à 1,6. Calé par moteur sur la puissance constructeur par `tools/fit-breath.js` (`data/breath.js`) : culasse et cames réelles sont inconnues, c'est le seul coefficient ajusté. Le réglage n'y touche pas. |
-| Conduit d'admission | `L = clamp(0.30·6000/N_pp, 0.18, 0.50)`, `D = 0.80·sqrt(n_vi)·Dvi` |
-| Plénum | `1.2·Vd` (atmo), `0.9·Vd` (suralimenté) |
-| Papillon | `D = clamp(0.060·sqrt(P_est/150), 0.034, 0.105)` |
-| Prise d'air | tuyau 0,45 m de `1.1·D_th` ; boîte `max(4 L, 3·Vd)` ; filtre `CdA = 1.5·A_tuyau` ; prise 0,30 m de `0.9·D_th` |
-| Primaire, diamètre | `clamp(0.038·(Vd_cyl/0.0005)^0.4, 0.024, 0.056)` |
-| Primaires `log` | `0.12 + 0.09·j`, `j` = rang du cylindre dans son banc depuis la sortie ; ×0,8 si turbo |
-| Primaires `equal` | `clamp(0.62·6500/N_pp, 0.30, 0.95)`, dispersion ±1,5 % |
-| Primaires `unequal` | 0,30 m ; puis la branche 0 fait 0,05 m et la branche 1 0,60 m avant la réunion en Y |
-| Primaires `tri-y` | 4 en ligne : groupes [1,4] et [2,3], primaires 0,38 m, secondaires 0,30 m, Y |
-| Groupes par défaut | en ligne : un groupe (6 en ligne : [1,2,3] et [4,5,6] réunis en Y à 0,3 m) ; V, à plat : un groupe par banc |
-| Section de ligne | `0.17 cm²/kW·P_est` au total, ×1,2 en `sport` et `straight`, × `diameterScale²` ; diamètre borné à [35, 95] mm. Suralimenté, réglage de pression différent du moteur : `P_est × PR_réglage/PR_origine` (étape 2 : la ligne d'un I4 atmo de 110 kW laissait 28,5 kPa après la turbine et 71 kPa de pression pour 100 ; recalculée : 96). Changer la pression reconstruit donc la ligne. |
-| Longueur collecteur-sortie | `front` 3,4 m, `mid` 1,3 m, `rear` 0,9 m |
-| `stock` | tuyau 12 %, `cat` 0,55, tuyau 28 %, `resonator`, tuyau 30 %, `muffler chambered`, tuyau 12 % à 0,9 du diamètre, `tip` |
-| `sport` | tuyau 15 %, `cat` 0,85, tuyau 55 %, `muffler absorptive`, tuyau 15 %, `tip` |
-| `straight` | un tuyau de toute la longueur, `tip` |
-| `open` | tuyau de collecteur 0,25 m, `tip`, par groupe |
-| Réunion | `single` : Y à 15 % de la longueur ; `dual` : aucune ; `crossover` `x` ou `h` à 40 % |
+| Connecting rod | `1.65·stroke` |
+| Valves | 4 per cyl: `Dvi = 0.37·B`, `Dve = 0.31·B`; 2 per cyl: `0.45·B`, `0.38·B` |
+| Cam sportiness `sc` | NA: `clamp((N_pp − 5200)/3800, 0, 1)`; boosted: ×0.6; diesel: 0 |
+| Durations | intake `236 + 60·sc + cam.duration`, exhaust `232 + 56·sc + cam.duration` (diesel: −14) |
+| Centerlines | intake `112 − 8·sc − cam.overlap/2` ATDC, exhaust `112 − 6·sc − cam.overlap/2` BTDC |
+| Events | `IVO = 360 + ax_i − dur_i/2`, `IVC = IVO + dur_i`, `EVO = 360 − ax_e − dur_e/2`, `EVC = EVO + dur_e` |
+| Max lift | `(0.26 + 0.08·sc)·Dv·(1 + 0.5·cam.duration/240)`: longer cam lifts higher |
+| Breathing `spec.breath` | multiplies effective valve area (intake and exhaust), default 1, bounds 0.5 to 1.6. Fitted per engine to rated power by `tools/fit-breath.js` (`data/breath.js`): actual ports and cams are unknown, so this is the single fitted coefficient. Tuning does not touch it. |
+| Intake runner | `L = clamp(0.30·6000/N_pp, 0.18, 0.50)`, `D = 0.80·sqrt(n_vi)·Dvi` |
+| Plenum | `1.2·Vd` (NA), `0.9·Vd` (boosted) |
+| Throttle | `D = clamp(0.060·sqrt(P_est/150), 0.034, 0.105)` |
+| Air intake | 0.45 m duct of `1.1·D_th`; airbox `max(4 L, 3·Vd)`; filter `CdA = 1.5·A_pipe`; 0.30 m snorkel of `0.9·D_th` |
+| Primary diameter | `clamp(0.038·(Vd_cyl/0.0005)^0.4, 0.024, 0.056)` |
+| `log` primaries | `0.12 + 0.09·j`, `j` = cylinder rank in bank from outlet; ×0.8 if turbo |
+| `equal` primaries | `clamp(0.62·6500/N_pp, 0.30, 0.95)`, ±1.5% spread |
+| `unequal` primaries | 0.30 m; then branch 0 is 0.05 m and branch 1 is 0.60 m before Y-merge |
+| `tri-y` primaries | inline-4: groups [1,4] and [2,3], primaries 0.38 m, secondaries 0.30 m, Y |
+| Default groups | inline: one group (inline-6: [1,2,3] and [4,5,6] Y-merged at 0.3 m); V, flat: one group per bank |
+| Line area | `0.17 cm²/kW·P_est` total, ×1.2 in `sport` and `straight`, × `diameterScale²`; diameter clamped to [35, 95] mm. Boosted with tuned boost differing from stock: `P_est × PR_tune/PR_stock` (stage 2: a 110 kW NA I4 line left 28.5 kPa after the turbine and 71 kPa boost for 100; resized: 96). Changing boost therefore rebuilds the line. |
+| Collector-to-tip length | `front` 3.4 m, `mid` 1.3 m, `rear` 0.9 m |
+| `stock` | 12% pipe, `cat` 0.55, 28% pipe, `resonator`, 30% pipe, `muffler chambered`, 12% pipe at 0.9× diameter, `tip` |
+| `sport` | 15% pipe, `cat` 0.85, 55% pipe, `muffler absorptive`, 15% pipe, `tip` |
+| `straight` | one full-length pipe, `tip` |
+| `open` | 0.25 m collector pipe, `tip`, per group |
+| Merge | `single`: Y at 15% of length; `dual`: none; `crossover` `x` or `h` at 40% |
 
-Changer `layoutKey` change `fire` et `bank`, donc les groupes. Passer à `f4` met `headers` à `unequal` par défaut ; `i4` à `log`.
+Changing `layoutKey` changes `fire` and `bank`, hence groups. Switching to `f4` defaults `headers` to `unequal`; `i4` to `log`.
 
-## 15. Cibles de contrôle (le lead les vérifie de son côté)
+## 15. Verification targets (checked independently by lead)
 
-| Mesure | Plage attendue |
+| Measurement | Expected range |
 |---|---|
-| Pression de fin de compression, entraîné, plein gaz, CR 10 | 17 à 22 bar |
-| Pression maxi, atmo, plein gaz | 55 à 90 bar |
-| PME au couple maxi, atmo | 10,5 à 13,5 bar |
-| Remplissage au couple maxi, atmo | 0,82 à 1,05 |
-| Température d'échappement, plein gaz | 950 à 1250 K |
-| Pression au plénum, ralenti essence | 22 à 45 kPa (mesuré 2026-12-16 : 22 à 25 pour la plupart des moteurs du catalogue, 33 à 40 pour les grosses cames sans calage variable) |
-| Résidus au ralenti, came douce | 8 à 20 % |
-| Pression de bouffée au port d'échappement, plein gaz | 0,5 à 2,5 bar de crête |
-| Coût, V8 atmo, 48 kHz | 6 µs par échantillon au plus |
-| Sortie | finie, sans composante continue, crête ≤ 1 |
+| End-of-compression pressure, motored, WOT, CR 10 | 17 to 22 bar |
+| Peak cylinder pressure, NA, WOT | 55 to 90 bar |
+| BMEP at peak torque, NA | 10.5 to 13.5 bar |
+| Volumetric efficiency at peak torque, NA | 0.82 to 1.05 |
+| Exhaust gas temperature, WOT | 950 to 1250 K |
+| Plenum pressure, gasoline idle | 22 to 45 kPa (measured 2026-12-16: 22 to 25 for most catalog engines, 33 to 40 for big cams without VVT) |
+| Idle residuals, mild cam | 8 to 20% |
+| Exhaust port blowdown pulse peak, WOT | 0.5 to 2.5 bar |
+| Cost, NA V8, 48 kHz | at most 6 µs per sample |
+| Output | finite, zero DC offset, peak ≤ 1 |
 
-## 16. Véhicule et transmission (étape 1b, `loadMode: 'drive'`)
+## 16. Vehicle and driveline (stage 1b, `loadMode: 'drive'`)
 
-Une partie `src/core` de plus. Elle remplace le couple de charge du §7 : le moteur est couplé à l'auto par un couple d'embrayage, pas par un régime imposé. Pas de marche arrière, pas de pente, asphalte sec seulement.
+One additional `src/core` part. Replaces the load torque of §7: the engine is coupled to the car through a clutch torque rather than an imposed rpm. No reverse gear, no grades, dry asphalt only.
 
-États, intégrés à chaque échantillon : `ω_e` vilebrequin (déjà là), `ω_r` roues motrices, `v` auto (≥ 0), rapport, engagement d'embrayage `c` (0 à 1), minuterie de passage.
+States, integrated every sample: `ω_e` crankshaft (already present), `ω_r` driven wheels, `v` vehicle (≥ 0), gear, clutch engagement `c` (0 to 1), shift timer.
 
-Grandeurs dérivées par `buildConfig` :
-- Masse `m = mass_kg + 75` (conducteur). Rayon `R = 0.97·(jante_po·12.7 + largeur·série/100)/1000` m, lu dans `tire` (`'225/40R19'`).
-- Démultiplication `i = ratios[rapport]·final`. Rendement `η` : 0,92 manuelle et double embrayage, 0,90 automatique, −0,03 en intégrale ⚙.
-- Inertie des roues motrices `J_r` : 1,0 kg·m² par roue d'auto, 0,6 pour la roue arrière d'une moto ⚙. Roues non motrices : ajoutées à la masse, `J/R²`.
-- Adhérence `μ` (crête longitudinale) : `street` 1,0 ; `sport` 1,3 ; `track` 1,45 ; `slick` 1,7 ⚙ (estimation : slick de course sec et chaud, aucune source mesurée retenue).
+Quantities derived by `buildConfig`:
+- Mass `m = mass_kg + 75` (driver). Radius `R = 0.97·(rim_in·12.7 + width·aspect/100)/1000` m, parsed from `tire` (`'225/40R19'`).
+- Overall ratio `i = ratios[gear]·final`. Efficiency `η`: 0.92 manual and dual-clutch, 0.90 automatic, −0.03 for AWD ⚙.
+- Driven-wheel inertia `J_r`: 1.0 kg·m² per car wheel, 0.6 for a motorcycle rear wheel ⚙. Undriven wheels: added to effective mass as `J/R²`.
+- Grip `μ` (peak longitudinal): `street` 1.0; `sport` 1.3; `track` 1.45; `slick` 1.7 ⚙ (estimate: warm dry racing slick, no measured source retained).
 
-Équations :
-- Embrayage, visqueux saturé (pas de commutation d'état) : `T_c = clamp(k_c·(ω_e − ω_r·i), ±c·T_cap)`, `T_cap = 1.6·couple nominal`, `k_c = 2·T_cap` N·m·s/rad ⚙.
-- Moteur : `J·dω_e/dt = couple indiqué − frottement − T_c`. Le module véhicule prend `spec.inertia_kgm2` quand la fiche le donne, sinon la loi de `J` du §7.
-- Roues motrices : `J_r·dω_r/dt = T_c·i·η − F_x·R` (sans `η` si `T_c < 0` : frein moteur).
-- Pneu : glissement `κ = (ω_r·R − v)/max(v, 2 m/s)`, `F_x = F_max·clamp(κ/0.08, −1, 1)` ⚙.
-- Limite `F_max`, avec report de charge (`L` empattement, `h` hauteur du centre de gravité, `a` part du poids à l'avant) : propulsion `μ·m·g·(1−a)/(1 − μ·h/L)` ; traction `μ·m·g·a/(1 + μ·h/L)` ; intégrale `μ·m·g`. Propulsion : jamais plus que `m·g·a·L/h` (roue avant qui décolle : c'est ce qui limite une moto).
-- Appui (`downforce_m2` = Cz·S, 0 à 8, absent = 0) : `F_d = ½·ρ·Cz·S·v²`, réparti `aeroFront` à l'avant (absent = `a`). Il s'ajoute aux charges des essieux dans les limites ci-dessus : propulsion `μ·(m·g·(1−a) + F_d·(1−aeroFront))/(1 − μ·h/L)` et `(m·g·a + F_d·aeroFront)·L/h` ; traction `μ·(m·g·a + F_d·aeroFront)/(1 + μ·h/L)` ; intégrale `μ·(m·g + F_d)`. Freins : `frein·μ·(m·g + F_d)`. Aucune traînée en plus : `Cd` et `A` de la fiche portent déjà les ailerons.
-- Auto : `m·dv/dt = F_x − ½·ρ·Cd·A·v² − Crr·m·g − frein·μ·m·g`, `ρ = 1.2`, `Crr = 0.013` ⚙ ; les résistances et le frein ne font jamais reculer. À l'arrêt, une roue motrice ne tourne que si son couple dépasse `(frein·μ·m·g + F_max)·R` : son frein et son pneu sur la route.
+Equations:
+- Clutch, saturated viscous (no state switching): `T_c = clamp(k_c·(ω_e − ω_r·i), ±c·T_cap)`, `T_cap = 1.6·rated torque`, `k_c = 2·T_cap` N·m·s/rad ⚙.
+- Engine: `J·dω_e/dt = indicated torque − friction − T_c`. The vehicle module uses `spec.inertia_kgm2` when provided, otherwise the `J` law of §7.
+- Driven wheels: `J_r·dω_r/dt = T_c·i·η − F_x·R` (without `η` when `T_c < 0`: engine braking).
+- Tire: slip `κ = (ω_r·R − v)/max(v, 2 m/s)`, `F_x = F_max·clamp(κ/0.08, −1, 1)` ⚙.
+- Traction limit `F_max`, with longitudinal load transfer (`L` wheelbase, `h` CG height, `a` front weight share): RWD `μ·m·g·(1−a)/(1 − μ·h/L)`; FWD `μ·m·g·a/(1 + μ·h/L)`; AWD `μ·m·g`. RWD: never above `m·g·a·L/h` (front wheel lift: what limits a motorcycle).
+- Downforce (`downforce_m2` = Cl·A, 0 to 8, absent = 0): `F_d = ½·ρ·Cl·A·v²`, split `aeroFront` to the front axle (absent = `a`). Added to axle loads in the limits above: RWD `μ·(m·g·(1−a) + F_d·(1−aeroFront))/(1 − μ·h/L)` and `(m·g·a + F_d·aeroFront)·L/h`; FWD `μ·(m·g·a + F_d·aeroFront)/(1 + μ·h/L)`; AWD `μ·(m·g + F_d)`. Brakes: `brake·μ·(m·g + F_d)`. No extra drag: `Cd` and `A` in the spec already include wings.
+- Body: `m·dv/dt = F_x − ½·ρ·Cd·A·v² − Crr·m·g − brake·μ·m·g`, `ρ = 1.2`, `Crr = 0.013` ⚙; resistance and brakes never reverse motion. At rest, a driven wheel turns only if its torque exceeds `(brake·μ·m·g + F_max)·R`: its brake plus its tire on the road.
 
-Départ :
-- Manuelle et double embrayage : embrayage ouvert sous `ralenti·1.1` côté boîte ; au gaz, `c` est réglé (PI) pour tenir le moteur à `N_L = ralenti + 300 + pédale²·(0.45·redline − ralenti)` ⚙ jusqu'à ce que la boîte rattrape le moteur, puis fermé. Jamais de calage.
-- Frein et gaz ensemble à l'arrêt : embrayage ouvert, moteur tenu à `N_L` par coupure d'allumage. Lâcher le frein lance l'auto.
-- Pied levé (pédale < 2 %) pendant qu'un embrayage patine, moteur à plus de 1,03 fois le régime boîte : l'embrayage ne pousse plus la voiture jusqu'à ce que le moteur soit redescendu.
-- Automatique, frein lâché pied au plancher (pédale ≥ 0,5, moteur > 1,2·ralenti, antipatinage ou launch control) : 0,6 s ⚙ durant, un plancher de régime part du régime au lâcher, suit le moteur s'il monte (0,97·régime ⚙) et descend de 10 % par 0,15 s ⚙. Sous ce plancher, le glissement est ignoré et l'intégrale du papillon s'ouvre (gain 10 ⚙) ; l'antipatinage ne retire jamais plus de 65 % ⚙ de la pédale, l'avance prend le reste. Les roues patinent environ 0,5 s (mesuré : test-v8 0,51 s, Hellcat avec induction 0,55 s), puis glissement < 0,25.
-- Launch control (`launch: true`, seulement si `vehicle.launchControl` existe) : à l'arrêt, frein ≥ 0,5 ⚙ et pédale ≥ 0,9 ⚙, le moteur est tenu à `launchControl.rpm` (borné à [ralenti + 300, redline − 300]) par coupure d'allumage, roues tenues par le frein ; `launchActive` vaut vrai. Manuelle et double embrayage : embrayage ouvert ; au lâcher, le PI de départ vise ce régime au lieu de `N_L`, embrayage plafonné à l'adhérence. Automatique : départ frein-couple, convertisseur en charge ; le moteur monte à son régime de calage, coupé seulement au-dessus de `launchControl.rpm` ; au lâcher, le plancher de régime du point suivant. Antipatinage forcé jusqu'au premier passage ou à un lever de pédale (sous 0,5 ⚙).
-- Automatique : convertisseur. `T_pompe = T_cap·(ω_e/ω_cal)²·(1 − sr⁴)`, `sr = ω_r·i/ω_e`, `ω_cal` = 2400 tr/min ⚙ ; couple de turbine `T_pompe·(1.8 − 0.8·sr/0.85)` pour `sr < 0.85`, sinon égal. Pontage (embrayage fermé) dès la 2e ou `sr > 0.9`. Il rampe au ralenti, frein lâché.
+Launch:
+- Manual and dual-clutch: clutch open below `1.1·idle` on the gearbox side; on throttle, `c` is regulated (PI) to hold the engine at `N_L = idle + 300 + pedal²·(0.45·redline − idle)` ⚙ until the gearbox catches up, then locked. Never stalls.
+- Brake and throttle together at rest: clutch open, engine held at `N_L` by ignition cut. Releasing the brake launches the car.
+- Lift-off (pedal < 2%) while a clutch is slipping with engine above 1.03× gearbox speed: clutch no longer pushes the car until the engine drops back down.
+- Automatic, brake released at full throttle (pedal ≥ 0.5, engine > 1.2·idle, TCS or launch control): for 0.6 s ⚙, an rpm floor starts at release speed, follows the engine up (`0.97·rpm` ⚙), and decays 10% per 0.15 s ⚙. Below this floor, slip is ignored and the throttle integral opens (gain 10 ⚙); TCS never cuts more than 65% ⚙ of pedal, spark retard takes the rest. Wheels spin ~0.5 s (measured: test-v8 0.51 s, Hellcat with induction 0.55 s), then slip < 0.25.
+- Launch control (`launch: true`, only when `vehicle.launchControl` exists): at rest, brake ≥ 0.5 ⚙ and pedal ≥ 0.9 ⚙, engine is held at `launchControl.rpm` (clamped to [idle + 300, redline − 300]) by ignition cut, wheels held by brakes; `launchActive` is true. Manual and dual-clutch: clutch open; on release, the launch PI targets this rpm instead of `N_L`, clutch capped at grip. Automatic: brake-torque start with loaded converter; engine climbs to stall speed, cut only above `launchControl.rpm`; on release, the rpm floor above applies. Traction control forced on until the first shift or a pedal lift (below 0.5 ⚙).
+- Automatic: torque converter. `T_pump = T_cap·(ω_e/ω_stall)²·(1 − sr⁴)`, `sr = ω_r·i/ω_e`, `ω_stall` = 2400 rpm ⚙; turbine torque `T_pump·(1.8 − 0.8·sr/0.85)` for `sr < 0.85`, equal above. Lock-up (clutch closed) from 2nd gear or `sr > 0.9`. Creeps at idle when brake is released.
 
-Passages (`shiftMode: 'auto'`) :
-- Montée à `N_haut = ralenti + (redline − 150 − ralenti)·(0.35 + 0.65·pédale^0.7)` ⚙. Pas de montée si le rapport suivant ne peut pas tenir la vitesse (poussée estimée sous la résistance) : la boîte reste au rupteur plutôt que d'osciller. Poussée estimée : courbe à trois points tirée de `spec.rated` (couple maxi, couple à la puissance maxi, 90 % de celui-ci au régime maxi). Gaz lâché (pédale sous 5 %) : aucune montée, le rapport est tenu et le moteur retient (avant le 2026-12-16 la boîte montait jusqu'au dernier rapport en moins d'une seconde). Descente sous `N_bas = N_roue_libre + frein·(0.4·redline − N_roue_libre)` ⚙, `N_roue_libre = max(1.4·ralenti, 0.22·redline)` (`1.4·ralenti` vers la 1re), si le rapport plus court reste sous `0.85·redline` : au freinage la boîte rétrograde tôt, et on l'entend. Reprise : si le gaz passe au-dessus de 0,8, elle prend le rapport le plus court qui reste sous `0.9·redline`. 0,6 s au moins entre deux passages.
-- `shiftMode: 'manual'` : la boîte suit `gearReq` ; un rapport qui dépasserait `redline` est refusé.
-- Durée du passage ⚙ : manuelle 0,35 s sans poussée (gaz coupé, embrayage ouvert, puis refermé en 0,15 s ; à la montée, l'embrayage passe au plus le couple de l'accélération d'avant le passage pendant les 0,05 s du lever, puis au plus 0,1 g ⚙ de plus à la fermeture) ; automatique 0,25 s et double embrayage 0,09 s sous charge : l'embrayage du rapport suivant prend le couple, avance retirée de 20° (automatique) ou de 60° ⚙ (double embrayage : une coupure d'allumage à pleine admission claquait, +4 à 6 dB), pas de trou de poussée. Manuelle : gaz rendus en 0,12 s ⚙ après le passage, pied levé avant l'embrayage. Écarts retenus du module : `docs/rapports/vehicule.md`.
-- Quickshifter (`gearbox.quickshift`, manuelle seulement, en `auto` comme en `manual`) : `'up'` monte sous gaz (pédale ≥ 5 %) embrayage fermé, gaz tenus, allumage coupé au moins 0,07 s ⚙ et jusqu'à ce que le moteur soit à ±1 % du rapport (au plus 0,4 s ⚙) ; le couple transmis est plafonné à celui qui garde l'accélération d'avant le passage. `'updown'` descend aussi embrayage fermé : coup de gaz du calculateur jusqu'à plein, intégrale 300 ⚙ pour ne pas ramper sous le frottement, traînée plafonnée comme ci-dessous, verrouillage seulement de −0,3 % à +1 % du régime cible. Avec `J_e` du catalogue (0,10 kg·m² sur une 1 L), la R1 met 0,20 à 0,26 s à monter, 0,20 s à descendre : c'est l'inertie qu'il faut ralentir ; avec 0,035 kg·m², 0,07 à 0,10 s.
-- Descente : coup de gaz jusqu'au régime du rapport visé pour automatique et double embrayage ; manuelle : l'embrayage ramène le moteur.
-- Descente en roue libre ou au freinage (automatique, double embrayage ; pédale sous 5 %, rapport visé au-dessus de 1,2·ralenti) : l'embrayage du rapport visé garde le couple roue d'avant le passage et ne pousse pas ; coup de gaz visé à 0,97 du régime cible, régime anticipé de 60 ms ⚙ ; coupure d'allumage dès que ce régime anticipé dépasse la cible (à moins de 15 % ⚙ : le noyau répond au gaz 15 à 20 ms tard et par bouffées), puis tant que le moteur est sur le rapport ; en roue libre, l'embrayage ne pousse jamais (le frottement moteur suit l'auto seule) ; fermeture en 0,1 s ⚙ à partir de −6 % ⚙, freinage ajouté plafonné à 0,05 g ⚙ et poussée à 0,03 g ⚙ jusqu'à la synchronisation (±1 %). Au freinage vers un rapport court, l'inertie du moteur vue aux roues (`J_e·i²/R²`) baisse la décélération établie : c'est un palier, pas un à-coup.
+Shifts (`shiftMode: 'auto'`):
+- Upshift at `N_up = idle + (redline − 150 − idle)·(0.35 + 0.65·pedal^0.7)` ⚙. No upshift if the next gear cannot sustain the speed (estimated thrust below resistance): the box holds at the limiter instead of hunting. Estimated thrust: three-point curve from `spec.rated` (peak torque, torque at rated power, 90% of that at redline). Throttle lifted (pedal < 5%): no upshift, gear is held and engine brakes (before 2026-12-16 the box shifted up to top gear in under a second). Downshift below `N_down = N_coast + brake·(0.4·redline − N_coast)` ⚙, `N_coast = max(1.4·idle, 0.22·redline)` (`1.4·idle` into 1st), provided the lower gear stays below `0.85·redline`: under braking the box downshifts early and audibly. Kickdown: if pedal crosses 0.8, selects the lowest gear that stays under `0.9·redline`. At least 0.6 s between shifts.
+- `shiftMode: 'manual'`: follows `gearReq`; any gear that would exceed `redline` is refused.
+- Shift duration ⚙: manual 0.35 s with thrust interruption (throttle cut, clutch open, then closed over 0.15 s; on upshift, clutch passes at most pre-shift acceleration torque during the 0.05 s lift, then at most +0.1 g ⚙ while closing); automatic 0.25 s and dual-clutch 0.09 s under load: next gear's clutch takes torque while spark is retarded 20° (auto) or 60° ⚙ (DCT: a full ignition cut on a full manifold banged +4 to 6 dB), no thrust hole. Manual: throttle restored over 0.12 s ⚙ after shift, lift before clutch. Recorded module deviations: `docs/rapports/vehicule.md`.
+- Quickshifter (`gearbox.quickshift`, manual only, in both `auto` and `manual` shift modes): `'up'` upshifts under throttle (pedal ≥ 5%) clutch closed, throttle held, ignition cut for at least 0.07 s ⚙ and until the engine is within ±1% of the gear (at most 0.4 s ⚙); transmitted torque capped at pre-shift acceleration. `'updown'` also downshifts clutch closed: ECU throttle blip up to full, integral gain 300 ⚙ so it does not stall under engine friction, drag capped as below, lock-in only between −0.3% and +1% of target speed. With catalog `J_e` (0.10 kg·m² on a 1 L), the R1 takes 0.20 to 0.26 s up and 0.20 s down because of the inertia to decelerate; with 0.035 kg·m², 0.07 to 0.10 s.
+- Downshift: throttle blip to target gear speed for automatic and dual-clutch; manual: clutch pulls the engine up.
+- Coasting or braking downshift (automatic, dual-clutch; pedal < 5%, target gear above 1.2·idle): target gear clutch preserves pre-shift wheel drag and never pushes; blip aims at 0.97 of target speed with 60 ms speed lead ⚙; ignition cut once projected speed passes target (within 15% ⚙: the kernel responds to throttle 15 to 20 ms late and in pulses), then while on the gear; when coasting, the clutch never pushes (engine friction follows the car alone); closes over 0.1 s ⚙ from −6% ⚙, added braking capped at 0.05 g ⚙ and push at 0.03 g ⚙ until synchronized (±1%). Under braking into a short gear, reflected engine inertia (`J_e·i²/R²`) lowers steady deceleration: a step, not a lurch.
 
-Calculateur, en plus du §8 :
-- Antipatinage (`tcs`, vrai par défaut ; CONTRAT §4b) : un régulateur, pas un interrupteur. Avance retirée `300·(κ − 0.12)` ⚙ (au plus 30° ⚙, agit dans le cycle) ; intégrale du papillon `15·(κ − 0.12 + 0.08·dκ/dt)` ⚙ à au plus 6/s ⚙ à la fermeture, 18/s à l'ouverture. Tant que le pied est en bas, `pédale × pedalScale ≥ 0,03` ⚙ : jamais la coupure de décélération du noyau. Un embrayage qui patine sous charge (départ, passage) transmet au plus 0,98 ⚙ de ce que le pneu prend ; un départ arrivé à ce plafond démarre l'intégrale au papillon qui donne ce couple, puis le moteur (pas l'embrayage) tient `1,04·N_L` ; l'automatique tient de même le régime où la turbine atteint l'adhérence. Moteur suralimenté (`induction` non vide) : l'intégrale se rouvre deux fois moins vite ⚙ (9/s au plus), car la pression suit le papillon avec retard ; à la fermeture, rien ne change. Le launch control passe par cette boucle. Sans antipatinage, les roues patinent et le moteur monte au rupteur.
-- Bride de vitesse (`limiter_kmh`) : PI sur le papillon. `tune.vehicle.limiter: false` la retire.
+ECU additions to §8:
+- Traction control (`tcs`, true by default; `CONTRAT.md` §4b): a regulator, not a switch. Spark retard `300·(κ − 0.12)` ⚙ (max 30° ⚙, acts within the cycle); throttle integral `15·(κ − 0.12 + 0.08·dκ/dt)` ⚙ at max 6/s ⚙ closing, 18/s opening. While the foot is down, `pedal × pedalScale ≥ 0.03` ⚙: never triggers kernel decel fuel cut. A slipping clutch under power (launch, shift) passes at most 0.98 ⚙ of what the tire can take; a launch reaching that cap seeds the integral at the throttle producing that torque, then the engine (not the clutch) holds `1.04·N_L`; an automatic likewise holds the rpm where the turbine reaches grip. Boosted engine (non-empty `induction`): integral reopens half as fast ⚙ (9/s max), since boost lags throttle; closing rate unchanged. Launch control routes through this loop. With TCS off, wheels spin and engine hits the limiter.
+- Speed governor (`limiter_kmh`): PI on throttle. `tune.vehicle.limiter: false` removes it.
 
-Chronos (`run`, CONTRAT §4), dans le noyau : armé à l'arrêt (sous 0,5 km/h) ou en rampage sans gaz (sous 10 km/h, pédale sous 5 %) ; départ au premier instant, armé, où pédale ≥ 0,2 et frein < 0,1 ; arrêt au retour sous 0,5 km/h, ou si la pédale retombe avant que l'auto bouge. Les résultats restent jusqu'au départ suivant ; `runReset` arrête l'auto et efface tout.
+Timers (`run`, `CONTRAT.md` §4), inside the kernel: armed at rest (under 0.5 km/h) or creeping with no throttle (under 10 km/h, pedal under 5%); starts at the first instant, while armed, that pedal ≥ 0.2 and brake < 0.1; stops on returning under 0.5 km/h, or if pedal drops before the car moves. Results persist until the next run; `runReset` stops the car and clears everything.
 
-Hors v1 : bruits de roulement, de vent et de pneus ; autres sols ; boîte à variation continue ; marche arrière.
+Out of v1 scope: rolling, wind, and tire noise; other surfaces; CVT; reverse gear.
 
-Cibles : sur un rapport fermé, `N = v·i/R` à ±2 % ; 0 à 100 km/h à ±15 % et vitesse maxi à ±7 % du constructeur sur les moteurs atmosphériques ; même course à ±10 % (0 à 100) et ±3 % (vitesse maxi) d'une intégration quasi statique de la courbe de couple du noyau (`tools/lib/quasistatic.js`).
+Targets: in a locked gear, `N = v·i/R` within ±2%; 0–100 km/h within ±15% and top speed within ±7% of rated on naturally aspirated engines; same run within ±10% (0–100) and ±3% (top speed) of a quasi-static integration of the kernel torque curve (`tools/lib/quasistatic.js`).

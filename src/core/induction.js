@@ -39,7 +39,7 @@ function esInduction(ES) {
   };
   ES.IK = IK;
 
-  function fail(msg) { throw new Error('buildInduction : ' + msg); }
+  function fail(msg) { throw new Error('buildInduction: ' + msg); }
   function finite(x) { return typeof x === 'number' && isFinite(x); }
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
 
@@ -85,25 +85,25 @@ function esInduction(ES) {
 
   // Resolves the induction list (tune.induction, else spec.induction) into plain JSON-able values; throws a clear Error.
   ES.buildInduction = function (spec, tune) {
-    if (!spec || typeof spec !== 'object') fail('la fiche du moteur manque');
+    if (!spec || typeof spec !== 'object') fail('engine spec is missing');
     tune = tune || {};
     var fromTune = Array.isArray(tune.induction), list = fromTune ? tune.induction : spec.induction || [];
-    if (!Array.isArray(list)) fail('induction doit être une liste');
+    if (!Array.isArray(list)) fail('induction must be an array');
     var vd = spec.displacement_cc > 0 ? spec.displacement_cc * 1e-6
       : spec.bore > 0 && spec.stroke > 0 && spec.cylinders > 0 ? Math.PI / 4 * spec.bore * spec.bore * spec.stroke * spec.cylinders * 1e-9 : 0;
-    if (!(vd > 0)) fail('cylindrée inconnue');
+    if (!(vd > 0)) fail('displacement is missing');
     var redline = finite(tune.redline) ? tune.redline : spec.redline;
-    if (!(redline > 0)) fail('régime maxi inconnu');
+    if (!(redline > 0)) fail('redline is missing');
     var rated = spec.rated || {}, est = Array.isArray(spec.estimated) ? spec.estimated : [];
     var units = [];
     for (var i = 0; i < list.length; i++) {
       var e = list[i];
-      if (!e || typeof e !== 'object') fail('élément ' + i + ' illisible');
+      if (!e || typeof e !== 'object') fail('entry ' + i + ' is invalid');
       // target: the tune's, else the catalogue's, else (catalogue figure marked estimated) derived from the rated torque
       var boost = e.boost_kPa;
       if (!(fromTune && finite(boost)) && (est.indexOf('boost_kPa') >= 0 || !finite(boost))) {
         if (rated.torque_Nm > 0) boost = (clamp(IK.prFactor * 4 * Math.PI * rated.torque_Nm / vd / (spec.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef), IK.prMin, IK.prMax) - 1) * P0 / 1000;
-        else if (!finite(boost)) fail('élément ' + i + ' : pression de consigne inconnue');
+        else if (!finite(boost)) fail('entry ' + i + ': target boost pressure is missing');
       }
       boost = clamp(boost, 5, 250);   // resolved target; the page shows this one, not the request
       var PRt = 1 + boost * 1000 / P0, mNom = (P0 + boost * 1000) / (R * IK.Tnom) * vd * redline / 120 * IK.fillNom;
@@ -139,7 +139,7 @@ function esInduction(ES) {
           b.relK = rho0 * b.Vc * b.ratio * (redline / 60) / (boost * 1000);
         }
         units.push(b);
-      } else fail('élément ' + i + ' : type « ' + e.type + ' » inconnu (turbo ou supercharger)');
+      } else fail("entry " + i + ": unknown type '" + e.type + "' (expected turbo or supercharger)");
     }
     return { units: units, vd: vd, redline: redline };
   };

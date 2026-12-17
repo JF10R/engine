@@ -24,13 +24,13 @@ if (require.main === module) {
   const tune = { ...JSON.parse(arg('tune', '{}')) };
   if (arg('exhaust')) tune.exhaust = { ...(tune.exhaust || {}), variant: arg('exhaust') };
   const rows = sweep(spec, tune, +arg('step', 500)), pk = peaks(rows), f = (x, d = 0) => x.toFixed(d).padStart(8);
-  console.log(`${spec.label}`);
-  console.log('     rpm   N·m      kW   MAP kPa      VE  EGT K  Pmax bar  contre-pr. kPa');
+  console.log(`${spec.labelEn || spec.label}`);
+  console.log('     rpm   N·m      kW   MAP kPa      VE  EGT K  Pmax bar   backpr. kPa');
   for (const r of rows) console.log(f(r.rpm) + f(r.torque_Nm) + f(r.power_kW) + f(r.map_kPa, 1) + f(r.ve, 2) + f(r.egt_K) + f(r.pmax_bar, 1) + f(r.backpressure_kPa, 1));
-  const pct = (a, b) => (b ? ` (${((a / b - 1) * 100).toFixed(0).replace(/^(?!-)/, '+')} %)` : '');
+  const pct = (a, b) => (b ? ` (${((a / b - 1) * 100).toFixed(0).replace(/^(?!-)/, '+')}%)` : '');
   const rated = spec.rated || {};
-  console.log(`couple maxi simulé : ${pk.torque_Nm.toFixed(0)} N·m à ${pk.torque_rpm} ; constructeur : ${rated.torque_Nm ?? '—'} à ${rated.torque_rpm ?? '—'}${pct(pk.torque_Nm, rated.torque_Nm)}`);
-  console.log(`puissance maxi simulée : ${pk.power_kW.toFixed(0)} kW à ${pk.power_rpm} ; constructeur : ${rated.power_kW ?? '—'} à ${rated.power_rpm ?? '—'}${pct(pk.power_kW, rated.power_kW)}`);
+  console.log(`simulated peak torque: ${pk.torque_Nm.toFixed(0)} N·m at ${pk.torque_rpm}; rated: ${rated.torque_Nm ?? '—'} at ${rated.torque_rpm ?? '—'}${pct(pk.torque_Nm, rated.torque_Nm)}`);
+  console.log(`simulated peak power: ${pk.power_kW.toFixed(0)} kW at ${pk.power_rpm}; rated: ${rated.power_kW ?? '—'} at ${rated.power_rpm ?? '—'}${pct(pk.power_kW, rated.power_kW)}`);
 }
 
 module.exports = { sweep, peaks };

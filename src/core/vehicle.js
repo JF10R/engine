@@ -17,63 +17,63 @@ function esVehicle(ES) {
     gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 },
     tire: '205/55R16', grip: 'street', cd: 0.32, frontalArea_m2: 2.2, limiter_kmh: null };
 
-  function fail(msg) { throw new Error('buildVehicle : ' + msg); }
+  function fail(msg) { throw new Error('buildVehicle: ' + msg); }
   function given(x) { return x !== null && x !== undefined; }
   function pick(t, s) { return given(t) ? t : s; }
   function num(v, lo, hi, what) {
-    if (typeof v !== 'number' || !isFinite(v)) fail(what + ' doit être un nombre fini (reçu : ' + JSON.stringify(v) + ')');
-    if (v < lo || v > hi) fail(what + ' vaut ' + v + ', hors de [' + lo + ', ' + hi + ']');
+    if (typeof v !== 'number' || !isFinite(v)) fail(what + ' must be a finite number (got ' + JSON.stringify(v) + ')');
+    if (v < lo || v > hi) fail(what + ' = ' + v + ' is outside [' + lo + ', ' + hi + ']');
     return v;
   }
   function oneOf(v, list, what) {
-    if (list.indexOf(v) < 0) fail(what + ' « ' + v + ' » inconnue (valeurs possibles : ' + list.join(', ') + ')');
+    if (list.indexOf(v) < 0) fail("unknown " + what + " '" + v + "' (expected one of: " + list.join(', ') + ')');
     return v;
   }
 
   ES.buildVehicle = function (spec, tune) {
-    if (!spec || typeof spec !== 'object') fail('la fiche du moteur manque');
+    if (!spec || typeof spec !== 'object') fail('engine spec is missing');
     tune = tune || {};
     var tv = tune.vehicle || {};
-    if (typeof tv !== 'object') fail('tune.vehicle doit être un objet');
+    if (typeof tv !== 'object') fail('tune.vehicle must be an object');
     var generic = !spec.vehicle, sv = spec.vehicle || GENERIC;
-    if (typeof sv !== 'object') fail('spec.vehicle doit être un objet');
+    if (typeof sv !== 'object') fail('spec.vehicle must be an object');
     var sg = sv.gearbox || {};
-    var idle = num(pick(tune.idle, spec.idle), 300, 6000, 'le ralenti (tr/min)');
-    var redline = num(pick(tune.redline, spec.redline), 1500, 20000, 'le régime maxi (tr/min)');
-    if (redline < idle + 1000) fail('le régime maxi (' + redline + ') doit dépasser le ralenti (' + idle + ') d’au moins 1000 tr/min');
-    var mass = num(pick(tv.mass_kg, sv.mass_kg), 80, 8000, 'la masse (kg)');
+    var idle = num(pick(tune.idle, spec.idle), 300, 6000, 'idle (rpm)');
+    var redline = num(pick(tune.redline, spec.redline), 1500, 20000, 'redline (rpm)');
+    if (redline < idle + 1000) fail('redline (' + redline + ') must exceed idle (' + idle + ') by at least 1000 rpm');
+    var mass = num(pick(tv.mass_kg, sv.mass_kg), 80, 8000, 'mass (kg)');
     var moto = (typeof sv.mass_kg === 'number' ? sv.mass_kg : mass) < MOTO_KG;
-    var drive = moto ? 'rwd' : oneOf(pick(tv.drive, sv.drive || 'fwd'), ['fwd', 'rwd', 'awd'], 'la transmission');
-    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct'], 'la boîte');
+    var drive = moto ? 'rwd' : oneOf(pick(tv.drive, sv.drive || 'fwd'), ['fwd', 'rwd', 'awd'], 'drive');
+    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct'], 'gearbox');
     // quickshifter (sport bikes): manual boxes only, ignored on the others
-    var qs = given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'le quickshifter') : null;
+    var qs = given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
     if (type !== 'manual') qs = null;
     var ratios = pick(tv.ratios, sg.ratios);
-    if (!Array.isArray(ratios) || ratios.length < 1 || ratios.length > 12) fail('les rapports de boîte doivent être une liste de 1 à 12 nombres');
+    if (!Array.isArray(ratios) || ratios.length < 1 || ratios.length > 12) fail('gearbox ratios must be an array of 1 to 12 numbers');
     for (var k = 0; k < ratios.length; k++) {
-      num(ratios[k], 0.2, 10, 'le rapport ' + (k + 1));
-      if (k > 0 && ratios[k] >= ratios[k - 1]) fail('les rapports doivent décroître : le ' + (k + 1) + 'e (' + ratios[k] + ') n’est pas plus long que le ' + k + 'e (' + ratios[k - 1] + ')');
+      num(ratios[k], 0.2, 10, 'gear ' + (k + 1) + ' ratio');
+      if (k > 0 && ratios[k] >= ratios[k - 1]) fail('gear ratios must decrease: gear ' + (k + 1) + ' (' + ratios[k] + ') is not taller than gear ' + k + ' (' + ratios[k - 1] + ')');
     }
-    var fin = num(pick(tv.final, sg.final), 0.5, 15, 'le rapport final');
+    var fin = num(pick(tv.final, sg.final), 0.5, 15, 'final drive');
     var tire = pick(tv.tire, sv.tire);
     var tm = typeof tire === 'string' ? /^(\d{3})\/(\d{2})Z?R(\d{2})$/.exec(tire) : null;
-    if (!tm) fail('pneu illisible : ' + JSON.stringify(tire) + ' (attendu : largeur/sérieRjante, par exemple « 225/40R19 »)');
+    if (!tm) fail('unreadable tire: ' + JSON.stringify(tire) + " (expected width/aspectRrim, e.g. '225/40R19')");
     var radius = 0.97 * (+tm[3] * 12.7 + +tm[1] * +tm[2] / 100) / 1000;
-    var grip = oneOf(pick(tv.grip, sv.grip || 'street'), ['street', 'sport', 'track', 'slick'], 'l’adhérence');
-    var cd = num(pick(tv.cd, pick(sv.cd, 0.32)), 0.1, 1.5, 'le Cx');
-    var area = num(pick(tv.frontalArea_m2, pick(sv.frontalArea_m2, 2.2)), 0.2, 8, 'la surface frontale (m²)');
-    var a = num(pick(sv.weightFront, moto ? 0.5 : drive === 'fwd' ? 0.6 : drive === 'rwd' ? 0.5 : 0.55), 0.2, 0.85, 'la part du poids sur l’avant');
-    var wb = num(pick(sv.wheelbase_m, moto ? 1.4 : 2.7), 0.8, 6, 'l’empattement (m)');
-    var h = num(pick(sv.cgHeight_m, moto ? 0.6 : 0.55), 0.15, 2, 'la hauteur du centre de gravité (m)');
+    var grip = oneOf(pick(tv.grip, sv.grip || 'street'), ['street', 'sport', 'track', 'slick'], 'grip');
+    var cd = num(pick(tv.cd, pick(sv.cd, 0.32)), 0.1, 1.5, 'drag coefficient (Cd)');
+    var area = num(pick(tv.frontalArea_m2, pick(sv.frontalArea_m2, 2.2)), 0.2, 8, 'frontal area (m²)');
+    var a = num(pick(sv.weightFront, moto ? 0.5 : drive === 'fwd' ? 0.6 : drive === 'rwd' ? 0.5 : 0.55), 0.2, 0.85, 'front weight share');
+    var wb = num(pick(sv.wheelbase_m, moto ? 1.4 : 2.7), 0.8, 6, 'wheelbase (m)');
+    var h = num(pick(sv.cgHeight_m, moto ? 0.6 : 0.55), 0.15, 2, 'CG height (m)');
     // downforce: Cl·A (m²) and its share on the front axle; it loads the tyres only (the wings' drag is already in cd and frontalArea_m2)
-    var df = given(sv.downforce_m2) ? num(sv.downforce_m2, 0, 8, 'l’appui aérodynamique Cz·S (m²)') : 0;
-    var af = given(sv.aeroFront) ? num(sv.aeroFront, 0, 1, 'la part de l’appui sur l’avant') : a;
-    var limiter = tv.limiter === false || !given(sv.limiter_kmh) ? null : num(sv.limiter_kmh, 20, 600, 'la bride de vitesse (km/h)');
+    var df = given(sv.downforce_m2) ? num(sv.downforce_m2, 0, 8, 'downforce Cl·A (m²)') : 0;
+    var af = given(sv.aeroFront) ? num(sv.aeroFront, 0, 1, 'front downforce share') : a;
+    var limiter = tv.limiter === false || !given(sv.limiter_kmh) ? null : num(sv.limiter_kmh, 20, 600, 'speed limiter (km/h)');
     // launch control: absent = the car has none. Its rpm is kept between idle + 300 and redline − 300 so a tuned redline never breaks it.
     var lcs = sv.launchControl, lc = null;
     if (given(lcs)) {
-      if (typeof lcs !== 'object') fail('launchControl doit être un objet { rpm }');
-      lc = { rpm: Math.max(idle + 300, Math.min(redline - 300, num(lcs.rpm, 500, 20000, 'le régime du launch control (tr/min)'))) };
+      if (typeof lcs !== 'object') fail('launchControl must be an object { rpm }');
+      lc = { rpm: Math.max(idle + 300, Math.min(redline - 300, num(lcs.rpm, 500, 20000, 'launch control rpm'))) };
     }
 
     // engine figures for the clutch capacity and the thrust estimate (three-point curve from spec.rated)

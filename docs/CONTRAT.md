@@ -1,48 +1,49 @@
-# Contrat du projet (lead, 2026-12-16)
+# Project contract (lead, 2026-12-16)
 
-Simulateur de moteur dans le navigateur. Le son est une sortie du modèle physique, pas un synthé piloté par le régime.
-Équations : `docs/PHYSIQUE.md`. Ce fichier fixe les interfaces, les propriétaires de fichiers et les contrôles.
+In-browser combustion engine simulator. The sound is an output of the physical model, not an rpm-driven synthesizer.
+Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership, and acceptance checks.
 
-## 1. Règles communes
+## 1. Common rules
 
-- Zéro dépendance, zéro étape de build. La page s'ouvre en double-clic (`file://`), en `http://` et dans un artefact claude.ai.
-- Scripts classiques, pas de modules ES. Chaque fichier de `src/core/` définit UNE fonction globale `esXxx(ES)` qui ajoute ses membres à `ES`,
-  suivie de `if (typeof module !== 'undefined') module.exports = esXxx;`.
-- Une fonction `esXxx` ne lit rien hors d'elle-même, sauf `ES` et les globales du langage : son texte (`toString`) est envoyé tel quel à l'AudioWorklet.
-- Hasard à graine seulement (`ES.rng(seed)`), jamais `Math.random` dans le noyau : deux rendus identiques donnent les mêmes échantillons.
-- Aucune allocation dans `sim.process()`.
-- Identifiants et commentaires de code en anglais ; textes de la page et docs en français.
-- Tests : `node --test "test/**/*.test.js"` directement (un dossier seul n'est pas accepté par Node 24) (pas de script npm : `cmd` a un PATH vide sur ce poste).
-- Pas de git ici : personne ne commit. Chacun n'écrit que dans ses fichiers (§2).
+- Zero dependencies, zero build step. The page opens by double-click (`file://`), over `http://`, and inside a claude.ai artifact.
+- Classic scripts, no ES modules. Each file in `src/core/` defines ONE global function `esXxx(ES)` that attaches its members to `ES`,
+  followed by `if (typeof module !== 'undefined') module.exports = esXxx;`.
+- An `esXxx` function reads nothing outside itself except `ES` and language globals: its source (`toString`) is sent verbatim to the AudioWorklet.
+- Seeded randomness only (`ES.rng(seed)`), never `Math.random` in the kernel: two identical renders produce identical samples.
+- Zero allocations in `sim.process()`.
+- Identifiers, code comments, error messages, and design documents are in English; the UI supports English and French (`src/ui/i18n.js`).
+- Tests: `node --test "test/**/*.test.js"` directly (a bare directory is not accepted by Node 24) (no npm script: `cmd` has an empty PATH on this machine).
+- No git operations by subagents: each contributor writes only in their assigned files (§2).
 
-## 2. Propriétaires
+## 2. File ownership
 
-| Qui | Fichiers |
+| Who | Files |
 |---|---|
-| Lead | `docs/**`, `tools/**`, `test/acceptance/**`, première version de `data/layouts.js` |
-| Noyau (K) | `src/core/**`, `test/core/**`, sauf les fichiers du véhicule |
-| Véhicule (V) | `src/core/vehicle.js`, `test/core/vehicle.test.js`, `docs/rapports/vehicule.md` ; K fait le branchement dans `config.js`, `sim.js` et `index.js` |
+| Lead | `docs/**`, `tools/**`, `test/acceptance/**`, first version of `data/layouts.js` |
+| Kernel (K) | `src/core/**`, `test/core/**`, except the vehicle files |
+| Vehicle (V) | `src/core/vehicle.js`, `test/core/vehicle.test.js`, `docs/rapports/vehicule.md`; K wires it in `config.js`, `sim.js`, and `index.js` |
 | Page (U) | `index.html`, `src/ui/**`, `src/audio/**` |
-| Recherche architectures (R1) | `data/layouts.js` (après le lead), `docs/recherche/architectures.md` |
-| Recherche catalogue (R2) | `data/engines.js`, `data/vehicles.js`, `docs/recherche/catalogue.md`, `docs/recherche/vehicules.md` |
+| Layout research (R1) | `data/layouts.js` (after lead), `docs/recherche/architectures.md` |
+| Catalog research (R2) | `data/engines.js`, `data/vehicles.js`, `docs/recherche/catalogue.md`, `docs/recherche/vehicules.md` |
 
-## 3. Données
+## 3. Data
 
 ### 3.1 `data/layouts.js` — `var ENGINE_LAYOUTS = { [key]: row }`
 
 ```js
-'f4': { label: '4 à plat (boxer)', layout: 'F', cylinders: 4, bankAngle: 180,
+'f4': { label: '4 à plat (boxer)', labelEn: 'flat-4 (boxer)', layout: 'F', cylinders: 4, bankAngle: 180,
         fire: [0, 360, 180, 540],   // crank angle (deg, 0..720) at which cylinder 1..n fires
         bank: [0, 1, 0, 1],         // bank of cylinder 1..n (0 or 1)
         order: '1-3-2-4', note: '…', source: 'https://…' }
 ```
-`layout` : `I` en ligne, `V`, `F` à plat, `VR`. Clés v1 : `i2-360 i2-180 i2-270 v2-90 v2-45 f2 i3 i4 i4-cross f4 i5 i6 v6-60 v6-90-even v6-90-odd vr6 f6 v8-cross v8-flat v10-72 v10-90-odd v12-60 f12`.
+`layout`: `I` inline, `V`, `F` flat, `VR`. v1 keys: `i2-360 i2-180 i2-270 v2-90 v2-45 f2 i3 i4 i4-cross f4 i5 i6 v6-60 v6-90-even v6-90-odd vr6 f6 v8-cross v8-flat v10-72 v10-90-odd v12-60 f12`.
 
 ### 3.2 `data/engines.js` — `var ENGINE_CATALOG = [spec, …]`
 
 ```js
 { id: 'kia-stinger-33t', make: 'Kia', model: 'Stinger GT', years: '2018-2023', code: 'Lambda II T-GDi',
   label: 'Kia Stinger GT 3.3T · V6 biturbo',
+  labelEn: 'Kia Stinger GT 3.3T · V6 twin-turbo',
   layoutKey: 'v6-60', cylinders: 6, bore: 92.0, stroke: 83.8, compression: 10.0, displacement_cc: 3342,
   valvesPerCyl: 4, vvt: true, fuel: 'gasoline',            // or 'diesel'
   breath: 1,                                               // optional, 0.5 to 1.6: valve-flow coefficient fitted to the rated power (data/breath.js)
@@ -50,41 +51,41 @@ Simulateur de moteur dans le navigateur. Le son est une sortie du modèle physiq
   inertia_kgm2: 0.025,                                     // optional, 0.005 to 2: crank, flywheel and clutch inertia at the crank; absent = estimated from the displacement
   injection: 'direct',                                     // 'port' | 'direct' | 'dual'
   idle: 700, redline: 6500, position: 'front',             // 'front' | 'mid' | 'rear'
-  induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 90 }],   // [] = atmosphérique
+  induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 90 }],   // [] = naturally aspirated
   // arrangement: 'single' | 'twin-scroll' | 'parallel' | 'sequential' (v1 simulates twin-scroll as single, sequential as parallel)
   // or { type: 'supercharger', kind: 'roots' | 'twinscrew' | 'centrifugal', boost_kPa: 80 }
   exhaust: { layout: 'dual', headers: 'log', crossover: 'none' },   // layout: single|dual ; headers: log|equal|unequal|tri-y ; crossover: none|h|x
   firingOrder: '1-2-3-4-5-6',
   rated: { power_kW: 272, power_rpm: 6000, torque_Nm: 510, torque_rpm: 1300 },
   sources: ['https://…'],
-  estimated: ['idle', 'boost_kPa', 'exhaust'] }            // fields the cited sources do not confirm ; a name or a dotted path ('rated.power_rpm')
+  estimated: ['idle', 'boost_kPa', 'exhaust'] }            // fields the cited sources do not confirm; a name or a dotted path ('rated.power_rpm')
 ```
-`estimated` veut dire « non confirmé par la source citée », pas « inventé » : la page l'affiche « non vérifié ».
-Si `boost_kPa` est dans `estimated`, le noyau déduit la pression du couple constructeur (PHYSIQUE §11).
-Les deux fichiers finissent par `if (typeof module !== 'undefined') module.exports = …;`.
+`estimated` means "not confirmed by the cited source", not "invented": the page marks it "unverified" ("non vérifié" in French).
+If `boost_kPa` is in `estimated`, the kernel derives the target boost from rated torque (`PHYSIQUE.md` §11).
+Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
 
-### 3.3 Réglages (`tune`) — tout champ absent ou `null` garde la valeur du catalogue
+### 3.3 Tuning (`tune`) — any absent or `null` field keeps the catalog value
 
 ```js
 { layoutKey: null,                       // another key with the same cylinder count
   bore: null, stroke: null, compression: null, redline: null, idle: null,
   cam: { duration: 0, overlap: 0 },      // deg added: duration -20..+60, overlap -20..+40
-  ignition: { advance: 0, pops: false }, // deg -10..+10 ; pops = pétarades en décélération
+  ignition: { advance: 0, pops: false }, // deg -10..+10; pops = overrun pops
   intake: 'stock',                       // 'stock' | 'open' | 'itb'
-  induction: null,                       // null = catalogue ; [] = atmo ; else list:
+  induction: null,                       // null = catalog; [] = naturally aspirated; else list:
                                          // { type:'turbo', count:1|2, boost_kPa, size:0..1, bov:'recirc'|'atmo'|'none' }
                                          // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa }
   exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
              headers: null, crossover: null, layout: null, diameterScale: 1 },
   vehicle: { mass_kg: null, final: null, ratios: null, gearboxType: null, tire: null, cd: null, frontalArea_m2: null,
-             grip: null, drive: null, limiter: true } }   // limiter false = bride de vitesse retirée
+             grip: null, drive: null, limiter: true } }   // limiter false = speed limiter removed
 ```
 
-### 3.4 `data/vehicles.js` — `var VEHICLE_CATALOG = { [id du moteur]: vehicle }` (étape 1b)
+### 3.4 `data/vehicles.js` — `var VEHICLE_CATALOG = { [engine id]: vehicle }` (stage 1b)
 
 ```js
 'kia-stinger-33t': {
-  mass_kg: 1855,                         // curb mass ; the kernel adds a 75 kg driver
+  mass_kg: 1855,                         // curb mass; the kernel adds a 75 kg driver
   drive: 'rwd',                          // 'fwd' | 'rwd' | 'awd'
   weightFront: 0.52, wheelbase_m: 2.905, cgHeight_m: 0.52,
   gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct'
@@ -92,84 +93,84 @@ Les deux fichiers finissent par `if (typeof module !== 'undefined') module.expor
                                          // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16
   tire: '255/35R19',                     // driven wheels
   grip: 'street',                        // 'street' | 'sport' | 'track' | 'slick'
-  cd: 0.30, frontalArea_m2: 2.30,        // with the wings, if any
-                                         // downforce_m2: Cz·S, optional, 0..8 (absent = 0); aeroFront: its share on the front axle, optional, 0..1 (absent = weightFront)
+  cd: 0.30, frontalArea_m2: 2.30,        // with wings, if any
+                                         // downforce_m2: Cl·A, optional, 0..8 (absent = 0); aeroFront: its share on the front axle, optional, 0..1 (absent = weightFront)
   limiter_kmh: 270,                      // null = none
   rated: { zeroTo100_s: 4.9, topSpeed_kmh: 270 },
   sources: ['https://…'], estimated: ['cgHeight_m', 'frontalArea_m2'] }
 ```
-Le véhicule est celui que la source du moteur désigne (même version, même boîte). L'appelant le joint au moteur : `spec.vehicle = VEHICLE_CATALOG[spec.id]`.
-Sans `spec.vehicle`, `buildConfig` prend une berline type (1500 kg, traction, 6 rapports) pour que `drive` marche toujours.
+The vehicle is the one named by the engine's source (same trim, same gearbox). The caller attaches it to the engine: `spec.vehicle = VEHICLE_CATALOG[spec.id]`.
+Without `spec.vehicle`, `buildConfig` falls back to a generic sedan (1500 kg, FWD, 6-speed manual) so `drive` mode always works.
 
-## 4. API du noyau (`ES = esLoad()`)
+## 4. Kernel API (`ES = esLoad()`)
 
 ```js
-cfg = ES.buildConfig(spec, tune, ENGINE_LAYOUTS)  // pure ; plain JSON-able object ; throws Error with a clear message on invalid input
-cal = ES.calibrate(spec, ENGINE_LAYOUTS)          // { refGain, refLevel } ; deterministic ; the caller merges it: Object.assign(cfg, cal)
+cfg = ES.buildConfig(spec, tune, ENGINE_LAYOUTS)  // pure; plain JSON-able object; throws Error with a clear message on invalid input
+cal = ES.calibrate(spec, ENGINE_LAYOUTS)          // { refGain, refLevel }; deterministic; the caller merges it: Object.assign(cfg, cal)
 sim = ES.createSim(cfg, { sampleRate, seed, warm })  // warm: true = turbos already spinning at the boost target (PHYSIQUE §11)
-sim.setControls(partial)                          // see below ; merges
-sim.process(outL, outR)                           // Float32Array, same length ; fills both
-sim.reconfigure(cfg)                              // keeps crank, thermal and turbo state ; fades 30 ms out / 60 ms in
+sim.setControls(partial)                          // see below; merges
+sim.process(outL, outR)                           // Float32Array, same length; fills both
+sim.reconfigure(cfg)                              // keeps crank, thermal, and turbo state; fades 30 ms out / 60 ms in
 t = sim.telemetry()                               // reused plain object
 ```
-Contrôles : `{ pedal: 0..1, engineOn: bool, loadMode: 'neutral'|'hold'|'gear', holdRpm, gear: 2|3|4, mic: 'rear'|'front'|'cabin'|'chase', room: 'open'|'garage'|'tunnel', dynamics: 0..0.7, volume: 0..1 }`.
-Étape 1b, en plus : `loadMode: 'drive'`, `brake: 0..1`, `shiftMode: 'auto'|'manual'`, `gearReq: 0..n` (0 = point mort, lu en `manual`), `tcs: bool` (vrai par défaut), `runReset: entier` (tout changement remet l'auto à l'arrêt et les chronos à zéro), `launch: bool` (faux par défaut ; arme le launch control si `cfg.vehicle.launchControl` existe, ignoré sinon).
-Télémétrie 1b, en plus : `speed_kmh, gear (0 = point mort), gearCount, clutch: 0..1, slip, accel_g, distance_m, shifting, tcsActive, speedLimited, launchActive, run` (`launchActive` : le launch control tient le régime). `reconfigure` garde la vitesse, le rapport et les chronos.
+Controls: `{ pedal: 0..1, engineOn: bool, loadMode: 'neutral'|'hold'|'gear', holdRpm, gear: 2|3|4, mic: 'rear'|'front'|'cabin'|'chase', room: 'open'|'garage'|'tunnel', dynamics: 0..0.7, volume: 0..1 }`.
+Stage 1b additions: `loadMode: 'drive'`, `brake: 0..1`, `shiftMode: 'auto'|'manual'`, `gearReq: 0..n` (0 = neutral, read in `manual`), `tcs: bool` (true by default), `runReset: integer` (any change resets the car to standstill and clears timers), `launch: bool` (false by default; arms launch control if `cfg.vehicle.launchControl` exists, ignored otherwise).
+Stage 1b telemetry additions: `speed_kmh, gear (0 = neutral), gearCount, clutch: 0..1, slip, accel_g, distance_m, shifting, tcsActive, speedLimited, launchActive, run` (`launchActive`: launch control is holding rpm). `reconfigure` preserves speed, gear, and timers.
 
-Chrono `run` (tout vaut 0 tant que non atteint) : `{ armed, rolling_kmh, t_s, t60mph_s, t100_s, t200_s, t18mile_s, v18mile_kmh, t14mile_s, v14mile_kmh, t12mile_s, v12mile_kmh, t1mile_s, v1mile_kmh, vmax_kmh }`.
-- `armed` : l'auto est à l'arrêt (moins de 0,5 km/h) ou rampe sans gaz depuis l'arrêt (moins de 10 km/h, pédale sous 5 %). Les résultats du départ précédent restent affichés.
-- Départ : premier instant, auto armée, où la pédale passe 20 % avec le frein sous 10 % : le moment où on écrase, ou le lâcher de frein si le gaz était déjà enfoncé. À cet instant les résultats et la distance repartent de zéro ; `rolling_kmh` garde la vitesse du départ (0 pour un départ arrêté).
-- `t_s` court jusqu'au retour à l'arrêt. Distances : 201,168 m, 402,336 m, 804,672 m, 1609,344 m ; `v…_kmh` est la vitesse au passage. `t60mph_s` : 96,56 km/h.
-- `spec.vehicle.launchControl: { rpm }` (absent = l'auto n'en a pas) ; règles au §16 de `docs/PHYSIQUE.md`.
+Timer `run` (every field is 0 until reached): `{ armed, rolling_kmh, t_s, t60mph_s, t100_s, t200_s, t18mile_s, v18mile_kmh, t14mile_s, v14mile_kmh, t12mile_s, v12mile_kmh, t1mile_s, v1mile_kmh, vmax_kmh }`.
+- `armed`: the car is at rest (under 0.5 km/h) or creeping from rest with no throttle (under 10 km/h, pedal under 5%). Previous run results remain displayed.
+- Start: the first instant, while armed, that pedal crosses 20% with brake under 10%: either when flooring the throttle, or on brake release if throttle was already held. At that instant results and distance reset to zero; `rolling_kmh` records the starting speed (0 for a standing start).
+- `t_s` runs until the car returns to rest. Distances: 201.168 m, 402.336 m, 804.672 m, 1609.344 m; `v…_kmh` is the trap speed at crossing. `t60mph_s`: 96.56 km/h.
+- `spec.vehicle.launchControl: { rpm }` (absent = the car has none); rules in `docs/PHYSIQUE.md` §16.
 
-Télémétrie, en plus : `spl_dB` (niveau physique au micro). Étape 2 : `blower_rpm` (0 sans compresseur mécanique) ; `turbo_rpm` a une entrée par turbo, aucune tant que l'étape 2 n'est pas livrée.
-`cfg.vehicle` existe si et seulement si le noyau sait conduire : la page s'en sert pour activer le mode « Conduite ».
-`ES.features = { induction: bool, drive: bool }` : ce que ce noyau simule vraiment. Tant que `induction` est faux, la liste `induction` est acceptée et ignorée, et la page l'écrit en clair sur le groupe « Suralimentation » et sur la fiche des moteurs suralimentés. Aucun réglage muet sans étiquette.
-`cfg.induction` porte les valeurs résolues par le noyau (`size`, `boost_kPa`) : la page affiche celles-là.
-Télémétrie : `{ rpm, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `torque_Nm` et `power_kW` : moyennes sur 720°.
+Additional telemetry: `spl_dB` (physical level at the mic). Stage 2: `blower_rpm` (0 without a supercharger); `turbo_rpm` has one entry per turbo, empty until stage 2 is wired.
+`cfg.vehicle` exists if and only if the kernel supports driving: the page uses it to enable Drive mode.
+`ES.features = { induction: bool, drive: bool }`: what this kernel actually simulates. While `induction` is false, the `induction` array is accepted and ignored, and the page states this clearly on the Forced induction group and on boosted engine spec sheets. No silent control without a label.
+`cfg.induction` carries the values resolved by the kernel (`size`, `boost_kPa`): the page displays those.
+Telemetry: `{ rpm, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `torque_Nm` and `power_kW`: averaged over 720°.
 
-Chargement : `src/core/index.js` définit `var ES_PARTS = [esConst, …]` (ordre de chargement) et `function esLoad() { const ES = {}; for (const f of ES_PARTS) f(ES); return ES; }`.
-Dans Node, `require('./src/core/index.js')` rend `ES` déjà chargé.
+Loading: `src/core/index.js` defines `var ES_PARTS = [esConst, …]` (load order) and `function esLoad() { const ES = {}; for (const f of ES_PARTS) f(ES); return ES; }`.
+In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.
 
-## 4b. Module véhicule (`src/core/vehicle.js`, partie `esVehicle(ES)`)
+## 4b. Vehicle module (`src/core/vehicle.js`, part `esVehicle(ES)`)
 
-Aucun son, aucune dépendance au reste du noyau : il se teste seul avec un moteur factice (une courbe de couple).
+No sound, no dependency on the rest of the kernel: tested standalone with a fake engine (a torque curve).
 ```js
-vcfg = ES.buildVehicle(spec, tune)   // pure, plain JSON-able ; spec.vehicle or the generic saloon ; applies tune.vehicle ; throws a clear Error
+vcfg = ES.buildVehicle(spec, tune)   // pure, plain JSON-able; spec.vehicle or the generic sedan; applies tune.vehicle; throws a clear Error
 veh = ES.createVehicle(vcfg)
 veh.setControls(partial)             // { pedal, brake, shiftMode, gearReq, tcs, runReset, launch }
-out = veh.step(dt, omega_e, T_net)   // every sample ; omega_e crank speed (rad/s) ; T_net = indicated − friction torque (N·m)
+out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s); T_net = indicated − friction torque (N·m)
 // out, a reused object: { T_clutch,          // N·m taken from the crank: the caller integrates J_e·dω_e/dt = T_net − T_clutch
 //                         pedalScale,        // 0..1, multiplies the driver's pedal (traction control, governor, manual-shift lift)
-//                                            // the kernel reads pedal x pedalScale under 0.02 as a driver lift (decel fuel cut, pops, idle air):
+//                                            // the kernel reads pedal × pedalScale under 0.02 as a driver lift (decel fuel cut, pops, idle air):
 //                                            // only a real lift (manual shift) may go there; traction control and governor stay at 0.03 or more
 //                         pedalMin,          // 0..1, floor on the pedal (downshift blip)
 //                         ignCut,            // true: no ignition this cycle (shift cut, launch limiter)
 //                         retard_deg }       // ignition retard requested (automatic shift)
 veh.telemetry(t)                     // writes the stage 1b fields of §4 into t
-veh.reconfigure(vcfg)                // keeps speed, gear (clamped) and timers
+veh.reconfigure(vcfg)                // keeps speed, gear (clamped), and timers
 ```
-`cfg.vehicle = ES.buildVehicle(spec, tune)` dans `buildConfig` ; `sim` appelle `step` quand `loadMode` vaut `drive`.
+`cfg.vehicle = ES.buildVehicle(spec, tune)` in `buildConfig`; `sim` calls `step` when `loadMode` is `'drive'`.
 
-## 5. Hôte audio (`src/audio/host.js`)
+## 5. Audio host (`src/audio/host.js`)
 
-- Texte de l'AudioWorklet : `ES_PARTS.map(String).join('\n')`, puis `var ES_PARTS=[noms]`, `esLoad`, puis l'amorce. Essayer `Blob`, puis `data:`, puis un repli sur le fil principal (tampons programmés).
-- Messages vers le worklet : `{ type: 'config', cfg }`, `{ type: 'controls', … }`. Vers la page : `{ type: 'telemetry', … }` à 30 Hz.
-- `AudioContext` créé au clic seulement. Aucun bouton de téléchargement.
-- Tant que le noyau n'est pas livré : `src/audio/stub-core.js` expose les mêmes `ES_PARTS` et `esLoad`, avec la même API.
+- AudioWorklet source: `ES_PARTS.map(String).join('\n')`, then `var ES_PARTS=[names]`, `esLoad`, then the bootstrap. Try `Blob`, then `data:`, then fall back to the main thread (scheduled buffers).
+- Messages to the worklet: `{ type: 'config', cfg }`, `{ type: 'controls', … }`. To the page: `{ type: 'telemetry', … }` at 30 Hz.
+- `AudioContext` created on click only. No download button.
+- Placeholder core: `src/audio/stub-core.js` exposes the same `ES_PARTS` and `esLoad`, with the same API.
 
-## 6. Niveau sonore
+## 6. Sound level
 
-Le gain de référence vient de `ES.calibrate` : le moteur du catalogue en straight pipe, placé à −15 dBFS. Il ne change ni avec les réglages ni avec la variante d'échappement.
-`dynamics = 0` rend les écarts physiques entiers (une ligne d'origine est alors 20 à 35 dB plus bas, donc faible). `dynamics > 0` divise tout écart en dB par `1/(1 − dynamics)` sans jamais inverser l'ordre. `spl_dB` dans la télémétrie donne le niveau physique.
-Aucune combinaison de variante, de micro et de lieu ne sature à `volume 1`.
+Reference gain comes from `ES.calibrate`: the stock catalog engine on straight pipe, placed at −15 dBFS. It does not change with tuning or exhaust variant.
+`dynamics = 0` preserves full physical spreads (a stock exhaust is then 20 to 35 dB lower, hence quiet). `dynamics > 0` scales every dB spread by `(1 − dynamics)` without ever reversing order. `spl_dB` in telemetry reports the physical level.
+No combination of variant, mic, and location clips at `volume 1`.
 
-## 7. Contrôles d'acceptation (lead, `node --test "test/acceptance/*.test.js"`)
+## 7. Acceptance checks (lead, `node --test "test/acceptance/*.test.js"`)
 
-1. Stabilité : réglages au hasard, sorties finies, |échantillon| ≤ 1.
-2. Points de fonctionnement : ralenti tenu, couple et puissance à ±20 % du constructeur, pressions et températures plausibles.
-3. Spectre d'ordres à régime fixe : conforme à la cadence d'allumage de chaque architecture.
-4. Matrice de sensibilité : chaque commande exposée déplace au moins une mesure dans le sens attendu. Aucun sélecteur mort.
-5. Temps réel : coût mesuré du plus gros moteur.
-8. Conduite (1b, `drive.test.js`) : régime et vitesse liés par le rapport ; 0 à 100 km/h et vitesse maxi contre une intégration quasi statique de la courbe du noyau, puis contre le constructeur (moteurs atmosphériques) ; adhérence, bride, passages, départ sans calage ; `reconfigure` en pleine accélération garde vitesse et rapport.
-9. Suralimentation (étape 2, `induction.test.js`) : la pression monte, tient sa consigne et donne du couple ; temps de réponse ; sifflement lié à l'arbre du turbo et non au vilebrequin ; compresseur mécanique lié au vilebrequin ; soupape de décharge audible.
+1. Stability: random settings, finite outputs, |sample| ≤ 1.
+2. Operating points: idle held, torque and power within ±20% of rated, plausible pressures and temperatures.
+3. Fixed-rpm order spectrum: matches the firing cadence of each layout.
+4. Sensitivity matrix: every exposed control moves at least one measurement in the expected direction. No dead selectors.
+5. Real-time performance: measured cost of the largest engine.
+8. Driving (1b, `drive.test.js`): engine speed and road speed tied by gear ratio; 0–100 km/h and top speed against a quasi-static integration of the kernel torque curve, then against rated figures (naturally aspirated engines); traction, speed limiter, shifts, stall-free launch; `reconfigure` at full throttle preserves speed and gear.
+9. Forced induction (stage 2, `induction.test.js`): boost builds, holds its target, and produces torque; spool lag; whistle tied to the turbo shaft rather than the crank; supercharger tied to the crank; audible blow-off valve.

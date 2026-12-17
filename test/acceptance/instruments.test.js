@@ -66,7 +66,7 @@ test('quasi-static driveline check: two hand-entered cars land near their publis
   assert.ok(r2.t100 > 3.9 && r2.t100 < 4.9, `507 hp rear-drive saloon: ${r2.t100.toFixed(2)} s (published 4.2)`);
   assert.strictEqual(Q.topSpeed(v8, c2), 280, 'governed top speed');
   assert.ok(Q.launch({ ...v8, vehicle: { ...v8.vehicle, grip: 'street' } }, c2).t100 > r2.t100 * 1.1, 'less grip, slower start');
-  assert.throws(() => Q.tireRadius('big'), /pneu/);
+  assert.throws(() => Q.tireRadius('big'), /unreadable tire/);
 });
 
 test('tonal measure: an engine-like harmonic series is far above noise, hiss is at 0 dB', () => {

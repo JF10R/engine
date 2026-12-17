@@ -17,14 +17,14 @@ class E {
 }
 const html = fs.readFileSync('index.html', 'utf8');
 for (const m of html.matchAll(/id="([^"]+)"/g)) { const e = new E('div'); e.attrs.id = m[1]; reg[m[1]] = e; }
-// Elements carrying data-i18n / data-i18n-attr in index.html (French text as shipped), for the i18n checks below.
+// Elements carrying data-i18n / data-i18n-attr in index.html (English text as shipped), for the i18n checks below.
 const statics = [];
 for (const m of html.matchAll(/<(\w+)\b([^>]*\bdata-i18n[^>]*)>([^<]*)/g)) {
   const idm = /\bid="([^"]+)"/.exec(m[2]), e = idm ? reg[idm[1]] : new E(m[1]);
   const k1 = /\bdata-i18n="([^"]+)"/.exec(m[2]), k2 = /data-i18n-attr="([^"]+)"/.exec(m[2]);
   if (k1) e.attrs['data-i18n'] = k1[1];
   if (k2) e.attrs['data-i18n-attr'] = k2[1];
-  e.frText = m[3]; statics.push(e);
+  e.enText = m[3]; statics.push(e);
 }
 reg['pedal-hold'].value = '0'; reg['volume'].value = '60';
 // static ids are plain DIVs: mirror the picker markup (text field, closed panel, aria-expanded)
@@ -33,6 +33,7 @@ reg['engine-pick'].attrs['aria-expanded'] = 'false'; reg['engine-input'].attrs['
 for (const id of ['engine-pick', 'engine-panel']) reg[id].parentNode = reg['engine-picker']; for (const id of ['engine-input', 'engine-list']) reg[id].parentNode = reg['engine-panel'];
 const rafs = [];
 const htmlEl = new E('html'), store = {};
+htmlEl.classList.add('i18n-wait');
 const doc = { readyState: 'complete', hidden: false, title: '', createElement: (t) => new E(t), createTextNode: (t) => ({ nodeType: 3, nodeValue: t }), getElementById: (id) => reg[id] || null,
   querySelectorAll: (sel) => statics.filter((e) => ('data-i18n' + (sel.indexOf('-attr') > 0 ? '-attr' : '')) in e.attrs),
   addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, documentElement: htmlEl, fonts: { ready: Promise.resolve() } };
@@ -47,7 +48,7 @@ let telCb = null; const sent = [];
 const realHost = w.createEngineHost; let configs = 0;
 w.createEngineHost = (o) => { telCb = o.onTelemetry; const h = realHost(o), sc = h.setControls, scf = h.setConfig; h.setControls = (p) => { sent.push(p); return sc(p); }; h.setConfig = (c) => { configs++; return scf(c); }; return h; };
 // race-like entry (idle 2500, redline 14 000): the tuning sliders must not clamp it
-w.SAMPLE_ENGINES.push(Object.assign({}, w.SAMPLE_ENGINES[0], { id: 'test-course', make: 'Test', model: 'Course', code: 'T-14', label: 'Course test · 4 en ligne 2,0 L', layoutKey: 'i4', cylinders: 4, displacement_cc: 1998, induction: [], idle: 2500, redline: 14000 }));
+w.SAMPLE_ENGINES.push(Object.assign({}, w.SAMPLE_ENGINES[0], { id: 'test-course', make: 'Test', model: 'Course', code: 'T-14', label: 'Course test · 4 en ligne 2,0 L', labelEn: 'Test Race · 2.0 L inline-4', layoutKey: 'i4', cylinders: 4, displacement_cc: 1998, induction: [], idle: 2500, redline: 14000 }));
 const NCAT = w.SAMPLE_ENGINES.length;
 load('src/ui/app.js');
 let fails = 0;
@@ -57,8 +58,8 @@ function feed(extra) { telCb(Object.assign({ rpm: 3000, map_kPa: 90, torque_Nm: 
 let clock = 0; const run = (n) => { for (let i = 0; i < n; i++) { const f = rafs.shift(); if (f) f(clock += 16); } };
 run(3);
 if (process.env.SELFTEST_LANG) { // child run: a first load in another browser language (no saved choice)
-  const en = w.I18N.DICT.en, good = w.I18N.lang() === 'en' && reg['start'].textContent === en['start.off'] && htmlEl.attrs.lang === 'en';
-  console.log(good ? 'first load en-US: English start button' : 'FAIL: first load en-US: lang ' + w.I18N.lang() + ', start ' + JSON.stringify(reg['start'].textContent)); process.exit(good ? 0 : 1);
+  const en = w.I18N.DICT.en, good = w.I18N.lang() === 'en' && reg['start'].textContent === en['start.off'] && htmlEl.attrs.lang === 'en' && !htmlEl.classList.contains('i18n-wait');
+  console.log(good ? 'first load en-US: English start button, no i18n-wait' : 'FAIL: first load en-US: lang ' + w.I18N.lang() + ', start ' + JSON.stringify(reg['start'].textContent)); process.exit(good ? 0 : 1);
 }
 console.log('engine:', reg['engine-name'].textContent, '| sheet rows', reg['sheet'].children.length, '| options', reg['engine-list'].children.length);
 // picker: choose through the panel (open, type, Enter), as a user does
@@ -223,8 +224,10 @@ setTimeout(() => {
       const used = [];
       for (const e of statics) { if (e.attrs['data-i18n']) used.push(e.attrs['data-i18n']); for (const kv of String(e.attrs['data-i18n-attr'] || '').split(',')) if (kv) used.push(kv.split(':')[1]); }
       ok(used.length > 40 && used.every((k) => k in FR && k in EN), 'every data-i18n key of index.html is in both dictionaries (' + used.length + '): ' + used.filter((k) => !(k in FR && k in EN)));
-      const bad = statics.filter((e) => e.attrs['data-i18n'] && e.frText !== '' && FR[e.attrs['data-i18n']] !== e.frText);
-      ok(bad.length === 0, 'French dictionary text equals the French markup: ' + bad.map((e) => e.attrs['data-i18n']));
+      const bad = statics.filter((e) => e.attrs['data-i18n'] && e.enText !== '' && EN[e.attrs['data-i18n']] !== e.enText);
+      ok(bad.length === 0, 'English dictionary text equals the default English markup: ' + bad.map((e) => e.attrs['data-i18n']));
+      ok(/<html lang="en">/.test(html) && /<link rel="icon"[^>]+href="data:image\/svg\+xml,/.test(html), 'index.html defaults to English and embeds an inline SVG favicon');
+      ok(!htmlEl.classList.contains('i18n-wait'), 'I18N.apply() removes i18n-wait class');
       const pre = new Set(kf.map((k) => k.split('.')[0])), src = fs.readFileSync('src/ui/app.js', 'utf8'), cited = new Set();
       for (const m of src.matchAll(/'([a-zA-Z]+\.[A-Za-z0-9.\-]*[A-Za-z0-9\-])'/g)) if (pre.has(m[1].split('.')[0])) cited.add(m[1]);
       ok(cited.size > 100 && [...cited].every((k) => k in FR && k in EN), 'every dictionary key cited in app.js exists in both languages (' + cited.size + '): ' + [...cited].filter((k) => !(k in FR && k in EN)));

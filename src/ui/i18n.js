@@ -1,4 +1,4 @@
-// UI language: dictionary (fr, en), t(), number/unit helpers, display-time translation of catalogue labels.
+// UI language: dictionary (fr, en), t(), number/unit helpers, bilingual catalogue/layout labels.
 // Classic script, global `I18N`. Load before app.js. Static markup uses data-i18n="key" and data-i18n-attr="attr:key,attr:key".
 var I18N = (function () {
   'use strict';
@@ -304,10 +304,10 @@ var I18N = (function () {
     'picker.count.cat': ' in the catalog',
     'picker.count.sample': ' (fallback sample: catalog missing)',
     'facts.cyl': '{n}-cylinder',
-    'facts.na': 'NA',
+    'facts.na': 'naturally aspirated',
     'facts.biturbo': 'twin-turbo',
     'facts.turbo': 'turbo',
-    'facts.sc': 'supercharger',
+    'facts.sc': 'supercharged',
     'sources': 'Sources',
     'vehicle': 'Vehicle',
     'honest': 'Sounds are computed by a physics simulation: an approximation, not a recording.',
@@ -318,7 +318,7 @@ var I18N = (function () {
     'sheet.boreStroke': 'Bore × stroke',
     'sheet.compression': 'Compression ratio',
     'sheet.compressionVal': '{v}:1',
-    'sheet.induction': 'Aspiration',
+    'sheet.induction': 'Induction',
     'sheet.exhaust': 'Exhaust',
     'sheet.exCross': ' · {x}-pipe crossover',
     'sheet.firing': 'Firing order',
@@ -388,13 +388,13 @@ var I18N = (function () {
     'ro.turbo': 'Turbo speed',
     'ro.boost': 'Boost',
     'ro.spl': 'Mic level',
-    'ro.splTip': 'Physical level at the mic, before level mapping',
+    'ro.splTip': 'Physical level at the mic, before dynamic compression',
     'ro.hpTip': 'Metric horsepower (PS): 1 hp = 0.7355 kW',
     'flag.cut': 'Fuel cut',
     'flag.hold': 'Hold',
     'flag.limiter': 'Limiter',
     'flag.shift': 'Shift',
-    'flag.tcs': 'Traction ctrl',
+    'flag.tcs': 'TCS',
     'flag.launch': 'Launch',
     'flag.vlim': 'Limited',
 
@@ -412,7 +412,7 @@ var I18N = (function () {
     'brake': 'Brake',
     'brake.hint': 'hold',
     'pedal.hold': 'Pedal hold',
-    'drive.shifting': 'Shifting',
+    'drive.shifting': 'Shift mode',
     'drive.down': 'Downshift',
     'drive.up': 'Upshift',
     'drive.tcs': 'Traction control',
@@ -420,7 +420,7 @@ var I18N = (function () {
     'drive.launchRpm': 'Launch control, {rpm} rpm',
     'drive.reset': 'Standing start',
     'drive.note': 'Start: press the throttle. Or hold brake and throttle, then release the brake.',
-    'drive.noteLaunchOpt': ' Tick Launch control to hold the launch rpm.',
+    'drive.noteLaunchOpt': ' Enable Launch control to hold the launch rpm.',
     'drive.noteLaunchOn': 'Start: hold brake and throttle, the engine holds {rpm}, then release the brake.',
     'drive.noteLaunchRpm': '{rpm} rpm',
     'drive.noteLaunchOwn': 'its launch rpm',
@@ -428,7 +428,7 @@ var I18N = (function () {
     'drive.unavailNoDrive': 'Not simulated by this engine core yet: driving is unavailable.',
     'tm.head': 'Timing',
     'tm.measured': 'Measured',
-    'tm.maker': 'Manufacturer',
+    'tm.maker': 'Claimed',
     'tm.elapsed': 'Elapsed time',
     'tm.t60': '0–60 mph',
     'tm.t100': '0–100 km/h',
@@ -504,7 +504,7 @@ var I18N = (function () {
     'f.grip': 'Grip',
     'f.drive': 'Drivetrain',
     'f.noLimiter': 'Remove speed limiter',
-    'f.dynamics': 'Level spread',
+    'f.dynamics': 'Dynamic compression',
     'f.dynamicsHint': '0: realistic (stock is very quiet) · 0.7: compressed. At 0, a stock exhaust plays 20 to 35 dB below a straight pipe, as in real life.',
     'o.ind.atmo': 'Naturally aspirated',
     'o.ind.turbo': 'Turbo',
@@ -543,39 +543,7 @@ var I18N = (function () {
   // Units: semantic name -> text per language. Anything else (kPa, mm, km/h, °) is the same in both.
   var UNITS = { fr: { rpm: 'tr/min', hp: 'ch', krpm: 'k tr/min' }, en: { rpm: 'rpm', hp: 'hp', krpm: 'k rpm' } };
 
-  // French catalogue / layout label -> English, applied in order. Only used for display and search in English.
-  var PHRASES = [
-    [/(\d),(\d)/g, '$1.$2'],
-    [/quadriturbo/g, 'quad-turbo'],
-    [/modélisés : schéma limité à/g, 'modeled: layout limited to'],
-    [/deux VR8 à 90°/g, 'two 90° VR8s'],
-    [/bicylindre en L (\d+)°/g, '$1° L-twin'],
-    [/manetons décalés de (\d+)°/g, '$1° split-pin crank'],
-    [/manetons décalés/g, 'split-pin crank'],
-    [/allumages irréguliers/g, 'uneven firing'],
-    [/vilebrequin en croix/g, 'crossplane crank'],
-    [/vilebrequin plat/g, 'flat-plane crank'],
-    [/calage (\d+)°/g, '$1° crank'],
-    [/\bV(\d+) à (\d+)°/g, '$2° V$1'],
-    [/(\d+) cyl\. en ligne/g, 'inline-$1'],
-    [/(\d+) en ligne/g, 'inline-$1'],
-    [/(\d+) à plat/g, 'flat-$1'],
-    [/(\d+) cylindres/g, '$1-cylinder'],
-    [/(\d+) cyl\./g, '$1-cyl'],
-    [/(\d+) papillons/g, '$1 throttle bodies'],
-    [/plat-plane/g, 'flat-plane'],
-    [/biturbo séquentiel/g, 'sequential twin-turbo'],
-    [/biturbo/g, 'twin-turbo'],
-    [/atmosphérique/g, 'naturally aspirated'],
-    [/\batmo\b/g, 'NA'],
-    [/compresseur centrifuge/g, 'centrifugal supercharger'],
-    [/compresseur/g, 'supercharged'],
-    [/thermique seul/g, 'combustion engine only'],
-    [/puissance standard/g, 'standard output'],
-    [/tr\/min/g, 'rpm']
-  ];
-
-  // Known French strings from src/audio/host.js (not editable here), shown in English.
+  // Known French strings from src/audio/host.js, shown in English when lang === 'en'.
   var HOST = {
     'Fil principal (tampons programmés)': 'Main thread (scheduled buffers)',
     'Web Audio indisponible dans ce navigateur.': 'Web Audio is not available in this browser.',
@@ -604,16 +572,11 @@ var I18N = (function () {
   // Decimal separator: comma in French, point in English.
   function dec(s) { return lang === 'fr' ? s.replace('.', ',') : s; }
   function unit(u) { return UNITS[lang][u] || u; }
-  function label(s) {
-    if (lang === 'fr' || typeof s !== 'string') return s;
-    for (var i = 0; i < PHRASES.length; i++) s = s.replace(PHRASES[i][0], PHRASES[i][1]);
-    return s;
-  }
-  // The English form of a French label, whatever the current language (search matches both).
-  function labelEn(s) {
-    if (typeof s !== 'string') return s;
-    for (var i = 0; i < PHRASES.length; i++) s = s.replace(PHRASES[i][0], PHRASES[i][1]);
-    return s;
+  // Localized label for a catalogue/layout entry carrying { label, labelEn }.
+  function label(o) {
+    if (!o) return '';
+    if (typeof o === 'string') return o;
+    return lang === 'en' ? (o.labelEn || o.label || '') : (o.label || o.labelEn || '');
   }
   function host(m) { return lang === 'fr' ? m : (HOST[m] || String(m).replace(/ : délai dépassé$/, ': timed out')); }
 
@@ -631,7 +594,10 @@ var I18N = (function () {
         if (kv.length === 2) e.setAttribute(kv[0].trim(), t(kv[1].trim()));
       }
     }
-    if (doc.documentElement && doc.documentElement.setAttribute) doc.documentElement.setAttribute('lang', lang);
+    if (doc.documentElement) {
+      if (doc.documentElement.setAttribute) doc.documentElement.setAttribute('lang', lang);
+      if (doc.documentElement.classList) doc.documentElement.classList.remove('i18n-wait');
+    }
     doc.title = t('title');
   }
   function setLang(l) {
@@ -643,6 +609,6 @@ var I18N = (function () {
     if (changed) for (var i = 0; i < listeners.length; i++) listeners[i](l);
   }
 
-  return { t: t, dec: dec, unit: unit, label: label, labelEn: labelEn, host: host, apply: apply, setLang: setLang,
-    lang: function () { return lang; }, onChange: function (f) { listeners.push(f); }, DICT: DICT, PHRASES: PHRASES, HOST: HOST, STORE_KEY: STORE_KEY };
+  return { t: t, dec: dec, unit: unit, label: label, host: host, apply: apply, setLang: setLang,
+    lang: function () { return lang; }, onChange: function (f) { listeners.push(f); }, DICT: DICT, HOST: HOST, STORE_KEY: STORE_KEY };
 })();

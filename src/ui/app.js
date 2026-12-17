@@ -19,8 +19,8 @@
   function tr(k, v) { return I18N.t(k, v); }
   function U(u) { return I18N.unit(u); }
   function optText(o) { return o.k ? tr(o.k) : o.t; }
-  function layoutName(key) { var L = LAYOUTS[key]; return L ? I18N.label(L.label) : String(key); }
-  function engineName(s) { return s.label ? I18N.label(s.label) : s.id; }
+  function layoutName(key) { var L = LAYOUTS[key]; return L ? I18N.label(L) : String(key); }
+  function engineName(s) { return s ? (I18N.label(s) || s.id) : ''; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function nz(v, d) { return (v === null || v === undefined) ? d : v; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -262,13 +262,12 @@
   function findEngines(q) {
     var n = norm(q).trim();
     if (!n) return [];
-    var exact = CATALOG.filter(function (s) { return norm(s.label || s.id) === n || norm(I18N.labelEn(s.label || s.id)) === n; });
+    var exact = CATALOG.filter(function (s) { return norm(s.label || s.id) === n || norm(s.labelEn || s.label || s.id) === n; });
     if (exact.length) return exact;
     var toks = n.split(/\s+/);
     return CATALOG.filter(function (s) {
-      var L = LAYOUTS[s.layoutKey];   // layout label: "boxer", "en ligne", "vr6"
-      var raw = (s.label || s.id) + ' ' + (s.make || '') + ' ' + (s.model || '') + ' ' + (s.code || '') + ' ' + (L ? L.label : '');
-      var h = norm(raw + ' ' + I18N.labelEn(raw));   // the French form and the English form are both searchable
+      var L = LAYOUTS[s.layoutKey];   // layout label: "boxer", "en ligne", "inline", "vr6"
+      var h = norm((s.label || s.id) + ' ' + (s.labelEn || '') + ' ' + (s.make || '') + ' ' + (s.model || '') + ' ' + (s.code || '') + ' ' + (L ? (L.label || '') + ' ' + (L.labelEn || '') : ''));   // French and English forms are both searchable
       var hc = h.replace(/[^a-z0-9]/g, '');   // "c63" finds "C 63", "gtr" finds "GT-R"
       return toks.every(function (t) { return h.indexOf(t) >= 0 || hc.indexOf(t.replace(/[^a-z0-9]/g, '')) >= 0; });
     });
