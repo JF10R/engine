@@ -47,6 +47,7 @@ Simulateur de moteur dans le navigateur. Le son est une sortie du modèle physiq
   valvesPerCyl: 4, vvt: true, fuel: 'gasoline',            // or 'diesel'
   breath: 1,                                               // optional, 0.5 to 1.6: valve-flow coefficient fitted to the rated power (data/breath.js)
   throttles: 'individual',                                 // optional: one throttle per cylinder as stock (sport bikes, S54, S85, LFA, RB26); absent = single throttle
+  inertia_kgm2: 0.025,                                     // optional, 0.005 to 2: crank, flywheel and clutch inertia at the crank; absent = estimated from the displacement
   injection: 'direct',                                     // 'port' | 'direct' | 'dual'
   idle: 700, redline: 6500, position: 'front',             // 'front' | 'mid' | 'rear'
   induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 90 }],   // [] = atmosphérique
