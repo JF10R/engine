@@ -17,6 +17,15 @@ class E {
 }
 const html = fs.readFileSync('index.html', 'utf8');
 for (const m of html.matchAll(/id="([^"]+)"/g)) { const e = new E('div'); e.attrs.id = m[1]; reg[m[1]] = e; }
+// Elements carrying data-i18n / data-i18n-attr in index.html (French text as shipped), for the i18n checks below.
+const statics = [];
+for (const m of html.matchAll(/<(\w+)\b([^>]*\bdata-i18n[^>]*)>([^<]*)/g)) {
+  const idm = /\bid="([^"]+)"/.exec(m[2]), e = idm ? reg[idm[1]] : new E(m[1]);
+  const k1 = /\bdata-i18n="([^"]+)"/.exec(m[2]), k2 = /data-i18n-attr="([^"]+)"/.exec(m[2]);
+  if (k1) e.attrs['data-i18n'] = k1[1];
+  if (k2) e.attrs['data-i18n-attr'] = k2[1];
+  e.frText = m[3]; statics.push(e);
+}
 reg['pedal-hold'].value = '0'; reg['volume'].value = '60';
 // static ids are plain DIVs: mirror the picker markup (text field, closed panel, aria-expanded)
 reg['engine-input'].tagName = 'INPUT'; reg['engine-input'].type = 'text'; reg['engine-panel'].hidden = true;
@@ -24,18 +33,20 @@ reg['engine-pick'].attrs['aria-expanded'] = 'false'; reg['engine-input'].attrs['
 for (const id of ['engine-pick', 'engine-panel']) reg[id].parentNode = reg['engine-picker']; for (const id of ['engine-input', 'engine-list']) reg[id].parentNode = reg['engine-panel'];
 let scrolls = 0; reg['h-bench'].scrollIntoView = () => { scrolls++; };
 const rafs = [];
-const doc = { readyState: 'complete', hidden: false, createElement: (t) => new E(t), createTextNode: (t) => ({ nodeType: 3, nodeValue: t }), getElementById: (id) => reg[id] || null,
-  addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, documentElement: {}, fonts: { ready: Promise.resolve() } };
+const htmlEl = new E('html'), store = {};
+const doc = { readyState: 'complete', hidden: false, title: '', createElement: (t) => new E(t), createTextNode: (t) => ({ nodeType: 3, nodeValue: t }), getElementById: (id) => reg[id] || null,
+  querySelectorAll: (sel) => statics.filter((e) => ('data-i18n' + (sel.indexOf('-attr') > 0 ? '-attr' : '')) in e.attrs),
+  addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, documentElement: htmlEl, fonts: { ready: Promise.resolve() } };
 const w = { document: doc, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, Float32Array, Math, JSON, Array, Object, String, Number, isFinite, parseFloat, parseInt, RegExp, Error,
   getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => rafs.push(f), devicePixelRatio: 1,
-  matchMedia: () => ({ matches: false }), localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, encodeURIComponent, URL, Blob };
+  matchMedia: () => ({ matches: false }), navigator: { language: 'fr-FR' }, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem(k, v) { store[k] = String(v); } }, addEventListener() {}, encodeURIComponent, URL, Blob };
 w.window = w; vm.createContext(w);
 function load(f) { vm.runInContext(fs.readFileSync(f, 'utf8').replace(/if \(typeof module[^\n]*/, ''), w, { filename: f }); }
-['data/layouts.js', 'src/ui/sample-engines.js', 'src/ui/test-vehicles.js', 'src/audio/stub-core.js', 'src/audio/host.js', 'src/ui/gauges.js'].forEach(load);
+['data/layouts.js', 'src/ui/sample-engines.js', 'src/ui/test-vehicles.js', 'src/audio/stub-core.js', 'src/audio/host.js', 'src/ui/i18n.js', 'src/ui/gauges.js'].forEach(load);
 // Spy on the host: keep the telemetry callback (to inject contract telemetry) and every control sent.
 let telCb = null; const sent = [];
-const realHost = w.createEngineHost;
-w.createEngineHost = (o) => { telCb = o.onTelemetry; const h = realHost(o), sc = h.setControls; h.setControls = (p) => { sent.push(p); return sc(p); }; return h; };
+const realHost = w.createEngineHost; let configs = 0;
+w.createEngineHost = (o) => { telCb = o.onTelemetry; const h = realHost(o), sc = h.setControls, scf = h.setConfig; h.setControls = (p) => { sent.push(p); return sc(p); }; h.setConfig = (c) => { configs++; return scf(c); }; return h; };
 // race-like entry (idle 2500, redline 14 000): the tuning sliders must not clamp it
 w.SAMPLE_ENGINES.push(Object.assign({}, w.SAMPLE_ENGINES[0], { id: 'test-course', make: 'Test', model: 'Course', code: 'T-14', label: 'Course test · 4 en ligne 2,0 L', layoutKey: 'i4', cylinders: 4, displacement_cc: 1998, induction: [], idle: 2500, redline: 14000 }));
 const NCAT = w.SAMPLE_ENGINES.length;
@@ -166,6 +177,73 @@ setTimeout(() => {
     reg['start'].fire('click'); run(2);
     setTimeout(() => { run(5); console.log('start text:', reg['start'].textContent, '| path:', reg['audio-path-val'].textContent, '| status:', JSON.stringify(reg['status'].textContent));
       ok(scrolls === 2, 'scroll to console on each entry into drive mode only (2 entries), got ' + scrolls);
+      // ---- i18n: dictionary parity, markup keys, language switch, reversibility, English rendering ----
+      const I = w.I18N, FR = I.DICT.fr, EN = I.DICT.en, kf = Object.keys(FR), ke = Object.keys(EN);
+      ok(I.lang() === 'fr' && htmlEl.attrs.lang === 'fr', 'default language follows navigator.language (fr-FR): ' + I.lang() + ' ' + htmlEl.attrs.lang);
+      ok(kf.filter((k) => !(k in EN)).length === 0 && ke.filter((k) => !(k in FR)).length === 0, 'dictionary keys equal in fr and en: only fr [' + kf.filter((k) => !(k in EN)) + '] only en [' + ke.filter((k) => !(k in FR)) + ']');
+      // a text identical in both languages must be on this list (units, proper nouns, loan words), else it is a missing translation
+      const SAME = 'volume facts.turbo sources fuel.diesel ind.turbo ind.single ind.kind.roots gauge.mapUnit ro.lambda flag.launch drive.launch tm.t100 tm.t200 tm.t100200 shift.auto room.garage room.tunnel variant.sport variant.straight f.indType o.ind.turbo o.hdr.tri-y o.grip.sport'.split(' ');
+      const same = kf.filter((k) => FR[k] === EN[k]);
+      ok(same.length === SAME.length && same.every((k) => SAME.indexOf(k) >= 0), 'English texts left identical to the French ones are only the expected loan words/units: ' + same.filter((k) => SAME.indexOf(k) < 0) + ' / ' + SAME.filter((k) => same.indexOf(k) < 0));
+      const ph = (x) => (String(x).match(/\{\w+\}/g) || []).sort().join();
+      ok(kf.every((k) => ph(FR[k]) === ph(EN[k])), 'same {placeholders} in both languages: ' + kf.filter((k) => ph(FR[k]) !== ph(EN[k])));
+      const used = [];
+      for (const e of statics) { if (e.attrs['data-i18n']) used.push(e.attrs['data-i18n']); for (const kv of String(e.attrs['data-i18n-attr'] || '').split(',')) if (kv) used.push(kv.split(':')[1]); }
+      ok(used.length > 40 && used.every((k) => k in FR && k in EN), 'every data-i18n key of index.html is in both dictionaries (' + used.length + '): ' + used.filter((k) => !(k in FR && k in EN)));
+      const bad = statics.filter((e) => e.attrs['data-i18n'] && e.frText !== '' && FR[e.attrs['data-i18n']] !== e.frText);
+      ok(bad.length === 0, 'French dictionary text equals the French markup: ' + bad.map((e) => e.attrs['data-i18n']));
+      const pre = new Set(kf.map((k) => k.split('.')[0])), src = fs.readFileSync('src/ui/app.js', 'utf8'), cited = new Set();
+      for (const m of src.matchAll(/'([a-zA-Z]+\.[A-Za-z0-9.\-]*[A-Za-z0-9\-])'/g)) if (pre.has(m[1].split('.')[0])) cited.add(m[1]);
+      ok(cited.size > 100 && [...cited].every((k) => k in FR && k in EN), 'every dictionary key cited in app.js exists in both languages (' + cited.size + '): ' + [...cited].filter((k) => !(k in FR && k in EN)));
+      // live nodes only: re-walk from the registered roots each time, since a re-render replaces children
+      const live = () => { const all = [], seen = new Set(), walk = (e) => { if (!e || seen.has(e)) return; seen.add(e); all.push(e); (e.children || []).forEach(walk); };
+        walk(htmlEl); Object.keys(reg).forEach((id) => walk(reg[id])); statics.forEach(walk); return all; };
+      const snap = () => live().map((e) => (e.attrs ? e.attrs.id : '') + '|' + (e.tagName || '') + '|' + (e.textContent || e.nodeValue || '') + '|' + JSON.stringify(e.attrs || {}) + '|' + !!e.hidden).join('\n');
+      // the text a user could read; status and per-field errors may hold kernel messages (shown as is), so they are left out
+      const textOf = () => live().filter((e) => !/-err$|^status$/.test((e.attrs && e.attrs.id) || '')).map((e) => (e.textContent || e.nodeValue || '') + ' ' + ['title', 'aria-label', 'placeholder', 'content'].map((a) => (e.attrs && e.attrs[a]) || '').join(' ')).join('\n');
+      feed({ speed_kmh: 120, gear: 3, gearCount: 8, launchActive: true, run: { armed: false, rolling_kmh: 0, t_s: 13.2, t60mph_s: 4.61, t100_s: 4.8, t200_s: 15.9,
+        t18mile_s: 8.01, v18mile_kmh: 141.2, t14mile_s: 12.9, v14mile_kmh: 178.6, t12mile_s: 0, v12mile_kmh: 0, t1mile_s: 0, v1mile_kmh: 0, vmax_kmh: 181 } }); run(3);
+      reg['gas'].fire('pointerup'); run(80);   // let the pedal settle: frames send pedal values on their own
+      const nonPedal = () => sent.filter((c) => !('pedal' in c) && !('brake' in c)).length;   // the frame loop sends pedal/brake on its own (the test's frame clock restarts at 0)
+      const frSnap = snap(), sentN = nonPedal(), cfgN = configs, startTxt = reg['start'].textContent, bar = (id) => reg[id].attrs['aria-pressed'];
+      ok(bar('lang-fr') === 'true' && bar('lang-en') === 'false', 'toggle shows FR pressed');
+      reg['lang-en'].fire('click'); run(3);
+      ok(I.lang() === 'en' && htmlEl.attrs.lang === 'en' && doc.title === EN.title && store['banc-moteur:lang'] === 'en' && bar('lang-en') === 'true' && bar('lang-fr') === 'false', 'switch to en: <html lang>, <title>, saved choice, toggle state');
+      ok(nonPedal() === sentN && configs === cfgN, 'switching language sends no control and no config (audio untouched): ' + (nonPedal() - sentN) + ' / ' + (configs - cfgN));
+      ok([EN['start.off'], EN['start.on'], EN['start.busy']].indexOf(reg['start'].textContent) >= 0 && reg['start'].textContent !== startTxt, 'start button re-rendered in its current state: ' + startTxt + ' -> ' + reg['start'].textContent);
+      const enText = textOf();
+      // every French dictionary text that differs from its English text must be gone from the English DOM:
+      // a whole text/attribute equal to it, or (for long phrases) found inside one; short words are covered by frWords below
+      const enParts = enText.split('\n').map((x) => x.trim());
+      const leftovers = kf.filter((k) => FR[k] !== EN[k] && FR[k].indexOf('{') < 0 && FR[k].trim().length >= 3 && (enParts.some((x) => x.split('  ').some((y) => y.trim() === FR[k].trim())) || (FR[k].trim().length >= 15 && enText.indexOf(FR[k].trim()) >= 0)));
+      ok(leftovers.length === 0, 'no French-only string left in the English DOM: ' + leftovers.map((k) => k + '=' + FR[k]));
+      const frWords = ['tr/min', 'biturbo', 'atmo ', ' à plat', 'en ligne', 'cylindres', 'vilebrequin', 'compresseur', 'Cylindrée', 'non vérifié', 'Chrono', 'résultat', 'Moteur', 'Réglages', 'Véhicule'];
+      ok(frWords.every((x) => enText.indexOf(x) < 0), 'no French word fragment in the English DOM: ' + frWords.filter((x) => enText.indexOf(x) >= 0));
+      const T2 = (id) => reg[id].textContent;
+      ok(T2('tm-t60') === '4.61' + N + 's' && T2('tm-m18') === '8.01' + N + 's · 141' + N + 'km/h' && T2('tm-vmax') === '181' + N + 'km/h', 'en numbers use a decimal point: ' + T2('tm-t60') + ' | ' + T2('tm-m18'));
+      ok(/^Timer running: 13\.2/.test(T2('run-state')) && T2('gear-count') === 'of 8', 'en run state: ' + T2('run-state') + ' / ' + T2('gear-count'));
+      const rc = reg['readouts'].children, cellsEn = rc.map((c) => c.children[0].textContent + '=' + (c.children[1].children.filter((x) => x.tagName === 'SMALL')[0] || { textContent: '' }).textContent);
+      ok(/^Engine speed=rpm$/.test(cellsEn[0]) && cellsEn[3] === 'Power=hp' && cellsEn[6] === 'Turbo speed=k rpm' && cellsEn[8] === 'Mic level=dB SPL' && /0\.7355/.test(rc[3].attrs.title || ''), 'en units rpm / hp / k rpm, metric hp tooltip: ' + cellsEn.join('; ') + ' | ' + rc[3].attrs.title);
+      const sheetEn = reg['sheet'].children.map((c) => c.textContent).join(' | ');
+      ok(/Power \| \d+ kW \(\d+ hp\) at \d+ rpm/.test(sheetEn) && /Torque \| \d+ N·m at \d+ rpm/.test(sheetEn) && /Compression ratio \| \d+\.\d:1/.test(sheetEn) && !/\d,\d/.test(sheetEn), 'en spec sheet: ' + sheetEn);
+      ok(reg['engine-pick-name'].textContent === 'Kia Stinger GT 3.3T · V6 twin-turbo' && reg['engine-pick-facts'].textContent === '60° V6 · 3.3\u202fL · twin-turbo', 'en engine name + facts: ' + reg['engine-pick-name'].textContent + ' | ' + reg['engine-pick-facts'].textContent);
+      ok(reg['engine-count'].textContent === NCAT + ' engines in the catalog' || reg['engine-count'].textContent === NCAT + ' engines (fallback sample: catalog missing)', 'en count: ' + reg['engine-count'].textContent);
+      const q = (text) => { reg['engine-pick'].fire('click'); reg['engine-input'].value = text; reg['engine-input'].fire('input'); const r = reg['engine-list'].children.filter((li) => !li.hidden).length + ':' + reg['engine-hint'].textContent; reg['engine-input'].fire('keydown', { key: 'Escape' }); return r; };
+      const hits = (text) => parseInt(q(text), 10);
+      // back to French: the whole DOM is identical to what it was before
+      reg['lang-fr'].fire('click'); run(3);
+      ok(I.lang() === 'fr' && store['banc-moteur:lang'] === 'fr' && bar('lang-fr') === 'true', 'switch back to fr');
+      const frSnap2 = snap(), a1 = frSnap.split('\n'), b1 = frSnap2.split('\n'), di = a1.findIndex((x, i) => x !== b1[i]);
+      ok(frSnap === frSnap2, 'fr -> en -> fr leaves the DOM identical (French renders as before): ' + (di < 0 ? a1.length + ' vs ' + b1.length + ' nodes' : JSON.stringify(a1[di]) + ' => ' + JSON.stringify(b1[di])));
+      ok(hits('twin-turbo') >= 1 && hits('twin-turbo') === hits('biturbo'), 'search by English form while in French');
+      reg['lang-en'].fire('click'); run(2);
+      // search finds a car by its French or English form, in either language
+      ok(hits('twin-turbo') >= 1 && hits('twin-turbo') === hits('biturbo') && hits('inline') >= 1 && hits('inline') === hits('en ligne'), 'search by English and French form while in English: ' + q('twin-turbo') + ' ' + q('biturbo') + ' ' + q('inline') + ' ' + q('en ligne'));
+      ok(/ results?$/.test(q('twin-turbo')) && q('zzz') === '0:No engine matches “zzz”.', 'en picker hint and empty state: ' + q('twin-turbo') + ' / ' + q('zzz'));
+
+      reg['lang-fr'].fire('click'); run(2);
+      ok(nonPedal() === sentN && configs === cfgN, 'four language switches: still no control and no config sent: ' + nonPedal() - sentN + ' / ' + (configs - cfgN));
+
       console.log(fails ? fails + ' assertion(s) failed' : 'assertions: all passed'); process.exit(fails ? 1 : 0); }, 300);
   }, 300);
 }, 300);

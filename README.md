@@ -25,7 +25,7 @@ python -m http.server 8765
 
 Press the start button: browsers only allow audio after a user action. Developed and checked in Chrome. The sound runs in an AudioWorklet at 48 kHz, with a slower fallback on the main thread.
 
-The page is in French today; an English interface with a language toggle is being added.
+The page is in English or French: the EN | FR switch is in the header, and the first visit follows the browser language.
 
 ## Tests
 

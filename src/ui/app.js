@@ -1,5 +1,5 @@
 // Page logic: engine picker, spec sheet, bench (gauges, readouts, controls), tuning panel.
-// Classic script. Needs: ENGINE_LAYOUTS, ENGINE_CATALOG (optional), SAMPLE_ENGINES, esLoad, createEngineHost, Gauges.
+// Classic script. Needs: ENGINE_LAYOUTS, ENGINE_CATALOG (optional), SAMPLE_ENGINES, esLoad, createEngineHost, Gauges, I18N.
 (function () {
   'use strict';
 
@@ -15,7 +15,12 @@
     if (kids) for (var i = 0; i < kids.length; i++) if (kids[i]) e.appendChild(kids[i]);
     return e;
   }
-  function fmt(n, d) { return (typeof n === 'number' && isFinite(n)) ? n.toFixed(d || 0).replace('.', ',') : '—'; }
+  function fmt(n, d) { return (typeof n === 'number' && isFinite(n)) ? I18N.dec(n.toFixed(d || 0)) : '—'; }
+  function tr(k, v) { return I18N.t(k, v); }
+  function U(u) { return I18N.unit(u); }
+  function optText(o) { return o.k ? tr(o.k) : o.t; }
+  function layoutName(key) { var L = LAYOUTS[key]; return L ? I18N.label(L.label) : String(key); }
+  function engineName(s) { return s.label ? I18N.label(s.label) : s.id; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function nz(v, d) { return (v === null || v === undefined) ? d : v; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -28,17 +33,18 @@
   var ES = esLoad();
   var FEAT = ES.features || {};
 
+  // Option lists carry a dictionary key (k); optText() gives the text in the current language.
   var INDUCTION_TYPES = [
-    { v: 'atmo', t: 'Atmosphérique' }, { v: 'turbo', t: 'Turbo' }, { v: 'biturbo', t: 'Biturbo' },
-    { v: 'roots', t: 'Compresseur Roots' }, { v: 'twinscrew', t: 'Compresseur à vis' }, { v: 'centrifugal', t: 'Compresseur centrifuge' }
+    { v: 'atmo', k: 'o.ind.atmo' }, { v: 'turbo', k: 'o.ind.turbo' }, { v: 'biturbo', k: 'o.ind.biturbo' },
+    { v: 'roots', k: 'o.ind.roots' }, { v: 'twinscrew', k: 'o.ind.twinscrew' }, { v: 'centrifugal', k: 'o.ind.centrifugal' }
   ];
-  var KIND_NAME = { roots: 'Roots', twinscrew: 'à vis', centrifugal: 'centrifuge' };
-  var HEADERS = [{ v: 'log', t: 'Collecteur commun (log)' }, { v: 'equal', t: 'Longueurs égales' }, { v: 'unequal', t: 'Longueurs inégales' }, { v: 'tri-y', t: 'Tri-Y' }];
-  var CROSSOVERS = [{ v: 'none', t: 'Aucun' }, { v: 'h', t: 'Croisement en H' }, { v: 'x', t: 'Croisement en X' }];
-  var EXLAYOUTS = [{ v: 'single', t: 'Ligne simple' }, { v: 'dual', t: 'Double ligne' }];
-  var INTAKES = [{ v: 'stock', t: 'Origine' }, { v: 'open', t: 'Filtre ouvert' }, { v: 'itb', t: 'Papillons individuels' }];
-  var BOVS = [{ v: 'recirc', t: 'Recirculation' }, { v: 'atmo', t: 'À l\u2019atmosphère' }, { v: 'none', t: 'Aucune' }];
-  var VARIANTS = [{ v: 'stock', t: 'Origine' }, { v: 'sport', t: 'Sport' }, { v: 'straight', t: 'Straight pipe' }, { v: 'open', t: 'Collecteurs ouverts' }];
+  var SC_KINDS = { roots: 1, twinscrew: 1, centrifugal: 1 };
+  var HEADERS = [{ v: 'log', k: 'o.hdr.log' }, { v: 'equal', k: 'o.hdr.equal' }, { v: 'unequal', k: 'o.hdr.unequal' }, { v: 'tri-y', k: 'o.hdr.tri-y' }];
+  var CROSSOVERS = [{ v: 'none', k: 'o.cross.none' }, { v: 'h', k: 'o.cross.h' }, { v: 'x', k: 'o.cross.x' }];
+  var EXLAYOUTS = [{ v: 'single', k: 'o.exl.single' }, { v: 'dual', k: 'o.exl.dual' }];
+  var INTAKES = [{ v: 'stock', k: 'o.intake.stock' }, { v: 'open', k: 'o.intake.open' }, { v: 'itb', k: 'o.intake.itb' }];
+  var BOVS = [{ v: 'recirc', k: 'o.bov.recirc' }, { v: 'atmo', k: 'o.bov.atmo' }, { v: 'none', k: 'o.bov.none' }];
+  var VARIANTS = [{ v: 'stock', k: 'variant.stock' }, { v: 'sport', k: 'variant.sport' }, { v: 'straight', k: 'variant.straight' }, { v: 'open', k: 'variant.open' }];
 
   // ---------- state ----------
   var spec = null, cfg = null, cal = { refGain: 1, refLevel: 1 };
@@ -79,7 +85,14 @@
   }
 
   // ---------- status / errors ----------
-  function setStatus(msg) { $('status').textContent = msg || ''; }
+  // A status built from a dictionary key is kept so it can be re-rendered when the language changes; kernel/host text is shown as is (host text is mapped where known).
+  var statusState = null;
+  function setStatus(msg) { statusState = null; $('status').textContent = msg || ''; }
+  function setStatusKey(key, m) { statusState = { key: key, m: m }; renderStatus(); }
+  function renderStatus() { if (statusState) $('status').textContent = tr(statusState.key, { m: I18N.host(statusState.m) }); }
+  var coreFlag = null, audioPath = '';
+  function renderFlag() { if (coreFlag) $('stub-flag').textContent = tr(coreFlag); }
+  function renderAudioPath() { $('audio-path-val').textContent = audioPath ? I18N.host(audioPath) : tr('audioIdle'); }
   function clearErrors() { for (var i = 0; i < fields.length; i++) fields[i].err.textContent = ''; setStatus(''); }
   function showError(d, msg) { if (d) d.err.textContent = msg; else setStatus(msg); }
 
@@ -102,7 +115,7 @@
     }
     // Say which core is playing: the placeholder is not the physical model, and the real one is not validated yet.
     $('stub-flag').hidden = !(c.stub || window.ES_WIP);
-    $('stub-flag').textContent = c.stub ? 'Noyau provisoire : son factice, pas le modèle physique' : 'Modèle physique en cours de réglage : non validé';
+    coreFlag = c.stub ? 'stub.stub' : 'stub.wip'; renderFlag();
     clearErrors();
     host.setConfig(c);
     if (loadSeg) syncDrive();
@@ -113,8 +126,8 @@
   // ---------- audio host ----------
   var host = createEngineHost({
     onTelemetry: function (t) { tel = t; },
-    onPath: function (p) { $('audio-path-val').textContent = p || '— inactif'; },
-    onError: function (m) { setStatus('Audio : ' + m); }
+    onPath: function (p) { audioPath = p || ''; renderAudioPath(); },
+    onError: function (m) { setStatusKey('status.audio', m); }
   });
 
   function sendControls(partial) {
@@ -131,43 +144,47 @@
     }
     return false;
   }
+  function estBadge() { return el('span', { class: 'est', text: tr('est.badge'), title: tr('est.tip') }); }
   function sheetRow(dl, label, text, keys, list) {
     var dd = el('dd', { text: text });
-    if (keys && estimated(keys, list)) dd.appendChild(el('span', { class: 'est', text: 'non vérifié', title: 'Valeur non confirmée par la source citée' }));
+    if (keys && estimated(keys, list)) dd.appendChild(estBadge());
     dl.appendChild(el('dt', { text: label }));
     dl.appendChild(dd);
     return dd;
   }
   function describeInduction() {
     var l = spec.induction || [];
-    if (!l.length) return 'Atmosphérique';
+    if (!l.length) return tr('ind.atmo');
     return l.map(function (s) {
-      var ARR = { single: 'Turbo', 'twin-scroll': 'Turbo à double entrée (simulé comme un turbo simple)', parallel: 'Biturbo parallèle', sequential: 'Biturbo séquentiel (simulé en parallèle)' };
-      var p = s.type === 'turbo' ? (ARR[s.arrangement] || (s.count === 2 ? 'Biturbo' : 'Turbo')) : 'Compresseur ' + (KIND_NAME[s.kind] || s.kind || '');
+      var ARR = { single: 'ind.single', 'twin-scroll': 'ind.twinscroll', parallel: 'ind.parallel', sequential: 'ind.sequential' };
+      var p = s.type === 'turbo' ? (ARR[s.arrangement] ? tr(ARR[s.arrangement]) : (s.count === 2 ? tr('ind.biturbo') : tr('ind.turbo')))
+        : tr('ind.sc', { k: SC_KINDS[s.kind] ? tr('ind.kind.' + s.kind) : (s.kind || '') }).replace(/^ /, '');
       return p + (s.boost_kPa ? ', ' + fmt(s.boost_kPa) + ' kPa' : '');
     }).join(' + ');
   }
   function renderSheet() {
     var L = LAYOUTS[spec.layoutKey], r = spec.rated || {};
-    $('engine-name').textContent = spec.label || (spec.make + ' ' + spec.model);
+    $('engine-name').textContent = spec.label ? engineName(spec) : (spec.make + ' ' + spec.model);
     var dl = $('sheet'); dl.textContent = '';
-    sheetRow(dl, 'Architecture', L ? L.label : String(spec.layoutKey), ['layoutKey', 'layout']);
-    sheetRow(dl, 'Cylindrée', nz(spec.displacement_cc, null) === null ? '—' : fmt(spec.displacement_cc / 1000, 1) + ' L (' + fmt(spec.displacement_cc) + ' cm³)', ['displacement_cc', 'displacement']);
-    sheetRow(dl, 'Alésage × course', fmt(spec.bore, 1) + ' × ' + fmt(spec.stroke, 1) + ' mm', ['bore', 'stroke']);
-    sheetRow(dl, 'Compression', fmt(spec.compression, 1) + ' : 1', ['compression']);
-    var ddInd = sheetRow(dl, 'Admission', describeInduction(), ['induction', 'boost_kPa']);
-    if (!FEAT.induction && spec.induction && spec.induction.length) ddInd.appendChild(el('span', { class: 'est', text: 'pas encore simulée', title: 'Ce noyau ne simule pas encore la suralimentation.' }));
+    sheetRow(dl, tr('sheet.layout'), L ? layoutName(spec.layoutKey) : String(spec.layoutKey), ['layoutKey', 'layout']);
+    sheetRow(dl, tr('sheet.displacement'), nz(spec.displacement_cc, null) === null ? '—' : tr('sheet.displacementVal', { l: fmt(spec.displacement_cc / 1000, 1), cc: fmt(spec.displacement_cc) }), ['displacement_cc', 'displacement']);
+    sheetRow(dl, tr('sheet.boreStroke'), fmt(spec.bore, 1) + ' × ' + fmt(spec.stroke, 1) + ' mm', ['bore', 'stroke']);
+    sheetRow(dl, tr('sheet.compression'), tr('sheet.compressionVal', { v: fmt(spec.compression, 1) }), ['compression']);
+    var ddInd = sheetRow(dl, tr('sheet.induction'), describeInduction(), ['induction', 'boost_kPa']);
+    if (!FEAT.induction && spec.induction && spec.induction.length) ddInd.appendChild(el('span', { class: 'est', text: tr('est.nosim'), title: tr('est.nosimTip') }));
     var ex = spec.exhaust;
-    if (ex) sheetRow(dl, 'Échappement', (ex.layout === 'dual' ? 'Double ligne' : 'Ligne simple') + ' · ' +
-      ((HEADERS.filter(function (h) { return h.v === ex.headers; })[0] || { t: ex.headers || '—' }).t.toLowerCase()) +
-      (ex.crossover && ex.crossover !== 'none' ? ' · croisement en ' + ex.crossover.toUpperCase() : ''), ['exhaust']);
-    sheetRow(dl, 'Allumage', spec.firingOrder || (L && L.order) || '—', ['firingOrder']);
-    sheetRow(dl, 'Distribution', nz(spec.valvesPerCyl, '—') + ' soupapes par cylindre' + (spec.vvt ? ' · calage variable' : ''), ['valvesPerCyl', 'vvt']);
-    sheetRow(dl, 'Carburant', (spec.fuel === 'diesel' ? 'Diesel' : 'Essence') + (spec.injection ? ' · injection ' + ({ port: 'indirecte', direct: 'directe', dual: 'mixte' }[spec.injection] || spec.injection) : ''), ['fuel', 'injection']);
-    sheetRow(dl, 'Puissance', fmt(r.power_kW) + ' kW (' + fmt(r.power_kW * 1.35962) + ' ch) à ' + fmt(r.power_rpm) + ' tr/min', ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
-    sheetRow(dl, 'Couple', fmt(r.torque_Nm) + ' N·m à ' + fmt(r.torque_rpm) + ' tr/min', ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
-    sheetRow(dl, 'Rupteur', fmt(spec.redline) + ' tr/min', ['redline']);
-    sheetRow(dl, 'Ralenti', fmt(spec.idle) + ' tr/min', ['idle']);
+    if (ex) sheetRow(dl, tr('sheet.exhaust'), (ex.layout === 'dual' ? tr('o.exl.dual') : tr('o.exl.single')) + ' · ' +
+      (HEADERS.filter(function (h) { return h.v === ex.headers; })[0] ? tr(HEADERS.filter(function (h) { return h.v === ex.headers; })[0].k) : (ex.headers || '—')).toLowerCase() +
+      (ex.crossover && ex.crossover !== 'none' ? tr('sheet.exCross', { x: ex.crossover.toUpperCase() }) : ''), ['exhaust']);
+    sheetRow(dl, tr('sheet.firing'), spec.firingOrder || (L && L.order) || '—', ['firingOrder']);
+    sheetRow(dl, tr('sheet.valvetrain'), tr('sheet.valves', { n: nz(spec.valvesPerCyl, '—') }) + (spec.vvt ? tr('sheet.vvt') : ''), ['valvesPerCyl', 'vvt']);
+    var INJ = { port: 1, direct: 1, dual: 1 };
+    sheetRow(dl, tr('sheet.fuel'), (spec.fuel === 'diesel' ? tr('fuel.diesel') : tr('fuel.gasoline')) + (spec.injection ? tr('sheet.injection', { x: INJ[spec.injection] ? tr('inj.' + spec.injection) : spec.injection }) : ''), ['fuel', 'injection']);
+    var ddPow = sheetRow(dl, tr('sheet.power'), tr('sheet.powerVal', { kw: fmt(r.power_kW), hp: fmt(r.power_kW * 1.35962), rpm: fmt(r.power_rpm) }), ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
+    if (tr('sheet.powerTip')) ddPow.setAttribute('title', tr('sheet.powerTip'));
+    sheetRow(dl, tr('sheet.torque'), tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }), ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
+    sheetRow(dl, tr('sheet.redline'), tr('sheet.rpmVal', { v: fmt(spec.redline) }), ['redline']);
+    sheetRow(dl, tr('sheet.idle'), tr('sheet.rpmVal', { v: fmt(spec.idle) }), ['idle']);
     var ul = $('sources'); ul.textContent = '';
     (spec.sources || []).forEach(function (u) {
       var a = el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: u.replace(/^https?:\/\//, '') });
@@ -178,10 +195,10 @@
 
   // ---------- vehicle ----------
   var GENERIC_VEHICLE = { mass_kg: 1500, drive: 'fwd', gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 }, grip: 'street' };
-  var DRIVES = [{ v: 'fwd', t: 'Traction' }, { v: 'rwd', t: 'Propulsion' }, { v: 'awd', t: 'Intégrale' }];
-  var BOXES = [{ v: 'manual', t: 'Manuelle' }, { v: 'auto', t: 'Automatique' }, { v: 'dct', t: 'Double embrayage' }];
-  var GRIPS = [{ v: 'street', t: 'Route' }, { v: 'sport', t: 'Sport' }, { v: 'track', t: 'Piste' }];
-  function nameOf(list, v) { var r = list.filter(function (o) { return o.v === v; })[0]; return r ? r.t : String(v); }
+  var DRIVES = [{ v: 'fwd', k: 'o.drive.fwd' }, { v: 'rwd', k: 'o.drive.rwd' }, { v: 'awd', k: 'o.drive.awd' }];
+  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }];
+  var GRIPS = [{ v: 'street', k: 'o.grip.street' }, { v: 'sport', k: 'o.grip.sport' }, { v: 'track', k: 'o.grip.track' }];
+  function nameOf(list, v) { var r = list.filter(function (o) { return o.v === v; })[0]; return r ? optText(r) : String(v); }
   function baseVehicle() { return spec.vehicle || GENERIC_VEHICLE; }
   // Launch control: offered only when the car has one (spec.vehicle.launchControl), off after every engine change.
   function launchSpec() { return (spec && spec.vehicle && spec.vehicle.launchControl) || null; }
@@ -189,48 +206,51 @@
     var lc = launchSpec(), on = !!lc && $('launch').checked;
     $('launch-row').hidden = !lc;
     $('flag-launch').hidden = !lc;
-    $('launch-label').textContent = lc && lc.rpm ? 'Launch control, ' + fmt(lc.rpm) + '\u202ftr/min' : 'Launch control';
+    $('launch-label').textContent = lc && lc.rpm ? tr('drive.launchRpm', { rpm: fmt(lc.rpm) }) : tr('drive.launch');
     $('start-note').textContent = on
-      ? 'Départ : garder frein et gaz enfoncés, le moteur tient ' + (lc.rpm ? fmt(lc.rpm) + '\u202ftr/min' : 'son régime de départ') + ', puis relâcher le frein.'
-      : 'Départ : garder frein et gaz enfoncés, puis relâcher le frein.' + (lc ? ' Cocher Launch control pour tenir le régime de départ.' : '');
+      ? tr('drive.noteLaunchOn', { rpm: lc.rpm ? tr('drive.noteLaunchRpm', { rpm: fmt(lc.rpm) }) : tr('drive.noteLaunchOwn') })
+      : tr('drive.note') + (lc ? tr('drive.noteLaunchOpt') : '');
   }
   function resetLaunch() { $('launch').checked = false; sendControls({ launch: false }); syncLaunch(); }
-  function renderVehicle() {
+  function renderVehicle() { resetLaunch(); renderVehicleSheet(); }
+  // Sheet only (no launch reset): also what a language change re-runs.
+  function renderVehicleSheet() {
     var v = spec.vehicle, dl = $('vsheet'), ul = $('vsources'), note = $('vehicle-note');
     dl.textContent = ''; ul.textContent = '';
-    resetLaunch();
     note.hidden = false;
     if (!v) {
-      note.textContent = 'Véhicule type : berline de 1500 kg, traction, boîte manuelle à 6 rapports (aucun véhicule au catalogue pour ce moteur).';
+      note.textContent = tr('veh.generic');
       return;
     }
-    note.hidden = true;
+    note.hidden = true; note.textContent = '';
     var e = v.estimated || [], g = v.gearbox || {};
-    sheetRow(dl, 'Masse', fmt(v.mass_kg) + ' kg à vide', ['mass_kg'], e);
-    sheetRow(dl, 'Transmission', nameOf(DRIVES, v.drive), ['drive'], e);
-    sheetRow(dl, 'Boîte', nameOf(BOXES, g.type) + ' · ' + (g.ratios ? g.ratios.length : '—') + ' rapports', ['gearbox.type', 'gearbox.ratios', 'gearbox'], e);
-    sheetRow(dl, 'Rapport final', fmt(g.final, 3), ['gearbox.final', 'gearbox'], e);
-    sheetRow(dl, 'Pneus', v.tire || '—', ['tire'], e);
-    sheetRow(dl, 'Cx · surface', 'Cx ' + fmt(v.cd, 2) + ' · ' + fmt(v.frontalArea_m2, 2) + ' m²', ['cd', 'frontalArea_m2'], e);
-    sheetRow(dl, 'Bridée à', v.limiter_kmh ? fmt(v.limiter_kmh) + ' km/h' : 'aucune bride', ['limiter_kmh'], e);
+    sheetRow(dl, tr('veh.mass'), tr('veh.massVal', { v: fmt(v.mass_kg) }), ['mass_kg'], e);
+    sheetRow(dl, tr('veh.drive'), nameOf(DRIVES, v.drive), ['drive'], e);
+    sheetRow(dl, tr('veh.gearbox'), tr('veh.gearboxVal', { type: nameOf(BOXES, g.type), n: g.ratios ? g.ratios.length : '—' }), ['gearbox.type', 'gearbox.ratios', 'gearbox'], e);
+    sheetRow(dl, tr('veh.final'), fmt(g.final, 3), ['gearbox.final', 'gearbox'], e);
+    sheetRow(dl, tr('veh.tires'), v.tire || '—', ['tire'], e);
+    sheetRow(dl, tr('veh.cd'), tr('veh.cdVal', { cd: fmt(v.cd, 2), a: fmt(v.frontalArea_m2, 2) }), ['cd', 'frontalArea_m2'], e);
+    sheetRow(dl, tr('veh.limiter'), v.limiter_kmh ? fmt(v.limiter_kmh) + ' km/h' : tr('veh.noLimiter'), ['limiter_kmh'], e);
     (v.sources || []).forEach(function (u) {
       ul.appendChild(el('li', null, [el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: u.replace(/^https?:\/\//, '') })]));
     });
     var r = v.rated || {}, ve = v.estimated || [];
     function rt(id, val, unit, key, dec) {
       var td = $(id); td.textContent = val ? fmt(val, dec) + '\u202f' + unit : '—';
-      if (val && estimated([key], ve)) td.appendChild(el('span', { class: 'est', text: 'non vérifié', title: 'Valeur non confirmée par la source citée' }));
+      if (val && estimated([key], ve)) td.appendChild(estBadge());
     }
     rt('rt-t100', r.zeroTo100_s, 's', 'rated.zeroTo100_s', 1);
     rt('rt-vmax', r.topSpeed_kmh, 'km/h', 'rated.topSpeed_kmh', 0);
   }
   function driveAvailable() { return !!(cfg && cfg.vehicle && FEAT.drive); }
+  function renderDriveReason() {
+    $('drive-reason').textContent = driveAvailable() ? '' : tr(FEAT.drive ? 'drive.unavailNoVeh' : 'drive.unavailNoDrive');
+  }
   function syncDrive() {
     var ok = driveAvailable(), inp = $('loadmode-drive');
     if (inp) inp.disabled = !ok;
-    var why = $('drive-reason');
-    why.hidden = ok;
-    why.textContent = ok ? '' : (FEAT.drive ? 'Conduite indisponible : ce noyau ne fournit pas de véhicule.' : 'Pas encore simulée par ce noyau : la conduite n\u2019est pas disponible.');
+    $('drive-reason').hidden = ok;
+    renderDriveReason();
     if (!ok && controls.loadMode === 'drive') { sendControls({ loadMode: 'neutral' }); loadSeg.set('neutral'); }
     syncBenchVisibility();
   }
@@ -240,12 +260,13 @@
   function findEngines(q) {
     var n = norm(q).trim();
     if (!n) return [];
-    var exact = CATALOG.filter(function (s) { return norm(s.label || s.id) === n; });
+    var exact = CATALOG.filter(function (s) { return norm(s.label || s.id) === n || norm(I18N.labelEn(s.label || s.id)) === n; });
     if (exact.length) return exact;
     var toks = n.split(/\s+/);
     return CATALOG.filter(function (s) {
       var L = LAYOUTS[s.layoutKey];   // layout label: "boxer", "en ligne", "vr6"
-      var h = norm((s.label || s.id) + ' ' + (s.make || '') + ' ' + (s.model || '') + ' ' + (s.code || '') + ' ' + (L ? L.label : ''));
+      var raw = (s.label || s.id) + ' ' + (s.make || '') + ' ' + (s.model || '') + ' ' + (s.code || '') + ' ' + (L ? L.label : '');
+      var h = norm(raw + ' ' + I18N.labelEn(raw));   // the French form and the English form are both searchable
       var hc = h.replace(/[^a-z0-9]/g, '');   // "c63" finds "C 63", "gtr" finds "GT-R"
       return toks.every(function (t) { return h.indexOf(t) >= 0 || hc.indexOf(t.replace(/[^a-z0-9]/g, '')) >= 0; });
     });
@@ -255,9 +276,8 @@
     if (typeof VEHICLE_CATALOG !== 'undefined' && VEHICLE_CATALOG && VEHICLE_CATALOG[s.id]) spec.vehicle = VEHICLE_CATALOG[s.id]; else delete spec.vehicle;
     tune = defaultTune();
     initInd();
-    $('engine-pick-name').textContent = s.label || s.id;
-    $('engine-pick-facts').textContent = factsOf(s, false);
-    try { cal = ES.calibrate(spec, LAYOUTS); } catch (e) { cal = { refGain: 1, refLevel: 1 }; setStatus('Calibration : ' + (e && e.message || e)); }
+    renderPickerButton();
+    try { cal = ES.calibrate(spec, LAYOUTS); } catch (e) { cal = { refGain: 1, refLevel: 1 }; setStatusKey('status.calib', e && e.message || e); }
     renderSheet();
     renderVehicle();
     syncFields();
@@ -272,22 +292,31 @@
   // ---------- engine picker: a button shows the choice, a combobox panel searches the catalogue ----------
   function factsOf(s, withPower) {
     var L = LAYOUTS[s.layoutKey], l = s.induction || [], r = s.rated || {};
-    var asp = l.length ? l.map(function (i) { return i.type === 'turbo' ? (i.count === 2 ? 'biturbo' : 'turbo') : 'compresseur'; }).join(' + ') : 'atmo';
-    var f = [L ? L.label : (s.cylinders ? s.cylinders + ' cylindres' : null), s.displacement_cc ? fmt(s.displacement_cc / 1000, 1) + ' L' : null, asp];
-    if (withPower && r.power_kW) f.push(fmt(r.power_kW * 1.35962) + ' ch');
+    var asp = l.length ? l.map(function (i) { return i.type === 'turbo' ? (i.count === 2 ? tr('facts.biturbo') : tr('facts.turbo')) : tr('facts.sc'); }).join(' + ') : tr('facts.na');
+    var f = [L ? layoutName(s.layoutKey) : (s.cylinders ? tr('facts.cyl', { n: s.cylinders }) : null), s.displacement_cc ? fmt(s.displacement_cc / 1000, 1) + '\u202fL' : null, asp];
+    if (withPower && r.power_kW) f.push(fmt(r.power_kW * 1.35962) + '\u202f' + U('hp'));
     return f.filter(Boolean).join(' · ');
   }
+  function renderPickerButton() {
+    $('engine-pick-name').textContent = engineName(spec);
+    $('engine-pick-facts').textContent = factsOf(spec, false);
+  }
+  function renderCount() {
+    var n = CATALOG.length;
+    $('engine-count').textContent = tr(n > 1 ? 'picker.count.many' : 'picker.count.one', { n: n }) + (usingSamples ? tr('picker.count.sample') : tr('picker.count.cat'));
+  }
+  var refreshPicker = function () {};
   var openPicker = function () {};
   function buildPicker() {
     var root = $('engine-picker'), btn = $('engine-pick'), panel = $('engine-panel'), input = $('engine-input'), list = $('engine-list'), hint = $('engine-hint');
     // Rows are built once; filtering only hides them, so 100 entries stay cheap.
     var opts = CATALOG.map(function (s, i) {
-      var cur = el('span', { class: 'est cur', text: 'actuel' });
-      var li = el('li', { id: 'engine-opt-' + i, role: 'option', 'aria-selected': 'false' },
-        [el('span', { class: 'opt-name', text: s.label || s.id }, [cur]), el('span', { class: 'opt-facts', text: factsOf(s, true) })]);
+      var cur = el('span', { class: 'est cur', text: tr('picker.current') });
+      var nm = el('span', { class: 'opt-name', text: engineName(s) }, [cur]), ft = el('span', { class: 'opt-facts', text: factsOf(s, true) });
+      var li = el('li', { id: 'engine-opt-' + i, role: 'option', 'aria-selected': 'false' }, [nm, ft]);
       li.addEventListener('click', function () { choose(s); });
       list.appendChild(li);
-      return { li: li, s: s, cur: cur };
+      return { li: li, s: s, cur: cur, nm: nm, ft: ft };
     });
     var shown = [], active = -1, activeLi = null;
     function setActive(k) {
@@ -303,7 +332,7 @@
       var q = input.value, typed = !!norm(q).trim(), m = typed ? findEngines(q) : CATALOG, ci = 0;
       shown = [];
       opts.forEach(function (o) { var on = m.indexOf(o.s) >= 0; o.li.hidden = !on; if (on) { if (o.s === spec) ci = shown.length; shown.push(o); } });
-      hint.textContent = !typed ? '' : shown.length ? shown.length + (shown.length > 1 ? ' résultats' : ' résultat') : 'Aucun moteur ne correspond à « ' + q.trim() + ' ».';
+      hint.textContent = !typed ? '' : shown.length ? tr(shown.length > 1 ? 'picker.results.many' : 'picker.results.one', { n: shown.length }) : tr('picker.none', { q: q.trim() });
       setActive(typed ? 0 : ci);   // typing: Enter takes the best match; empty: start on the current engine
     }
     function isOpen() { return !panel.hidden; }
@@ -328,6 +357,14 @@
     function choose(s) { close(true); if (s !== spec) selectEngine(s); }
     function inside(n) { for (; n; n = n.parentNode) if (n === root) return true; return false; }
     openPicker = open;
+    // Language change: rewrite the row texts in place (the open/closed state, the query and the active row stay).
+    refreshPicker = function () {
+      opts.forEach(function (o) {
+        o.nm.textContent = engineName(o.s); o.nm.appendChild(o.cur); o.cur.textContent = tr('picker.current');
+        o.ft.textContent = factsOf(o.s, true);
+      });
+      if (isOpen()) { var keep = shown[active]; filter(); if (keep && shown.indexOf(keep) >= 0) setActive(shown.indexOf(keep)); }
+    };
     btn.addEventListener('click', function () { if (isOpen()) close(true); else open(); });
     btn.addEventListener('keydown', function (e) { if (e.repeat && e.key === 'Enter') e.preventDefault(); });   // a held Enter must not reopen it
     input.addEventListener('input', filter);
@@ -348,7 +385,7 @@
   // ---------- generic field builder (Réglages) ----------
   function addField(parent, d) {
     var row = el('div', { class: 'row' + (d.kind === 'check' ? ' check' : ''), id: 'row-' + d.id });
-    var lab = el('label', { class: 'lbl', for: d.id, text: d.label });
+    var lab = el('label', { class: 'lbl', for: d.id, text: tr(d.label) });   // d.label is a dictionary key
     var err = el('span', { class: 'err', id: d.id + '-err', 'aria-live': 'polite' });
     var out = null, input, ctl = el('div', { class: 'ctl' });
     if (d.kind === 'range') {
@@ -361,10 +398,10 @@
     }
     ctl.appendChild(input);
     if (d.kind === 'check') { row.appendChild(ctl); row.appendChild(lab); } else { row.appendChild(lab); if (out) row.appendChild(out); row.appendChild(ctl); }
-    if (d.hint) row.appendChild(el('p', { class: 'hint', id: d.id + '-hint', text: d.hint }));
+    if (d.hint) row.appendChild(d.hintEl = el('p', { class: 'hint', id: d.id + '-hint', text: tr(d.hint) }));
     row.appendChild(err);
     parent.appendChild(row);
-    d.row = row; d.input = input; d.out = out; d.err = err;
+    d.row = row; d.input = input; d.out = out; d.err = err; d.labelEl = lab;
     input.addEventListener(d.kind === 'range' ? 'input' : 'change', function () {
       var v = d.kind === 'range' ? parseFloat(input.value) : d.kind === 'check' ? input.checked : input.value;
       lastCtl = d;
@@ -378,20 +415,32 @@
     return d;
   }
   function showOut(d) {
-    if (d.out) d.out.textContent = fmt(parseFloat(d.input.value), d.digits || 0) + (d.unit ? '\u202f' + d.unit : '');
+    if (d.out) d.out.textContent = fmt(parseFloat(d.input.value), d.digits || 0) + (d.unit ? '\u202f' + U(d.unit) : '');
   }
   function syncVisibility() {
     for (var i = 0; i < fields.length; i++) if (fields[i].visible) fields[i].row.hidden = !fields[i].visible();
+  }
+  function fillOptions(d) {
+    d.input.textContent = '';
+    d.options().forEach(function (o) { d.input.appendChild(el('option', { value: o.v, text: optText(o) })); });
+  }
+  // Language change: labels, hints, option texts and unit outputs only; values and error messages stay.
+  function relabelFields() {
+    groupEls.forEach(function (g) { g.el.textContent = tr(g.key); });
+    for (var i = 0; i < fields.length; i++) {
+      var d = fields[i];
+      d.labelEl.textContent = tr(d.label);
+      if (d.hintEl) d.hintEl.textContent = tr(d.hint);
+      if (typeof d.options === 'function') { var cur = d.input.value; fillOptions(d); d.input.value = cur; }
+      showOut(d);
+    }
+    var note = $('ind-note'); if (note) note.textContent = tr('f.indNote');
   }
   function syncFields() {
     if (!spec) return;
     for (var i = 0; i < fields.length; i++) {
       var d = fields[i];
-      if (typeof d.options === 'function') {
-        var opts = d.options();
-        d.input.textContent = '';
-        opts.forEach(function (o) { d.input.appendChild(el('option', { value: o.v, text: o.t })); });
-      }
+      if (typeof d.options === 'function') fillOptions(d);
       if (d.range) { var r = d.range(); d.input.setAttribute('min', r[0]); d.input.setAttribute('max', r[1]); }   // bounds before value: the browser clamps to them
       var v = d.read();
       if (d.kind === 'check') d.input.checked = !!v; else d.input.value = v;
@@ -400,9 +449,11 @@
     }
     syncVisibility();
   }
+  var groupEls = [];
   function group(parent, title, open) {
-    var det = el('details', open ? { open: '' } : null);
-    det.appendChild(el('summary', { text: title }));
+    var det = el('details', open ? { open: '' } : null), sm = el('summary', { text: tr(title) });   // title is a dictionary key
+    groupEls.push({ el: sm, key: title });
+    det.appendChild(sm);
     var body = el('div', { class: 'body' });
     det.appendChild(body); parent.appendChild(det);
     return body;
@@ -422,68 +473,69 @@
     }
     var b;
     // Architecture
-    b = group(root, 'Architecture', true);
-    sel(b, 'tune-layout', 'Architecture (ordre d\u2019allumage)', function () {
-      return Object.keys(LAYOUTS).filter(function (k) { return LAYOUTS[k].cylinders === spec.cylinders; }).map(function (k) { return { v: k, t: LAYOUTS[k].label }; });
+    b = group(root, 'g.layout', true);
+    sel(b, 'tune-layout', 'f.layout', function () {
+      return Object.keys(LAYOUTS).filter(function (k) { return LAYOUTS[k].cylinders === spec.cylinders; }).map(function (k) { return { v: k, t: layoutName(k) }; });
     }, function () { return nz(tune.layoutKey, spec.layoutKey); }, function (v) { tune.layoutKey = v === spec.layoutKey ? null : v; });
-    sel(b, 'tune-headers', 'Collecteurs', HEADERS, function () { return nz(tune.exhaust.headers, nz(spec.exhaust && spec.exhaust.headers, 'log')); }, function (v) { tune.exhaust.headers = v; });
-    sel(b, 'tune-crossover', 'Croisement', CROSSOVERS, function () { return nz(tune.exhaust.crossover, nz(spec.exhaust && spec.exhaust.crossover, 'none')); }, function (v) { tune.exhaust.crossover = v; });
-    sel(b, 'tune-exlayout', 'Ligne d\u2019échappement', EXLAYOUTS, function () { return nz(tune.exhaust.layout, nz(spec.exhaust && spec.exhaust.layout, 'single')); }, function (v) { tune.exhaust.layout = v; });
-    rng(b, 'tune-diameter', 'Diamètre d\u2019échappement', 0.7, 1.5, 0.01, '×', 2, function () { return tune.exhaust.diameterScale; }, function (v) { tune.exhaust.diameterScale = v; });
+    sel(b, 'tune-headers', 'f.headers', HEADERS, function () { return nz(tune.exhaust.headers, nz(spec.exhaust && spec.exhaust.headers, 'log')); }, function (v) { tune.exhaust.headers = v; });
+    sel(b, 'tune-crossover', 'f.crossover', CROSSOVERS, function () { return nz(tune.exhaust.crossover, nz(spec.exhaust && spec.exhaust.crossover, 'none')); }, function (v) { tune.exhaust.crossover = v; });
+    sel(b, 'tune-exlayout', 'f.exlayout', EXLAYOUTS, function () { return nz(tune.exhaust.layout, nz(spec.exhaust && spec.exhaust.layout, 'single')); }, function (v) { tune.exhaust.layout = v; });
+    rng(b, 'tune-diameter', 'f.diameter', 0.7, 1.5, 0.01, '×', 2, function () { return tune.exhaust.diameterScale; }, function (v) { tune.exhaust.diameterScale = v; });
     // Admission
-    b = group(root, 'Admission', false);
-    sel(b, 'tune-intake', 'Admission', INTAKES, function () { return tune.intake; }, function (v) { tune.intake = v; });
+    b = group(root, 'g.intake', false);
+    sel(b, 'tune-intake', 'f.intake', INTAKES, function () { return tune.intake; }, function (v) { tune.intake = v; });
     // Suralimentation
-    b = group(root, 'Suralimentation', false);
+    b = group(root, 'g.boost', false);
     if (!FEAT.induction) {
-      b.appendChild(el('p', { class: 'note warn', id: 'ind-note', text: 'Pas encore simulée par ce noyau : ces réglages ne changent ni le couple ni le son.' }));
+      b.appendChild(el('p', { class: 'note warn', id: 'ind-note', text: tr('f.indNote') }));
       b.classList.add('subdued');
     }
     function touchInd() { ind.touched = true; tune.induction = buildInduction(); }
-    sel(b, 'tune-ind-type', 'Type', INDUCTION_TYPES, function () { return ind.type; }, function (v) {
+    sel(b, 'tune-ind-type', 'f.indType', INDUCTION_TYPES, function () { return ind.type; }, function (v) {
       ind.type = v; if (v !== 'atmo' && ind.boost <= 0) ind.boost = 80; touchInd();
     }, { sideEffect: function () { $('tune-ind-boost').value = ind.boost; showOut(fields.filter(function (f) { return f.id === 'tune-ind-boost'; })[0]); } });
-    rng(b, 'tune-ind-boost', 'Pression de suralimentation', 0, 250, 5, 'kPa', 0, function () { return ind.boost; }, function (v) { ind.boost = v; touchInd(); },
+    rng(b, 'tune-ind-boost', 'f.indBoost', 0, 250, 5, 'kPa', 0, function () { return ind.boost; }, function (v) { ind.boost = v; touchInd(); },
       { visible: function () { return ind.type !== 'atmo'; } });
-    rng(b, 'tune-ind-size', 'Taille du turbo', 0, 1, 0.05, '', 2, function () { return ind.size; }, function (v) { ind.size = v; touchInd(); },
+    rng(b, 'tune-ind-size', 'f.indSize', 0, 1, 0.05, '', 2, function () { return ind.size; }, function (v) { ind.size = v; touchInd(); },
       { visible: function () { return ind.type === 'turbo' || ind.type === 'biturbo'; } });
-    sel(b, 'tune-ind-bov', 'Soupape de décharge', BOVS, function () { return ind.bov; }, function (v) { ind.bov = v; touchInd(); },
+    sel(b, 'tune-ind-bov', 'f.indBov', BOVS, function () { return ind.bov; }, function (v) { ind.bov = v; touchInd(); },
       { visible: function () { return ind.type === 'turbo' || ind.type === 'biturbo'; } });
     // Distribution
-    b = group(root, 'Distribution', false);
-    rng(b, 'tune-cam-duration', 'Durée de came', -20, 60, 1, '°', 0, function () { return tune.cam.duration; }, function (v) { tune.cam.duration = v; });
-    rng(b, 'tune-cam-overlap', 'Croisement des soupapes', -20, 40, 1, '°', 0, function () { return tune.cam.overlap; }, function (v) { tune.cam.overlap = v; });
+    b = group(root, 'g.valvetrain', false);
+    rng(b, 'tune-cam-duration', 'f.camDuration', -20, 60, 1, '°', 0, function () { return tune.cam.duration; }, function (v) { tune.cam.duration = v; });
+    rng(b, 'tune-cam-overlap', 'f.camOverlap', -20, 40, 1, '°', 0, function () { return tune.cam.overlap; }, function (v) { tune.cam.overlap = v; });
     // Moteur
-    b = group(root, 'Moteur', false);
-    rng(b, 'tune-bore', 'Alésage', 50, 120, 0.5, 'mm', 1, function () { return nz(tune.bore, spec.bore); }, function (v) { tune.bore = v; });
-    rng(b, 'tune-stroke', 'Course', 40, 120, 0.5, 'mm', 1, function () { return nz(tune.stroke, spec.stroke); }, function (v) { tune.stroke = v; });
-    rng(b, 'tune-compression', 'Taux de compression', 6, 22, 0.1, ': 1', 1, function () { return nz(tune.compression, spec.compression); }, function (v) { tune.compression = v; });
+    b = group(root, 'g.engine', false);
+    rng(b, 'tune-bore', 'f.bore', 50, 120, 0.5, 'mm', 1, function () { return nz(tune.bore, spec.bore); }, function (v) { tune.bore = v; });
+    rng(b, 'tune-stroke', 'f.stroke', 40, 120, 0.5, 'mm', 1, function () { return nz(tune.stroke, spec.stroke); }, function (v) { tune.stroke = v; });
+    rng(b, 'tune-compression', 'f.compression', 6, 22, 0.1, ': 1', 1, function () { return nz(tune.compression, spec.compression); }, function (v) { tune.compression = v; });
     // Maxima follow the loaded car (H2 at 14 000, race idles of 2500+), so the slider never clamps the car's own value.
-    rng(b, 'tune-redline', 'Régime maximal', 3000, 12000, 100, 'tr/min', 0, function () { return nz(tune.redline, spec.redline); }, function (v) { tune.redline = v; },
+    rng(b, 'tune-redline', 'f.redline', 3000, 12000, 100, 'rpm', 0, function () { return nz(tune.redline, spec.redline); }, function (v) { tune.redline = v; },
       { sideEffect: function () { updateHoldRange(); }, range: function () { return [3000, Math.max(12000, Math.min(20000, Math.ceil((nz(spec.redline, 0) + 1000) / 500) * 500))]; } });
-    rng(b, 'tune-idle', 'Ralenti', 500, 1500, 10, 'tr/min', 0, function () { return nz(tune.idle, spec.idle); }, function (v) { tune.idle = v; },
+    rng(b, 'tune-idle', 'f.idle', 500, 1500, 10, 'rpm', 0, function () { return nz(tune.idle, spec.idle); }, function (v) { tune.idle = v; },
       { sideEffect: function () { updateHoldRange(); }, range: function () { return [500, Math.max(1500, Math.min(6000, Math.ceil(nz(spec.idle, 0) * 1.3 / 100) * 100))]; } });
     // Allumage
-    b = group(root, 'Allumage', false);
-    rng(b, 'tune-advance', 'Avance à l\u2019allumage', -10, 10, 0.5, '°', 1, function () { return tune.ignition.advance; }, function (v) { tune.ignition.advance = v; });
-    addField(b, { id: 'tune-pops', kind: 'check', label: 'Pétarades en décélération', read: function () { return tune.ignition.pops; }, write: function (v) { tune.ignition.pops = v; } });
+    b = group(root, 'g.ignition', false);
+    rng(b, 'tune-advance', 'f.advance', -10, 10, 0.5, '°', 1, function () { return tune.ignition.advance; }, function (v) { tune.ignition.advance = v; });
+    addField(b, { id: 'tune-pops', kind: 'check', label: 'f.pops', read: function () { return tune.ignition.pops; }, write: function (v) { tune.ignition.pops = v; } });
     // Véhicule
-    b = group(root, 'Véhicule', false);
+    b = group(root, 'g.vehicle', false);
     var TV = function () { return tune.vehicle; };
-    rng(b, 'tune-mass', 'Masse à vide', 300, 3500, 10, 'kg', 0, function () { return nz(TV().mass_kg, baseVehicle().mass_kg); }, function (v) { TV().mass_kg = v; });
-    rng(b, 'tune-final', 'Rapport final', 1.5, 7, 0.01, '', 2, function () { return nz(TV().final, (baseVehicle().gearbox || {}).final || 3.7); }, function (v) { TV().final = v; });
-    sel(b, 'tune-gearbox', 'Boîte', BOXES, function () { return nz(TV().gearboxType, (baseVehicle().gearbox || {}).type || 'manual'); }, function (v) { TV().gearboxType = v; });
-    sel(b, 'tune-grip', 'Adhérence', GRIPS, function () { return nz(TV().grip, baseVehicle().grip || 'street'); }, function (v) { TV().grip = v; });
-    sel(b, 'tune-drive', 'Transmission', DRIVES, function () { return nz(TV().drive, baseVehicle().drive || 'fwd'); }, function (v) { TV().drive = v; });
-    addField(b, { id: 'tune-nolimiter', kind: 'check', label: 'Retirer la bride de vitesse', read: function () { return TV().limiter === false; }, write: function (v) { TV().limiter = !v; } });
+    rng(b, 'tune-mass', 'f.mass', 300, 3500, 10, 'kg', 0, function () { return nz(TV().mass_kg, baseVehicle().mass_kg); }, function (v) { TV().mass_kg = v; });
+    rng(b, 'tune-final', 'f.final', 1.5, 7, 0.01, '', 2, function () { return nz(TV().final, (baseVehicle().gearbox || {}).final || 3.7); }, function (v) { TV().final = v; });
+    sel(b, 'tune-gearbox', 'f.gearbox', BOXES, function () { return nz(TV().gearboxType, (baseVehicle().gearbox || {}).type || 'manual'); }, function (v) { TV().gearboxType = v; });
+    sel(b, 'tune-grip', 'f.grip', GRIPS, function () { return nz(TV().grip, baseVehicle().grip || 'street'); }, function (v) { TV().grip = v; });
+    sel(b, 'tune-drive', 'f.drive', DRIVES, function () { return nz(TV().drive, baseVehicle().drive || 'fwd'); }, function (v) { TV().drive = v; });
+    addField(b, { id: 'tune-nolimiter', kind: 'check', label: 'f.noLimiter', read: function () { return TV().limiter === false; }, write: function (v) { TV().limiter = !v; } });
     // Son
-    b = group(root, 'Son', false);
-    rng(b, 'tune-dynamics', 'Écarts de niveau', 0, 0.7, 0.01, '', 2, function () { return controls.dynamics; },
+    b = group(root, 'g.sound', false);
+    rng(b, 'tune-dynamics', 'f.dynamics', 0, 0.7, 0.01, '', 2, function () { return controls.dynamics; },
       function (v) { sendControls({ dynamics: v }); }, { noRebuild: true,
-        hint: '0 : réels (origine très faible) · 0,7 : resserrés. À 0, une ligne d\u2019origine joue 20 à 35 dB sous un straight pipe, comme en vrai.' });
+        hint: 'f.dynamicsHint' });
   }
 
   // ---------- segmented controls ----------
+  var segLabels = [];
   function makeSeg(container, name, options, value, onChange, cls) {
     container.className = 'seg' + (cls ? ' ' + cls : '');
     container.setAttribute('role', 'radiogroup');
@@ -492,7 +544,9 @@
       var inp = el('input', { type: 'radio', name: name, id: id, value: o.v });
       if (o.v === value) inp.checked = true;
       inp.addEventListener('change', function () { if (inp.checked) onChange(o.v); });
-      container.appendChild(el('label', { for: id }, [inp, el('span', { text: o.t })]));
+      var sp = el('span', { text: optText(o) });
+      segLabels.push({ el: sp, o: o });
+      container.appendChild(el('label', { for: id }, [inp, sp]));
     });
     return { set: function (v) { var i = $(name + '-' + v); if (i) i.checked = true; } };
   }
@@ -507,28 +561,29 @@
     scheduleRebuild(0);
   }
 
+  function showHold() { $('hold-rpm-out').textContent = fmt(controls.holdRpm) + '\u202f' + U('rpm'); }
   function updateHoldRange() {
     if (!spec) return;
     var h = $('hold-rpm'), lo = effIdle(), hi = effRedline();
     h.min = lo; h.max = hi;
     controls.holdRpm = clamp(controls.holdRpm, lo, hi);
     h.value = controls.holdRpm;
-    $('hold-rpm-out').textContent = fmt(controls.holdRpm) + '\u202ftr/min';
+    showHold();
     sendControls({ holdRpm: controls.holdRpm });
     dirty = true;
   }
 
   function buildBenchUI() {
     variantSeg = makeSeg($('seg-variant'), 'variant', VARIANTS, curVariant, function (v) { setVariant(v); });
-    loadSeg = makeSeg($('seg-load'), 'loadmode', [{ v: 'neutral', t: 'Point mort' }, { v: 'hold', t: 'Régime tenu' }, { v: 'gear', t: 'En charge' }, { v: 'drive', t: 'Conduite' }], controls.loadMode, function (v) {
+    loadSeg = makeSeg($('seg-load'), 'loadmode', [{ v: 'neutral', k: 'load.neutral' }, { v: 'hold', k: 'load.hold' }, { v: 'gear', k: 'load.gear' }, { v: 'drive', k: 'load.drive' }], controls.loadMode, function (v) {
       sendControls({ loadMode: v }); syncBenchVisibility();
     });
-    gearSeg = makeSeg($('seg-gear'), 'gear', [{ v: '2', t: '2e' }, { v: '3', t: '3e' }, { v: '4', t: '4e' }], String(controls.gear), function (v) { sendControls({ gear: parseInt(v, 10) }); });
-    makeSeg($('seg-mic'), 'mic', [{ v: 'rear', t: 'Arrière' }, { v: 'front', t: 'Avant' }, { v: 'cabin', t: 'Habitacle' }, { v: 'chase', t: 'Poursuite' }], controls.mic, function (v) { sendControls({ mic: v }); }, 'intake');
-    makeSeg($('seg-room'), 'room', [{ v: 'open', t: 'Dehors' }, { v: 'garage', t: 'Garage' }, { v: 'tunnel', t: 'Tunnel' }], controls.room, function (v) { sendControls({ room: v }); }, 'intake');
+    gearSeg = makeSeg($('seg-gear'), 'gear', [{ v: '2', k: 'gear.2' }, { v: '3', k: 'gear.3' }, { v: '4', k: 'gear.4' }], String(controls.gear), function (v) { sendControls({ gear: parseInt(v, 10) }); });
+    makeSeg($('seg-mic'), 'mic', [{ v: 'rear', k: 'mic.rear' }, { v: 'front', k: 'mic.front' }, { v: 'cabin', k: 'mic.cabin' }, { v: 'chase', k: 'mic.chase' }], controls.mic, function (v) { sendControls({ mic: v }); }, 'intake');
+    makeSeg($('seg-room'), 'room', [{ v: 'open', k: 'room.open' }, { v: 'garage', k: 'room.garage' }, { v: 'tunnel', k: 'room.tunnel' }], controls.room, function (v) { sendControls({ room: v }); }, 'intake');
     $('hold-rpm').addEventListener('input', function (e) {
       var v = parseFloat(e.target.value);
-      controls.holdRpm = v; $('hold-rpm-out').textContent = fmt(v) + '\u202ftr/min'; sendControls({ holdRpm: v });
+      controls.holdRpm = v; showHold(); sendControls({ holdRpm: v });
     });
     $('pedal-hold').addEventListener('input', function (e) { $('pedal-hold-out').textContent = fmt(parseFloat(e.target.value)) + '\u202f%'; });
     syncBenchVisibility();
@@ -543,7 +598,7 @@
     if (controls.shiftMode === 'manual') sendControls({ gearReq: 1 });
   }
   function buildDrive() {
-    makeSeg($('seg-shift'), 'shiftmode', [{ v: 'auto', t: 'Auto' }, { v: 'manual', t: 'Manuel' }], controls.shiftMode, function (v) {
+    makeSeg($('seg-shift'), 'shiftmode', [{ v: 'auto', k: 'shift.auto' }, { v: 'manual', k: 'shift.manual' }], controls.shiftMode, function (v) {
       if (v === 'manual') sendControls({ gearReq: Math.max(1, (tel && tel.gear) || 1) });
       sendControls({ shiftMode: v }); syncBenchVisibility();
     });
@@ -627,18 +682,34 @@
   }
   function buildCells() {
     var defs = [
-      ['rpm', 'Régime', 'tr/min', ''], ['tq', 'Couple', 'N·m', ''], ['kw', 'Puissance', 'kW', ''], ['ch', 'Puissance', 'ch', ''],
-      ['lam', 'Lambda λ', '', ''], ['egt', 'Temp. échappement', '°C', 'ex'], ['turbo', 'Régime turbo', 'k tr/min', 'in'], ['boost', 'Surpression', 'kPa', 'in'], ['spl', 'Niveau au micro', 'dB SPL', '', 'Niveau physique au micro, avant la loi de niveau']
+      ['rpm', 'ro.rpm', 'rpm', ''], ['tq', 'ro.torque', 'N·m', ''], ['kw', 'ro.power', 'kW', ''], ['ch', 'ro.power', 'hp', '', 'ro.hpTip'],
+      ['lam', 'ro.lambda', '', ''], ['egt', 'ro.egt', '°C', 'ex'], ['turbo', 'ro.turbo', 'krpm', 'in'], ['boost', 'ro.boost', 'kPa', 'in'], ['spl', 'ro.spl', 'dB SPL', '', 'ro.splTip']
     ];
     var host_ = $('readouts');
     defs.forEach(function (d) {
       var val = el('span', { class: 'val' + (d[3] ? ' ' + d[3] : '') });
       val.appendChild(document.createTextNode('—'));
-      if (d[2]) val.appendChild(el('small', { text: d[2] }));
-      var root = el('div', d[4] ? { class: 'cell', title: d[4] } : { class: 'cell' }, [el('span', { class: 'lbl', text: d[1] }), val]);
+      var small = d[2] ? el('small', { text: U(d[2]) }) : null;
+      if (small) val.appendChild(small);
+      var lbl = el('span', { class: 'lbl', text: tr(d[1]) });
+      var root = el('div', { class: 'cell' }, [lbl, val]);
       host_.appendChild(root);
-      cells[d[0]] = { root: root, val: val, last: null, dim: false };
+      cells[d[0]] = { root: root, val: val, last: null, dim: false, lbl: lbl, small: small, def: d };
+      cellTitle(cells[d[0]]);
     });
+  }
+  function cellTitle(c) {
+    var tt = c.def[4] ? tr(c.def[4]) : '';
+    if (tt) c.root.setAttribute('title', tt); else c.root.removeAttribute('title');
+  }
+  function relabelCells() {
+    for (var id in cells) {
+      var c = cells[id];
+      c.lbl.textContent = tr(c.def[1]);
+      if (c.small) c.small.textContent = U(c.def[2]);
+      cellTitle(c);
+      c.last = null;   // numbers are re-written at the next frame (decimal separator)
+    }
   }
 
   var txtCache = {};
@@ -647,11 +718,11 @@
   function secs(s) { return s > 0 ? fmt(s, 2) + '\u202fs' : '—'; }
   function trap(s, v) { return s > 0 ? fmt(s, 2) + '\u202fs · ' + (v > 0 ? fmt(v) + '\u202fkm/h' : '—') : '—'; }
   function runState(run) {
-    if (typeof run.armed !== 'boolean') return 'Chrono : —';
-    var st = run.armed ? 'Chrono prêt : il part quand on enfonce le gaz'
-      : run.t_s > 0 ? 'Chrono en cours : ' + fmt(run.t_s, 1) + '\u202fs'
-      : 'Chrono en attente : s\u2019arrêter (ou Départ arrêté) pour le réarmer';
-    return st + (run.rolling_kmh > 1 ? (run.armed ? ' · dernier départ lancé à ' : ' · départ lancé à ') + fmt(run.rolling_kmh) + '\u202fkm/h' : '') + '.';
+    if (typeof run.armed !== 'boolean') return tr('run.none');
+    var st = run.armed ? tr('run.armed')
+      : run.t_s > 0 ? tr('run.running', { t: fmt(run.t_s, 1) })
+      : tr('run.waiting');
+    return st + (run.rolling_kmh > 1 ? tr(run.armed ? 'run.rollLast' : 'run.roll', { v: fmt(run.rolling_kmh) }) : '') + '.';
   }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -685,7 +756,7 @@
       var run = t.run || {}, spd = t.speed_kmh || 0;
       txt('speed-val', fmt(spd));
       txt('gear-val', t.gear > 0 ? String(t.gear) : 'N');
-      txt('gear-count', t.gearCount ? 'sur ' + t.gearCount : '');
+      txt('gear-count', t.gearCount ? tr('drive.gearOf', { n: t.gearCount }) : '');
       $('flag-shift').classList.toggle('on', !!t.shifting);
       $('flag-tcs').classList.toggle('on', !!t.tcsActive);
       $('flag-vlim').classList.toggle('on', !!t.speedLimited);
@@ -710,27 +781,28 @@
       lastKey.dials = key;
       var C = Gauges.colors();
       Gauges.dial($('tach'), { min: 0, max: tmax, major: 1000, minor: 500, scale: 1000, value: shown.rpm,
-        zones: [{ from: Math.min(rl, tmax), to: tmax, color: C.redline }], label: 'RÉGIME', unit: 'tr/min × 1000', readout: fmt(shown.rpm) });
+        zones: [{ from: Math.min(rl, tmax), to: tmax, color: C.redline }], label: tr('gauge.tach'), unit: tr('gauge.tachUnit'), readout: fmt(shown.rpm) });
       var wide = mmax > 200;
       Gauges.dial($('mapgauge'), { min: 20, max: mmax, major: wide ? 40 : 20, minor: wide ? 20 : 10, value: shown.map,
-        zones: [{ from: 101.3, to: mmax, color: C.intake }], label: 'ADMISSION', unit: 'kPa abs.', readout: fmt(shown.map), needle: C.ink });
+        zones: [{ from: 101.3, to: mmax, color: C.intake }], label: tr('gauge.map'), unit: tr('gauge.mapUnit'), readout: fmt(shown.map), needle: C.ink });
     }
     // spectrum
     var started = host.isStarted(), cyl = spec.cylinders || 4;
     if (started || dirty || lastKey.spec !== 'idle') {
       lastKey.spec = started ? 'live' : 'idle';
       Gauges.spectrum($('spectrum'), { analyser: started ? host.getAnalyser() : null, sampleRate: host.getSampleRate(),
-        fireHz: live ? t.rpm / 60 * cyl / 2 : 0, idleText: 'Spectre : démarrer le moteur pour l\u2019afficher' });
+        fireHz: live ? t.rpm / 60 * cyl / 2 : 0, idleText: tr('spectrum.idle'), fireLabel: tr('spectrum.fire') });
     }
     dirty = false;
   }
 
   // ---------- start / stop ----------
+  var startState = 'off';
   function setStartButton(state) {
-    var b = $('start');
+    var b = $('start'); startState = state;
     b.disabled = state === 'busy';
     b.setAttribute('aria-pressed', state === 'on' ? 'true' : 'false');
-    b.textContent = state === 'on' ? 'Couper le moteur' : state === 'busy' ? 'Initialisation…' : 'Démarrer le moteur';
+    b.textContent = tr(state === 'on' ? 'start.on' : state === 'busy' ? 'start.busy' : 'start.off');
   }
   function onStart() {
     if (running) {
@@ -743,12 +815,28 @@
     try { p = host.start(); } catch (e) { p = Promise.reject(e); }
     p.then(function () { running = true; setStartButton('on'); }, function (e) {
       controls.engineOn = false; host.setControls({ engineOn: false });
-      setStartButton('off'); setStatus('Audio impossible : ' + (e && e.message ? e.message : e));
+      setStartButton('off'); setStatusKey('status.audioFail', e && e.message ? e.message : e);
     });
   }
 
   // ---------- boot ----------
+  // Language change: every string is re-rendered from state; nothing here touches the audio host or the kernel config.
+  function syncLangButtons() {
+    ['en', 'fr'].forEach(function (l) { $('lang-' + l).setAttribute('aria-pressed', I18N.lang() === l ? 'true' : 'false'); });
+  }
+  function onLanguage() {
+    syncLangButtons();
+    renderStatus(); renderAudioPath(); renderFlag(); setStartButton(startState); renderCount();
+    renderPickerButton(); refreshPicker();
+    renderSheet(); renderVehicleSheet(); syncLaunch(); renderDriveReason();
+    relabelFields(); segLabels.forEach(function (x) { x.el.textContent = optText(x.o); });
+    relabelCells(); showHold();
+    txtCache = {}; dirty = true; lastKey.spec = null;
+  }
   function init() {
+    I18N.apply(); syncLangButtons(); renderAudioPath(); setStartButton(startState);
+    ['en', 'fr'].forEach(function (l) { $('lang-' + l).addEventListener('click', function () { I18N.setLang(l); }); });
+    I18N.onChange(onLanguage);
     cells = {}; buildCells();
     buildTuneUI();
     buildBenchUI();
@@ -756,7 +844,7 @@
     buildDrive();
 
     buildPicker();
-    $('engine-count').textContent = CATALOG.length + (CATALOG.length > 1 ? ' moteurs' : ' moteur') + (usingSamples ? ' (échantillon de secours : catalogue absent)' : ' au catalogue');
+    renderCount();
 
     $('reset').addEventListener('click', function () {
       tune = defaultTune(); initInd(); lastCtl = null; syncFields(); updateHoldRange(); rebuild();

@@ -42,6 +42,12 @@ a { color: var(--intake); }
 .stub-flag { padding: 4px 8px; background: var(--exhaust); color: var(--bench); font: 600 13px/1.2 var(--font-label); letter-spacing: .06em; text-transform: uppercase; border-radius: 2px; }
 .vol { display: flex; align-items: center; gap: 8px; font: 600 13px var(--font-label); letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
 .vol input { width: 120px; }
+.lang { display: flex; border: 1px solid var(--rule); border-radius: 2px; background: var(--inset); }
+.lang-btn { padding: 6px 10px; background: transparent; border: 0; border-right: 1px solid var(--rule); color: var(--steel); cursor: pointer; font: 600 13px/1 var(--font-label); letter-spacing: .08em; }
+.lang-btn:last-child { border-right: 0; }
+.lang-btn:hover { color: var(--ink); background: var(--plate); }
+.lang-btn[aria-pressed="true"] { background: var(--ink); color: var(--bench); box-shadow: inset 0 -3px 0 var(--exhaust); }
+.lang-btn:focus-visible { outline: 2px solid var(--intake); outline-offset: -2px; }
 .status { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--redline); min-height: 0; }
 .status:empty { display: none; }
 

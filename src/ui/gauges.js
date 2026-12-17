@@ -73,7 +73,7 @@ var Gauges = (function () {
   var buf = null;
   function xOf(f, w) { return Math.log(f / FMIN) / LOGR * w; }
 
-  // o: { analyser, sampleRate, fireHz, idleText }
+  // o: { analyser, sampleRate, fireHz, idleText, fireLabel }
   function spectrum(canvas, o) {
     var c = colors(), f = fit(canvas), g = f.g, w = f.w, h = f.h, i;
     if (w < 10) return;
@@ -110,7 +110,7 @@ var Gauges = (function () {
       var fx = Math.round(xOf(o.fireHz, w)) + 0.5;
       g.setLineDash([4, 3]); g.beginPath(); g.moveTo(fx, 0); g.lineTo(fx, h - 14); g.strokeStyle = c.ink; g.lineWidth = 1; g.stroke(); g.setLineDash([]);
       g.fillStyle = c.ink; g.textAlign = fx > w - 60 ? 'right' : 'left'; g.textBaseline = 'top'; g.font = '10px ' + FM;
-      g.fillText('allumage ' + Math.round(o.fireHz) + ' Hz', fx + (fx > w - 60 ? -4 : 4), 3);
+      g.fillText((o.fireLabel || 'allumage') + ' ' + Math.round(o.fireHz) + ' Hz', fx + (fx > w - 60 ? -4 : 4), 3);
     }
   }
 
