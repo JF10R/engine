@@ -108,15 +108,17 @@ function esInduction(ES) {
       boost = clamp(boost, 5, 250);   // resolved target; the page shows this one, not the request
       var PRt = 1 + boost * 1000 / P0, mNom = (P0 + boost * 1000) / (R * IK.Tnom) * vd * redline / 120 * IK.fillNom;
       if (e.type === 'turbo') {
-        var count = e.count === 2 ? 2 : 1;
+        var count = e.count === 2 || e.count === 3 || e.count === 4 ? e.count : 1;
         var size = finite(e.size) ? clamp(e.size, 0, 1)
           : rated.torque_rpm > 0 ? clamp((rated.torque_rpm / redline - IK.xA) / IK.xB, 0, 1) : 0.5;
-        var nRef = IK.nRefA - IK.nRefB * size, omegaRef = nRef * RPM;
+        // 3 or 4 turbos: wheels scaled down from a pair's to the air each one moves (same tip speed: speed / d, inertia x d^5)
+        var dW = count > 2 ? Math.sqrt(2 / count) : 1;
+        var nRef = (IK.nRefA - IK.nRefB * size) / dW, omegaRef = nRef * RPM;
         boost = Math.min(boost, (IK.PRref - 1) * IK.cap * IK.cap * P0 / 1000); PRt = 1 + boost * 1000 / P0;   // what the wheel holds at zero flow
-        var u = { type: 'turbo', count: count, arrangement: e.arrangement === 'parallel' || e.arrangement === 'sequential' || count === 2 ? 'parallel' : 'single',
+        var u = { type: 'turbo', count: count, arrangement: e.arrangement === 'parallel' || e.arrangement === 'sequential' || count >= 2 ? 'parallel' : 'single',
           bov: e.bov === 'atmo' || e.bov === 'none' ? e.bov : 'recirc', size: size, boost_kPa: boost, PRt: PRt, PRref: IK.PRref,
           nRef: nRef, omegaRef: omegaRef, omegaCap: IK.cap * omegaRef, omegaIdle: IK.idleFrac * omegaRef,
-          J: IK.Jsmall + (IK.Jbig - IK.Jsmall) * size, mNom: mNom, mRef: (IK.mrefA + IK.mrefB * size) * mNom / count,
+          J: (IK.Jsmall + (IK.Jbig - IK.Jsmall) * size) * Math.pow(dW, 5), mNom: mNom, mRef: (IK.mrefA + IK.mrefB * size) * mNom / count,
           x: (IK.xA + IK.xB * size) * (spec.fuel === 'diesel' ? IK.atKD : IK.atK), fric: IK.fricRef / (omegaRef * omegaRef), At: 0 };
         u.At = sizeTurbine(u);
         units.push(u);
@@ -158,7 +160,8 @@ function esInduction(ES) {
     var dt = 1 / fs, tu = [], tsh = [], bl = null;
     for (i = 0; i < units.length; i++) {
       var u = units[i];
-      if (u.type === 'turbo') for (k = 0; k < u.count; k++) { tu.push(u); tsh.push(u.count === 2 ? (k === 0 ? 1 + IK.spread : 1 - IK.spread) : 1); }
+      // turbine areas spread evenly over 1 +/- IK.spread: a pair at the two ends, 3 or 4 shafts in between (same tolerance band)
+      if (u.type === 'turbo') for (k = 0; k < u.count; k++) { tu.push(u); tsh.push(u.count > 1 ? 1 + IK.spread * (1 - 2 * k / (u.count - 1)) : 1); }
       else if (!bl) bl = u;
     }
     // shafts: one per turbo, then the centrifugal impeller (whistle only: its speed is ratio x crank)

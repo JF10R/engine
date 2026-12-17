@@ -151,7 +151,7 @@ var EngineView = (function () {
       boostTarget = u0.boost_kPa || 0;
       if (u0.type === 'turbo') {
         indKind = 'turbo';
-        turboCount = u0.count === 2 ? 2 : 1;
+        turboCount = u0.count >= 2 ? 2 : 1;   // the drawing shows at most two
         bov = u0.bov || 'recirc';
         arrangement = u0.arrangement || (turboCount === 2 ? 'parallel' : 'single');
       } else if (u0.type === 'supercharger') {

@@ -123,7 +123,18 @@ function esConfig(ES) {
     else if (headers === 'unequal' && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
     else groups = [banks[0].slice()];
     // §11 twin turbos on a single group (inline): one turbo per half of the cylinders
-    if (nShaft >= 2 && groups.length === 1 && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
+    if (nShaft === 2 && groups.length === 1 && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
+    // §11 three or four turbos: a bank's cylinders, in firing order, dealt in turn to its turbos (evenest firing per group);
+    // group order alternates the banks so the tips pan bank 0 left, bank 1 right
+    if (nShaft >= 3) {
+      var nb = twoBanks ? 2 : 1, per = nShaft / nb;
+      if (per % 1 || banks[0].length % per || banks[1].length % per) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders' + (twoBanks ? ' on two banks)' : ')'));
+      groups = [];
+      for (var bi = 0; bi < nb; bi++) {
+        var fo = banks[bi].slice().sort(function (x, y) { return lay.fire[x] - lay.fire[y]; });
+        for (var gq = 0; gq < per; gq++) groups[gq * nb + bi] = fo.filter(function (c, q) { return q % per === gq; }).sort(function (x, y) { return x - y; });
+      }
+    }
     var nG = groups.length;
     if (headers === 'unequal' && nG !== 2) headers = 'equal';
 
@@ -152,10 +163,11 @@ function esConfig(ES) {
     if (variant === 'open' || nG === 1) merge = 'none';
     else if (headers === 'unequal') { merge = 'y'; headerBranch = [0.05, 0.60]; }
     else if (headers === 'tri-y') merge = 'y';
-    else if (!twoBanks && n === 6 && exLayout === 'single') { merge = 'y'; headerBranch = [0.3, 0.3]; }
+    else if (!twoBanks && n === 6 && nG === 2 && exLayout === 'single') { merge = 'y'; headerBranch = [0.3, 0.3]; }
     else if (exLayout === 'single') { merge = 'y'; mergeAt = 0.15 * lineLen; }
     else if (crossover === 'none') merge = 'none';
     else { merge = crossover; mergeAt = 0.40 * lineLen; }
+    if ((merge === 'x' || merge === 'h') && nG !== 2) merge = 'y';   // crossovers join two lines (engine.js does the same)
     // §11 one turbo on two groups: the groups join (Y) before the turbine, the whole line after it
     var turbineFirst = nShaft === 1 && nG > 1;
     if (turbineFirst) { merge = 'y'; mergeAt = 0; }

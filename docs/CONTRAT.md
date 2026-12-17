@@ -73,7 +73,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   ignition: { advance: 0, pops: false }, // deg -10..+10; pops = overrun pops
   intake: 'stock',                       // 'stock' | 'open' | 'itb'
   induction: null,                       // null = catalog; [] = naturally aspirated; else list:
-                                         // { type:'turbo', count:1|2, boost_kPa, size:0..1, bov:'recirc'|'atmo'|'none' }
+                                         // { type:'turbo', count:1..4, boost_kPa, size:0..1, bov:'recirc'|'atmo'|'none' }
                                          // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa }
   exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
              headers: null, crossover: null, layout: null, diameterScale: 1 },

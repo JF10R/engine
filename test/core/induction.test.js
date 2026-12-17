@@ -112,6 +112,32 @@ test('twin turbos differ by a few per cent', () => {
   assert.strictEqual(t.turbo_rpm.length, 2); assert.strictEqual(t.blower_rpm, 0);
 });
 
+test('three and four turbos: one shaft each, m_ref split per turbo, areas within the same spread; bad splits refused', () => {
+  const m1 = one(I4, turbo()).mRef, pair = one(I4, turbo({ count: 2 }));
+  for (const n of [3, 4]) {
+    const ic = ES.buildInduction(I4, turbo({ count: n })), u = ic.units[0], ind = ES.createInduction(ic, 1);
+    assert.strictEqual(u.count, n); assert.strictEqual(u.arrangement, 'parallel');
+    assert.ok(Math.abs(u.mRef * n / m1 - 1) < 1e-12, `m_ref x ${n}: ${u.mRef * n} vs ${m1}`);
+    const d = Math.sqrt(2 / n);   // wheel scaled from the pair's: speed / d, inertia x d^5
+    assert.ok(Math.abs(u.nRef * d / pair.nRef - 1) < 1e-12 && Math.abs(u.J / (pair.J * d ** 5) - 1) < 1e-12, `wheel of ${n}: n_ref ${u.nRef}, J ${u.J}`);
+    assert.strictEqual(ind.turbos, n); assert.strictEqual(ind.shafts, n);
+    const a = []; for (let k = 0; k < n; k++) a.push(ind.turbineArea(k));
+    for (let k = 1; k < n; k++) assert.ok(a[k] < a[k - 1], `areas fall: ${a}`);
+    assert.ok(Math.abs(a[0] / a[n - 1] - 1.025 / 0.975) < 1e-12, `end areas ${a[0] / a[n - 1]}`);
+    const t = { turbo_rpm: [] }; ind.telemetry(t); assert.strictEqual(t.turbo_rpm.length, n);
+  }
+  assert.strictEqual(one(I4, turbo({ count: 5 })).count, 1, 'other counts still read as one');
+  // groups come from the layout: the full kernel builds them
+  const FULL = require('../../src/core/index.js'), LAYOUTS = require('../../data/layouts.js'), F = require('./fixtures.js');
+  const cfg = (spec, n) => FULL.buildConfig({ ...spec, induction: [{ type: 'turbo', count: n, boost_kPa: 80 }] }, {}, LAYOUTS);
+  const e = cfg(F.V8, 4).exhaust;
+  assert.strictEqual(e.groups.length, 4); assert.deepStrictEqual(e.groups.map(g => g.length), [2, 2, 2, 2]);
+  assert.deepStrictEqual(e.branches.map(b => b[0].unit), [0, 1, 2, 3], 'one turbine per group');
+  assert.strictEqual(cfg(F.I4, 4).exhaust.groups.length, 4);
+  assert.throws(() => cfg(F.V8, 3), /3 turbos need each bank to split into equal groups/);
+  assert.throws(() => cfg(F.I4, 3), /3 turbos need each bank/);
+});
+
 test('whistle: shaft line follows the shaft, blade pass fades out between 8 and 16 kHz, silent at PR 1', () => {
   const ind = ES.createInduction(ES.buildInduction(I4, turbo()), 3), u = ind.unit(0);
   const run = (fShaft, PR, n = FS / 2) => {

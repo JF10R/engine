@@ -68,7 +68,7 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
     assert.ok(Array.isArray(e.induction), `${at} induction is a list`);
     for (const x of e.induction) {
       assert.ok(['turbo', 'supercharger'].includes(x.type) && x.boost_kPa > 0 && x.boost_kPa < 400, `${at} induction entry`);
-      if (x.type === 'turbo') assert.ok([1, 2].includes(x.count), `${at} turbo count`);
+      if (x.type === 'turbo') assert.ok([1, 2, 3, 4].includes(x.count), `${at} turbo count`);
       else assert.ok(['roots', 'twinscrew', 'centrifugal'].includes(x.kind), `${at} supercharger kind`);
     }
     assert.ok(['single', 'dual'].includes(e.exhaust.layout) && ['log', 'equal', 'unequal', 'tri-y'].includes(e.exhaust.headers) && ['none', 'h', 'x'].includes(e.exhaust.crossover), `${at} exhaust enums`);
