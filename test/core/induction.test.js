@@ -179,9 +179,9 @@ test('per-sample calls allocate nothing (no GC while 2e6 samples run)', () => {
   assert.ok(gcs <= 2, `${gcs} garbage collections`);
 });
 
-test('telemetry reuses its array; induction not declared yet', () => {
+test('telemetry reuses its array; induction is declared', () => {
   const ind = ES.createInduction(ES.buildInduction(I4, turbo({ count: 2 })), 1);
   const t = { turbo_rpm: [] }; ind.telemetry(t); const arr = t.turbo_rpm; ind.telemetry(t);
   assert.strictEqual(t.turbo_rpm, arr);
-  assert.strictEqual(ES.features.induction, false, 'not declared before the kernel is wired');
+  assert.strictEqual(ES.features.induction, true, 'declared once the kernel is wired');
 });

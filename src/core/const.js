@@ -1,7 +1,7 @@
 // Physical constants, tunables (docs/PHYSIQUE.md) and small pure helpers. Every tunable lives in ES.K.
 function esConst(ES) {
   // CONTRAT §4: what this kernel really simulates; the page labels the rest "not simulated yet"
-  ES.features = { induction: false, drive: false };   // drive: set by esLoad when the vehicle part is loaded
+  ES.features = { induction: true, drive: false };   // drive: set by esLoad when the vehicle part is loaded
   ES.K = {
     // §1 gas
     P0: 101325, T0: 293.15, R: 287,

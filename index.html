@@ -158,7 +158,7 @@
 // Real kernel by default ; index.html?stub loads the placeholder (it has the driving mode until the kernel does).
 (function () {
   var stub = /[?&]stub\b/.test(location.search);
-  var files = stub ? ['src/audio/stub-core.js'] : ['const', 'dsp', 'orifice', 'net', 'geometry', 'vehicle', 'config', 'engine', 'mix', 'sim', 'calibrate', 'index'].map(function (f) { return 'src/core/' + f + '.js'; });
+  var files = stub ? ['src/audio/stub-core.js'] : ['const', 'dsp', 'orifice', 'net', 'geometry', 'induction', 'vehicle', 'config', 'engine', 'mix', 'sim', 'calibrate', 'index'].map(function (f) { return 'src/core/' + f + '.js'; });
   window.ES_WIP = !stub; // set to false once the acceptance gates pass
   for (var i = 0; i < files.length; i++) document.write('<script src="' + files[i] + '"><\/script>');
 })();
