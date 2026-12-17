@@ -98,14 +98,16 @@ Inside the kernel, one audio sample goes through these steps:
 
 ## Known limitations
 
-- **Realism is not validated.** No test compares the output with a recording of a real engine yet.
-- **Motorcycle gear changes** make noises they should not: the quickshift cut is louder than the pull before it, and downshifts make the level jump.
-- **The stock exhaust is too quiet and hissy**, and every car gets the same one, so an economy saloon is as loud as a sports car. A rework exists but is not merged.
-- **High rpm.** The pipe model adds pressure waves linearly, which stops being valid for the strong pulses of an engine above about 10 000 rpm or under boost. High-revving engines also fall short of their rated power; two Formula 1 engines are parked outside the catalogue for that reason.
-- **Boosted engines** make too much mid-range torque.
-- **Idle** is too low against the brake on a few automatics, and some race engines only hold a raised idle.
-- **Turbochargers:** one or two. The Veyron is entered with two of its four.
-- **Race gearboxes:** sequential boxes are entered as dual-clutch.
+- **Realism is not validated.** No test compares the output with a recording of a real engine yet ([#16](https://github.com/JF10R/engine/issues/16)).
+- **Motorcycle gear changes** make noises they should not: the quickshift cut is louder than the pull before it, and downshifts make the level jump ([#1](https://github.com/JF10R/engine/issues/1), [#2](https://github.com/JF10R/engine/issues/2)). Car gear changes also leave a burst ([#5](https://github.com/JF10R/engine/issues/5)).
+- **The stock exhaust is too quiet and hissy**, and every car gets the same one, so an economy saloon is as loud as a sports car. A rework exists but is not merged ([#3](https://github.com/JF10R/engine/issues/3), [#4](https://github.com/JF10R/engine/issues/4)).
+- **High rpm.** The pipe model adds pressure waves linearly, which stops being valid for the strong pulses of an engine above about 10 000 rpm or under boost. High-revving engines also fall short of their rated power; two Formula 1 engines are parked outside the catalogue for that reason ([#6](https://github.com/JF10R/engine/issues/6), [#7](https://github.com/JF10R/engine/issues/7)).
+- **Boosted engines** make too much mid-range torque ([#8](https://github.com/JF10R/engine/issues/8)).
+- **Idle** is too low against the brake on a few automatics, and some race engines only hold a raised idle ([#9](https://github.com/JF10R/engine/issues/9)).
+- **Turbochargers:** one or two. The Veyron is entered with two of its four ([#10](https://github.com/JF10R/engine/issues/10)).
+- **Race gearboxes:** sequential boxes are entered as dual-clutch ([#12](https://github.com/JF10R/engine/issues/12)).
+
+Also open: the character of the Ninja H2 ([#11](https://github.com/JF10R/engine/issues/11)), aftermarket tuning ([#13](https://github.com/JF10R/engine/issues/13)), catalogue gaps ([#14](https://github.com/JF10R/engine/issues/14)), English everywhere ([#15](https://github.com/JF10R/engine/issues/15)), real-time cost on the largest engines ([#17](https://github.com/JF10R/engine/issues/17)) and three more red gates ([#18](https://github.com/JF10R/engine/issues/18)).
 
 ## Data and accuracy
 
