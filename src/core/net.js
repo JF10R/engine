@@ -110,7 +110,7 @@ function esNet(ES) {
     }
     // open ends
     var nop = B.opens.length;
-    N.nop = nop; N.oeM = new Float64Array(nop); N.oeRho = new Float64Array(nop).fill(1); N.oeDc = new Float64Array(nop); N.oeEnd = new Int32Array(nop); N.oeR = new Float64Array(nop); N.oeA = new Float64Array(nop); N.oeTk = new Float64Array(nop).fill(1); N.oeLp = new Float64Array(nop);
+    N.nop = nop; N.oeM = new Float64Array(nop); N.oeRho = new Float64Array(nop).fill(1); N.oeDc = new Float64Array(nop); N.oeEnd = new Int32Array(nop); N.oeR = new Float64Array(nop); N.oeA = new Float64Array(nop); N.oeLp = new Float64Array(nop);
     N.oePrev = new Float64Array(nop); N.oeInit = 0; N.oeS = new Float64Array(nop); N.oeFlow = new Float64Array(nop); N.oeStem = new Int32Array(nop);
     for (i = 0; i < nop; i++) { N.oeEnd[i] = B.opens[i].end; N.oeR[i] = B.opens[i].radius; N.oeStem[i] = B.opens[i].stem | 0; }
     N.nc = B.closeds.length; N.cEnd = new Int32Array(B.closeds);
@@ -123,7 +123,7 @@ function esNet(ES) {
 
   // Section temperatures (§12): intake side at Tair, exhaust advected section-by-section with transport delay
   // tau_sec = V_sec / Q_sec (when dtStep > 0) toward upstream gas temp, scaled by pK; charge side (2, after a compressor,
-  // §11) at Tcharge (Tair if omitted). Updates c, Z, delays, end filters, and tip radiation factor oeTk = T_pipe / tRadRef.
+  // §11) at Tcharge (Tair if omitted). Updates c, Z, delays, end filters.
   ES.netSetTemps = function (N, Tair, Tport, snap, Tcharge, mExh, dtStep) {
     var R = K.R, P0 = K.P0, fs = N.fs, i, j, Tc = Tcharge === undefined ? Tair : Tcharge;
     N.Tair = Tair; N.Tport = Tport; N.Tchg = Tc;
@@ -173,8 +173,6 @@ function esNet(ES) {
       var e = N.oeEnd[i], cc = N.pC[e >> 1];
       var fo = cc / (6.283185307179586 * N.oeR[i]);   // onePoleA inlined: this runs every 64 samples
       N.oeA[i] = fo >= 0.49 * fs ? 1 : 1 - Math.exp(-6.283185307179586 * fo / fs);
-      // §4 radiation law: monopole radiates rho0 * dQ/dt = (T_pipe / tRadRef) * dm/dt (exhaust tips only; intake stays at 1)
-      N.oeTk[i] = N.oeStem[i] > 0 ? N.pT[e >> 1] / K.tRadRef : 1;
     }
     for (i = 0; i < N.nv; i++) {
       var Tv = N.vSide[i] === 0 ? Tair : N.vSide[i] === 2 ? Tc : K.T0 + (Tport - K.T0) * N.vK[i];
@@ -266,7 +264,7 @@ function esNet(ES) {
   // Open end (§4): p_out = -LP1(p_in), fc = c/(2 pi r). oeS = radiated monopole pressure at 1 m: 2*(dm/dt)/(4 pi).
   ES.netOpenEnds = function (N) {
     var nop = N.nop, pin = N.pin, pout = N.pout, Zend = N.Zend, fs = N.fs;
-    var oeEnd = N.oeEnd, oeA = N.oeA, oeTk = N.oeTk, oeLp = N.oeLp, oePrev = N.oePrev, oeS = N.oeS, oeFlow = N.oeFlow, k = 2 / (4 * Math.PI);
+    var oeEnd = N.oeEnd, oeA = N.oeA, oeLp = N.oeLp, oePrev = N.oePrev, oeS = N.oeS, oeFlow = N.oeFlow, k = 2 / (4 * Math.PI);
     var oeM = N.oeM, oeRho = N.oeRho, oeDc = N.oeDc, adc = N.adc, aM = N.aM, pIG = N.pInvGP;
     for (var i = 0; i < nop; i++) {
       var e = oeEnd[i], p = pin[e], y = oeLp[i]; y += oeA[i] * (p - y);
@@ -281,7 +279,7 @@ function esNet(ES) {
       var py = p - po, Z = Zend[e];
       var me = (py < 0 ? -py : py) * pIG[e >> 1], mo = oeM[i]; mo += aM * (me - mo); if (mo > K.oeMmax) mo = K.oeMmax; oeM[i] = mo;
       oeRho[i] = (1 - mo) / (1 + mo);
-      oeS[i] = N.oeInit ? k * oeTk[i] * (py - oePrev[i]) / Z * fs : 0; oePrev[i] = py; oeFlow[i] = py / Z;
+      oeS[i] = N.oeInit ? k * (py - oePrev[i]) / Z * fs : 0; oePrev[i] = py; oeFlow[i] = py / Z;
     }
     N.oeInit = 1;
     var nc = N.nc, cEnd = N.cEnd;

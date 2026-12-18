@@ -93,7 +93,7 @@ test('pipe between volume and open end: mean flow passes, network stays finite',
   assert.ok(Math.abs(N.vP[0] - K.P0) < 200, `volume ends at ${N.vP[0]}`);
 });
 
-test('exhaust section temperature advects with transport delay V/Q and scales tip radiation by T/tRadRef', () => {
+test('exhaust section temperature advects with transport delay V/Q', () => {
   const B = ES.netBuilder(FS);
   // primary (0.25 L, share 1/4) -> muffler (10 L, share 1) -> tip (0.5 L, share 1)
   const pri = B.pipe({ len: 0.4, dia: 0.0282, side: 1, k: K.kPrimary, up: [], share: 0.25 });
@@ -106,7 +106,7 @@ test('exhaust section temperature advects with transport delay V/Q and scales ti
   const N = ES.netBuild(B, 1);
   // snap hot at 1300 K, then step port gas to 450 K at 0.14 kg/s (H2 high-rpm flow)
   ES.netSetTemps(N, K.T0, 1300, true);
-  const tPriHot = N.pT[pri], tTipHot = N.pT[tip], oeHot = N.oeTk[0];
+  const tPriHot = N.pT[pri], tTipHot = N.pT[tip];
   const dt64 = 64 / FS;
   for (let s = 0; s < 8; s++) ES.netSetTemps(N, K.T0, 450, false, K.T0, 0.14, dt64);   // ~10.7 ms
   const fracPri10 = (tPriHot - N.pT[pri]) / (tPriHot - (K.T0 + (450 - K.T0) * K.kPrimary));
@@ -114,5 +114,4 @@ test('exhaust section temperature advects with transport delay V/Q and scales ti
   assert.ok(fracPri10 > 0.7 && fracTip10 < 0.25, `at 11 ms: primary cooled ${(100 * fracPri10).toFixed(0)} %, tip cooled ${(100 * fracTip10).toFixed(0)} %`);
   for (let s = 0; s < 200; s++) ES.netSetTemps(N, K.T0, 450, false, K.T0, 0.14, dt64);   // ~270 ms settled
   assert.ok(Math.abs(N.pT[tip] - (K.T0 + (450 - K.T0) * K.kTip)) < 5, `tip settled at ${N.pT[tip].toFixed(1)} K`);
-  assert.ok(N.oeTk[0] < oeHot * 0.65 && Math.abs(N.oeTk[0] - N.pT[tip] / K.tRadRef) < 1e-9, `oeTk ${oeHot.toFixed(3)} -> ${N.oeTk[0].toFixed(3)}`);
 });
