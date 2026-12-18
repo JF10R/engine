@@ -501,6 +501,16 @@ var VEHICLE_CATALOG = {
   limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 300 },
   sources: ['https://www.ferrari.com/en-EN/competizioni-gt/296-gt3', 'https://www.conceptcarz.com/s32379/ferrari-296-gt3.aspx'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox.type', 'gearbox.ratios', 'gearbox.final', 'downforce_m2', 'aeroFront', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] },
+'koenigsegg-regera': {
+  mass_kg: 1590, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.662, cgHeight_m: 0.45,
+  gearbox: { type: 'direct', ratios: [1.0], final: 2.73 },
+  electric: { maxPower_kW: 280, maxTorque_Nm: 4800, maxSpeed_kmh: 415 },   // estimates (PR #39), lumped wheel figures; pages give motors 520 kW / 900 N·m and 1119 kW / 2000 N·m combined
+  tire: '335/30R20',   // rear, maker's page ('335/30 – 20'); Wikipedia gives 345/30 ZR20
+  grip: 'track', downforce_m2: 1.50, aeroFront: 0.40, cd: 0.35, frontalArea_m2: 1.87,
+  shiftProfile: 'sport',   // one ratio, never shifts: the class it derives anyway (grip track, under 2 m² of downforce)
+  limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 400 },   // Wikipedia: Koenigsegg states 0-100 in 2.8 s and 400 km/h in 20 s; no top speed stated
+  sources: ['https://www.koenigsegg.com/technical-specifications-regera', 'https://en.wikipedia.org/wiki/Koenigsegg_Regera'],
+  estimated: ['weightFront', 'wheelbase_m', 'cgHeight_m', 'downforce_m2', 'frontalArea_m2', 'rated.topSpeed_kmh', 'aeroFront', 'cd', 'electric.maxPower_kW', 'electric.maxTorque_Nm', 'electric.maxSpeed_kmh'] },
 'mazda-rx8-13b-msp': {
   mass_kg: 1340, drive: 'rwd', weightFront: 0.50, wheelbase_m: 2.700, cgHeight_m: 0.47,
   gearbox: { type: 'manual', ratios: [3.815, 2.260, 1.536, 1.177, 1.000, 0.787], final: 4.444 },

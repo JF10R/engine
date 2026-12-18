@@ -818,6 +818,18 @@ var ENGINE_CATALOG = [
   rated: { power_kW: 441, power_rpm: 7250, torque_Nm: 710, torque_rpm: 5500 },
   sources: ['https://www.ferrari.com/en-EN/competizioni-gt/296-gt3', 'https://www.conceptcarz.com/s32379/ferrari-296-gt3.aspx'],
   estimated: ['compression', 'vvt', 'idle', 'redline', 'boost_kPa', 'exhaust', 'firingOrder'] },
+{ id: 'koenigsegg-regera', make: 'Koenigsegg', model: 'Regera', years: '2016-2022', code: 'Koenigsegg 5.0 V8 TT (KDD)',
+  label: 'Koenigsegg Regera · V8 5,0 L biturbo hybride',
+  labelEn: 'Koenigsegg Regera · 5.0 L V8 twin-turbo hybrid',
+  layoutKey: 'v8-cross', cylinders: 8, bore: 92.0, stroke: 95.25, compression: 9.3, displacement_cc: 5065,
+  valvesPerCyl: 4, vvt: false, fuel: 'gasoline', injection: 'port',
+  idle: 1100, redline: 8250, position: 'mid',   // maker's page: '1100 hp at 7800 rpm – redline at 8250 rpm'
+  induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 160 }],   // maker's page: '1.6 bar boost pressure'
+  exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
+  firingOrder: '1-8-4-3-6-5-7-2',
+  rated: { power_kW: 820, power_rpm: 7800, torque_Nm: 1280, torque_rpm: 4100 },
+  sources: ['https://www.koenigsegg.com/technical-specifications-regera', 'https://en.wikipedia.org/wiki/Koenigsegg_Regera'],
+  estimated: ['layoutKey', 'vvt', 'injection', 'idle', 'exhaust', 'firingOrder'] },
 { id: 'mazda-rx8-13b-msp', make: 'Mazda', model: 'RX-8 (SE3P)', years: '2003-2012', code: '13B-MSP Renesis',
   label: 'Mazda RX-8 · Wankel bi-rotor 1,3 L Renesis (13B-MSP)',
   labelEn: 'Mazda RX-8 · 1.3 L 2-rotor Wankel Renesis (13B-MSP)',
