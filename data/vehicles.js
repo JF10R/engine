@@ -476,6 +476,7 @@ var VEHICLE_CATALOG = {
   mass_kg: 1420, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.700, cgHeight_m: 0.45,
   gearbox: { type: 'dct', ratios: [4.720, 3.644, 2.874, 2.250, 1.737, 1.370, 1.078, 0.833, 0.657], final: 3.364 },
   tire: '325/30R21', grip: 'track', downforce_m2: 2.00, aeroFront: 0.41, cd: 0.42, frontalArea_m2: 1.90,
+  shiftProfile: 'sport',   // a road car: its estimated downforce alone would class it with the race cars
   limiter_kmh: null, rated: { zeroTo100_s: 2.6, topSpeed_kmh: 440 },
   sources: ['https://www.koenigsegg.com/model/jesko-attack', 'https://en.wikipedia.org/wiki/Koenigsegg_Jesko'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'downforce_m2', 'aeroFront', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] },
