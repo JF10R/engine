@@ -403,6 +403,11 @@ test('8q. at its redline in top gear the throttle holds the engine: no fuel cut,
     ck.ok(Math.min(...n) > spec.redline * (1 - 80 / 7100) && Math.max(...n) < spec.redline, `${id}: held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm under ${spec.redline}`);
     ck.ok(chop(lev) <= 3, `${id}: level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
   }
+  // #35 follow-up: a turbo-diesel drag-limited at the hold (redline - 60) hunted once the boosted gains were dropped: 8.3 dB for 2.3
+  {
+    const run = listen(B.specById('ram-2500-cummins-67'), 55), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4));
+    ck.ok(tr.every(t => t.gear === t.gearCount && !t.fuelCut) && chop(lev) <= 3, `ram-2500-cummins-67: top gear, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut, level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+  }
   // manual lower-gear holds: wide throttle band still settles with zero fuel cuts and <= 3 dB level stray
   for (const [id, gear, maxSec] of [['nissan-gtr-r35', 5, 35], ['toyota-camry-a25a', 4, 45], ['lamborghini-aventador-l539', 6, 35]]) {
     const spec = B.specById(id), c = car(spec, {}, { mic: 'rear' }), tr = [], lev = []; c.reset();

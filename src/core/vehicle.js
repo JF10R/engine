@@ -10,6 +10,8 @@ function esVehicle(ES) {
   // rev governor, PI on the log pedal scale (docs/PHYSIQUE.md §16). REV_BELOW: hold point under the redline, rpm (main's value; 40 let R1 2nd and Panigale 6th reach the cut);
   // REV_WC: loop crossover rad/s (estimate), REV_WI = REV_WC / 2: integral corner an octave under it (27 deg of phase); at the hold the throttle is under the boost threshold
   var REV_BELOW = 60, REV_WC = 4, REV_WI = 2;
+  // boosted engine held above half its peak torque: the boost lag is in the loop, so half the crossover and a quarter of the corner (estimate; without it the Ram hunts at top speed)
+  var REV_BOOST = 0.5, REV_BOOST_T = 0.5;
   var REV_FRIC = 0.08;   // engine friction and pumping at the redline, share of peak torque (estimate): part of the torque the throttle sets at the hold
   var REV_EXP = 1.5;     // throttle area ~ pedal^1.5 (docs/PHYSIQUE.md §8): d ln(torque) / d ln(pedal scale) at part throttle
   var REV_ZMAX = -Math.log(PFLOOR);   // deepest log cut: the pedal floor
@@ -144,7 +146,7 @@ function esVehicle(ES) {
 
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, jRev, hardCut, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProf, shProfDown;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, jRev, revBst, hardCut, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProf, shProfDown;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, revI: 0, sRev: 1, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -161,7 +163,7 @@ function esVehicle(ES) {
 
     function load(cf) {
       ratios = cf.ratios.slice(); n = ratios.length; fin = cf.final; R = cf.radius; mEff = cf.mEff; Jr = cf.Jr;
-      Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; kc = cf.kc; dfK = cf.dfK; F1 = cf.F1; d1 = cf.d1; F2 = cf.F2; d2 = cf.d2; muA = cf.mu; eta = cf.eta;
+      Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; revBst = !!cf.boost; kc = cf.kc; dfK = cf.dfK; F1 = cf.F1; d1 = cf.d1; F2 = cf.F2; d2 = cf.d2; muA = cf.mu; eta = cf.eta;
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; wRev = (redR - REV_BELOW) * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
       hardCut = !!cf.hardCut;
@@ -469,9 +471,10 @@ function esVehicle(ES) {
       if (!hardCut && g >= 0 && shDur === 0 && lock && c >= 1 && onRoad && pedal >= 0.02 && !upWait) {
         var er = w1 * iG - wRev, revI = S.revI;   // wheel-side engine speed: no lag, and it follows the tyre slip
         var tOp = (kAero * v1 * v1 + Froll) * R / (iG * eta) + REV_FRIC * tRev;   // torque the throttle sets at the hold
-        var kp = REV_WC * jRev / (REV_EXP * tOp);
+        var inB = revBst && tOp > REV_BOOST_T * tRev;   // held in boost
+        var kp = (inB ? REV_BOOST : 1) * REV_WC * jRev / (REV_EXP * tOp);
         if (er > 0 && revI === 0 && S.sRev === 1) revI = tOp < tRev ? Math.log(tRev / tOp) : 0;   // engaging: start at the road-load throttle
-        var ki = REV_WI * kp;
+        var ki = (inB ? REV_BOOST * REV_BOOST : 1) * REV_WI * kp;
         revI += (er > 0 && revI < REV_KNEE && ki < REV_KISAT ? REV_KISAT : ki) * er * dt;
         revI = revI < 0 ? 0 : revI > REV_ZMAX ? REV_ZMAX : revI;
         S.revI = revI;
