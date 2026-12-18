@@ -17,8 +17,9 @@ function esSim(ES) {
     var v = 0.08 + 2 * xr + 0.25 * (1 - Math.min(load, 1)); v = v < 0 ? 0 : v > 1.5 ? 1.5 : v;
     var g1 = ES.gauss(rnd), g2 = ES.gauss(rnd), g3 = ES.gauss(rnd);
     eta *= 1 + K.etaSpread * v * g3;
+    var ecu = cfg.ecu, ecuTrim = (ecu && ecu.fuelTrim) || 0, ecuMapScale = (ecu && ecu.ca50MapScale !== undefined) ? ecu.ca50MapScale : 1;
     if (cfg.fuel === 'diesel') {
-      var f = S.fuelFrac, mf = f * mair / (1.25 * K.AFRs);
+      var f = S.fuelFrac, mf = f * mair / ((1.25 - ecuTrim) * K.AFRs);
       if (mf <= 0) return;
       var Q = eta * mf * K.LHV, pre = 0.4 - 0.2 * C.pedal;
       S.cm[i] = m + mf; S.cFb0[i] = mb / (m + mf);
@@ -36,13 +37,13 @@ function esSim(ES) {
       ca50 = 60 + 40 * rnd(); lam = 0.8;
     } else {
       lam = C.pedalE > 0.8 || (S.ind !== null && S.mapF > S.richMap) ? K.lambdaRich : 1;   // §8: rich above 20 kPa of boost
-      ca50 = (S.pedalS < 0.02 ? K.ca50Idle : K.ca50Base) - cfg.ignition.advance + K.ca50PerKPa * Math.max(0, S.mapF - 110) + C.retard;
+      ca50 = (S.pedalS < 0.02 ? K.ca50Idle : K.ca50Base) - cfg.ignition.advance + K.ca50PerKPa * ecuMapScale * Math.max(0, S.mapF - 110) + C.retard;
     }
     S.lambda = lam;
     var dth = K.burnBase * (1 + K.burnXr * xr) * (0.8 + 0.2 * rpm / 3000) * (1 + K.burnLoad * (1 - Math.min(load, 1)));
     dth = dth < K.burnMin ? K.burnMin : dth > K.burnMax ? K.burnMax : dth;
     ca50 += K.ca50Spread * v * g1; dth *= 1 + K.burnSpread * v * g2;
-    S.cQ1[i] = eta * mair * K.qAir * Math.min(1, 1 / lam);
+    S.cQ1[i] = eta * (1 + ecuTrim) * mair * K.qAir * Math.min(1, 1 / lam);
     S.cD1[i] = dth; S.cA1[i] = ca50 - 0.517 * dth;
     S.cOn[i] = 1;
     // fuel vapour joins the charge (deviation: the doc carries air only); dilutes the burned fraction

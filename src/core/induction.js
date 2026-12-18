@@ -69,7 +69,19 @@ function esInduction(ES) {
     for (var i = 0; i < 80; i++) { var mid = 0.5 * (lo + hi); if (compFlow(u, mid, PR) < mdot) lo = mid; else hi = mid; }
     return 0.5 * (lo + hi);
   }
-  ES.inductionLaws = { upstreamFor: upstreamFor, turbinePower: turbinePower, compressorPower: compressorPower, compFlow: compFlow, equilibriumOmega: equilibriumOmega };
+  // Maximum boost pressure (kPa) a stock compressor map can deliver at redline without exceeding 92% of omegaCap flow.
+  function maxBoostForCompressor(u, vd, redline, count) {
+    var prHi = 1 + (u.PRref - 1) * IK.cap * IK.cap;
+    var lo = u.PRt, hi = prHi;
+    var kFlow = P0 / (R * IK.Tnom) * vd * redline / 120 * IK.fillNom / count;
+    if (kFlow * lo >= 0.92 * compFlow(u, u.omegaCap, lo)) return u.boost_kPa;
+    for (var i = 0; i < 40; i++) {
+      var mid = 0.5 * (lo + hi);
+      if (kFlow * mid <= 0.92 * compFlow(u, u.omegaCap, mid)) lo = mid; else hi = mid;
+    }
+    return (lo - 1) * P0 / 1000;
+  }
+  ES.inductionLaws = { upstreamFor: upstreamFor, turbinePower: turbinePower, compressorPower: compressorPower, compFlow: compFlow, equilibriumOmega: equilibriumOmega, maxBoostForCompressor: maxBoostForCompressor };
 
   // Turbine area: wastegate shut, gas at 1100 K, the turbine balances the compressor at the target from x*m_nom (§11).
   function sizeTurbine(u) {
@@ -89,10 +101,12 @@ function esInduction(ES) {
     tune = tune || {};
     var fromTune = Array.isArray(tune.induction), list = fromTune ? tune.induction : spec.induction || [];
     if (!Array.isArray(list)) fail('induction must be an array');
+    var ecuMode = tune.ecu || 'stock';
     var vd = spec.displacement_cc > 0 ? spec.displacement_cc * 1e-6
       : spec.bore > 0 && spec.stroke > 0 && spec.cylinders > 0 ? Math.PI / 4 * spec.bore * spec.bore * spec.stroke * spec.cylinders * 1e-9 : 0;
     if (!(vd > 0)) fail('displacement is missing');
     var redline = finite(tune.redline) ? tune.redline : spec.redline;
+    var stockRedline = spec.redline > 0 ? spec.redline : redline;
     if (!(redline > 0)) fail('redline is missing');
     var rated = spec.rated || {}, est = Array.isArray(spec.estimated) ? spec.estimated : [];
     var units = [];
@@ -106,11 +120,13 @@ function esInduction(ES) {
         else if (!finite(boost)) fail('entry ' + i + ': target boost pressure is missing');
       }
       boost = clamp(boost, 5, 250);   // resolved target; the page shows this one, not the request
-      var PRt = 1 + boost * 1000 / P0, mNom = (P0 + boost * 1000) / (R * IK.Tnom) * vd * redline / 120 * IK.fillNom;
+      // ECU/piggyback tunes keep stock hardware sizing (mRef, At, Vc) and raise target boost within compressor flow capacity.
+      var hwRedline = (!fromTune && ecuMode !== 'stock') ? stockRedline : redline;
+      var PRt = 1 + boost * 1000 / P0, mNom = (P0 + boost * 1000) / (R * IK.Tnom) * vd * hwRedline / 120 * IK.fillNom;
       if (e.type === 'turbo') {
         var count = e.count === 2 || e.count === 3 || e.count === 4 ? e.count : 1;
         var size = finite(e.size) ? clamp(e.size, 0, 1)
-          : rated.torque_rpm > 0 ? clamp((rated.torque_rpm / redline - IK.xA) / IK.xB, 0, 1) : 0.5;
+          : rated.torque_rpm > 0 ? clamp((rated.torque_rpm / hwRedline - IK.xA) / IK.xB, 0, 1) : 0.5;
         // 3 or 4 turbos: wheels scaled down from a pair's to the air each one moves (same tip speed: speed / d, inertia x d^5)
         var dW = count > 2 ? Math.sqrt(2 / count) : 1;
         var nRef = (IK.nRefA - IK.nRefB * size) / dW, omegaRef = nRef * RPM;
@@ -121,6 +137,16 @@ function esInduction(ES) {
           J: (IK.Jsmall + (IK.Jbig - IK.Jsmall) * size) * Math.pow(dW, 5), mNom: mNom, mRef: (IK.mrefA + IK.mrefB * size) * mNom / count,
           x: (IK.xA + IK.xB * size) * (spec.fuel === 'diesel' ? IK.atKD : IK.atK), fric: IK.fricRef / (omegaRef * omegaRef), At: 0 };
         u.At = sizeTurbine(u);
+        if (!fromTune && ecuMode !== 'stock') {
+          var bDelta = ecuMode === 'piggyback' ? clamp(0.20 * boost, 15, 35)
+            : ecuMode === 'stage1' ? clamp(0.28 * boost, 20, 50)
+            : clamp(0.42 * boost, 30, 75);
+          var bCap = maxBoostForCompressor(u, vd, redline, count);
+          u.stockBoost_kPa = boost;
+          u.maxFlowBoost_kPa = bCap;
+          u.boost_kPa = Math.min(250, Math.min(bCap, boost + bDelta));
+          u.PRt = 1 + u.boost_kPa * 1000 / P0;
+        }
         units.push(u);
       } else if (e.type === 'supercharger') {
         var kind = e.kind === 'twinscrew' || e.kind === 'centrifugal' ? e.kind : 'roots';
@@ -130,15 +156,32 @@ function esInduction(ES) {
           // target met at the redline at the nominal flow, x centriMargin (stage 2, V8 60 kPa at 6900 rpm: 41 kPa at zero flow, 48.5 without the margin)
           b.mRef = (IK.mrefA + IK.mrefB * 0.5) * mNom;
           b.PRref = 1 + IK.centriMargin * (PRt - 1) / Math.sqrt(1 - Math.pow(mNom / b.mRef, 2));
-          b.nRef = IK.centriNref; b.omegaRef = b.nRef * RPM; b.ratio = b.nRef / redline; b.omegaCap = IK.cap * b.omegaRef; b.bov = 'recirc';
+          b.nRef = IK.centriNref; b.omegaRef = b.nRef * RPM; b.ratio = b.nRef / hwRedline; b.omegaCap = IK.cap * b.omegaRef; b.bov = 'recirc';
+          if (!fromTune && ecuMode !== 'stock') {
+            var cScale = ecuMode === 'piggyback' ? 1.04 : ecuMode === 'stage1' ? 1.08 : 1.14;
+            b.ratio = Math.min(b.ratio * cScale, b.omegaCap / (redline * RPM));
+            var cDelta = ecuMode === 'piggyback' ? clamp(0.10 * boost, 6, 15) : ecuMode === 'stage1' ? clamp(0.18 * boost, 10, 25) : clamp(0.28 * boost, 16, 40);
+            b.stockBoost_kPa = boost;
+            b.boost_kPa = Math.min(250, boost + cDelta);
+            b.PRt = 1 + b.boost_kPa * 1000 / P0;
+          }
         } else {
           // V_c r = 0.57 Vd (1 + target/P0) / (1 - leak): the leak at half the redline and target is made up for
           b.ratio = IK.blowerRatio; b.Vc = IK.blowerSwept * vd * PRt / (b.ratio * (1 - IK.leak[kind]));
           b.lobes = IK.lobes[kind]; b.depth = IK.depth[kind];
           var rho0 = P0 / (R * T0);
-          b.leak = IK.leak[kind] * rho0 * b.Vc * b.ratio * (0.5 * redline / 60) / (boost * 1000);   // kg/s per Pa
+          b.leak = IK.leak[kind] * rho0 * b.Vc * b.ratio * (0.5 * hwRedline / 60) / (boost * 1000);   // kg/s per Pa
           // relief valve, outlet back to inlet (lot 2): fully open, it passes the displacement flow at the redline at the target
-          b.relK = rho0 * b.Vc * b.ratio * (redline / 60) / (boost * 1000);
+          b.relK = rho0 * b.Vc * b.ratio * (hwRedline / 60) / (boost * 1000);
+          if (!fromTune && ecuMode !== 'stock') {
+            var sDelta = ecuMode === 'piggyback' ? clamp(0.12 * boost, 8, 15) : ecuMode === 'stage1' ? clamp(0.20 * boost, 12, 25) : clamp(0.32 * boost, 18, 40);
+            var newBoost = Math.min(250, boost + sDelta), newPR = 1 + newBoost * 1000 / P0;
+            var pScale = Math.min(1.20, newPR / PRt);
+            b.ratio *= pScale;
+            b.stockBoost_kPa = boost;
+            b.boost_kPa = newBoost;
+            b.PRt = newPR;
+          }
         }
         units.push(b);
       } else fail("entry " + i + ": unknown type '" + e.type + "' (expected turbo or supercharger)");

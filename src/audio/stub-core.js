@@ -68,6 +68,13 @@ function esStubCore(ES) {
     };
     if (!(veh.mass >= 150 && veh.mass <= 6000)) throw new Error('Mass out of range (150 to 6000 kg).');
     if (!(veh.final >= 1 && veh.final <= 10)) throw new Error('Final drive out of range (1 to 10).');
+    var ecuMode = pick(tune.ecu, 'stock');
+    if (['stock', 'piggyback', 'stage1', 'stage2'].indexOf(ecuMode) < 0) throw new Error('Unknown ECU tune: ' + ecuMode);
+    var ecuScale = ecuMode === 'piggyback' ? (boost > 0 ? 1.12 : 1.01) : ecuMode === 'stage1' ? (boost > 0 ? 1.18 : 1.04) : ecuMode === 'stage2' ? (boost > 0 ? 1.26 : 1.06) : 1;
+    var boostOut = boost > 0 ? Math.min(250, boost * (ecuMode === 'piggyback' ? 1.2 : ecuMode === 'stage1' ? 1.28 : ecuMode === 'stage2' ? 1.42 : 1)) : 0;
+    var pBase = num(rated.power_kW, 100), tBase = num(rated.torque_Nm, 200) * (dispCc / specCc);
+    var exFactor = variant === 'open' ? 1.04 : variant === 'straight' ? 1.03 : variant === 'sport' ? 1.015 : 1;
+    var inFactor = (tune.intake || 'stock') === 'itb' ? 1.02 : (tune.intake || 'stock') === 'open' ? 1.01 : 1;
     return {
       vehicle: veh,
       stub: true,
@@ -75,14 +82,15 @@ function esStubCore(ES) {
       fire: L.fire.slice(), bank: L.bank.slice(),
       fuel: spec.fuel || 'gasoline',
       idle: idle, redline: redline,
-      boost_kPa: boost, turbos: turbos, blower: blower, turboSize: num(ind[0] && ind[0].size, 0.5),
+      boost_kPa: boostOut, turbos: turbos, blower: blower, turboSize: num(ind[0] && ind[0].size, 0.5),
+      ecu: { mode: ecuMode, stockPower_kW: pBase, stockTorque_Nm: tBase, estPower_kW: pBase * ecuScale * exFactor * inFactor, estTorque_Nm: tBase * ecuScale * exFactor * inFactor },
       variant: variant, diameterScale: dscale,
       headers: pick(ex.headers, spec.exhaust && spec.exhaust.headers),
       overlap: num(cam.overlap, 0), duration: num(cam.duration, 0),
       advance: num(ign.advance, 0), pops: !!ign.pops, intake: tune.intake || 'stock',
       comp: comp,
-      power_kW: num(rated.power_kW, 100), power_rpm: num(rated.power_rpm, redline * 0.9),
-      torque_Nm: num(rated.torque_Nm, 200) * (dispCc / specCc), torque_rpm: num(rated.torque_rpm, redline * 0.5),
+      power_kW: pBase * ecuScale * exFactor * inFactor, power_rpm: num(rated.power_rpm, redline * 0.9),
+      torque_Nm: tBase * ecuScale * exFactor * inFactor, torque_rpm: num(rated.torque_rpm, redline * 0.5),
       refGain: 1, refLevel: 1
     };
   };

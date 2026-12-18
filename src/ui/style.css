@@ -264,6 +264,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
 .seg input:disabled { cursor: not-allowed; }
 .row > .hint { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--steel); }
 .note.warn { color: var(--exhaust); }
+.ecu-gain { margin: 2px 0 6px; font-family: var(--font-mono); font-size: 12px; color: var(--ink); }
 .subdued .row { opacity: .6; }
 
 /* phone widths: shorter header, compact bench so throttle and brake sit inside the first screen */

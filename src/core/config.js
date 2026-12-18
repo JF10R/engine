@@ -50,10 +50,20 @@ function esConfig(ES) {
     if (boosted && induction.length > 1) fail('induction: one entry only is simulated (got ' + induction.length + ')');
     var turbo = boosted && induction.some(function (x) { return x.type === 'turbo'; });
 
+    var ecuMode = oneOf(pick(tune.ecu, 'stock'), ['stock', 'piggyback', 'stage1', 'stage2'], 'ecu');
+    var ecuRedline = ecuMode === 'stage1' ? (boosted ? 200 : 300) : ecuMode === 'stage2' ? (boosted ? 400 : 500) : 0;
+    if (ecuRedline > 0 && (tune.redline === null || tune.redline === undefined)) redline = Math.min(20000, redline + ecuRedline);
+    var ecuAdv = ecuMode === 'piggyback' ? (boosted ? 0 : 1.5) : ecuMode === 'stage1' ? 2.5 : ecuMode === 'stage2' ? 4.0 : 0;
+    var ecuMapScale = ecuMode === 'piggyback' ? 0.85 : ecuMode === 'stage1' ? 0.55 : ecuMode === 'stage2' ? 0.35 : 1;
+    var ecuFuelTrim = ecuMode === 'stock' ? 0
+      : diesel ? (ecuMode === 'piggyback' ? 0.04 : ecuMode === 'stage1' ? 0.07 : 0.12)
+      : (boosted ? (ecuMode === 'piggyback' ? 0.01 : ecuMode === 'stage1' ? 0.025 : 0.04)
+                 : (ecuMode === 'piggyback' ? 0.012 : ecuMode === 'stage1' ? 0.032 : 0.05));
+
     var cam = tune.cam || {}, ign = tune.ignition || {}, tex = tune.exhaust || {}, sex = spec.exhaust || {};
     var camDur = numIn(pick(cam.duration, 0), -20, 60, 'cam.duration');
     var camOvl = numIn(pick(cam.overlap, 0), -20, 40, 'cam.overlap');
-    var advance = numIn(pick(ign.advance, 0), -10, 10, 'ignition.advance');
+    var advance = clamp(numIn(pick(ign.advance, 0), -10, 10, 'ignition.advance') + ecuAdv, -10, 14);
     var intakeVariant = oneOf(pick(tune.intake, 'stock'), ['stock', 'open', 'itb'], 'intake');
     var variant = oneOf(pick(tex.variant, 'stock'), ['stock', 'sport', 'straight', 'open'], 'exhaust.variant');
     var dScale = numIn(pick(tex.diameterScale, 1), 0.5, 2, 'exhaust.diameterScale');
@@ -74,7 +84,9 @@ function esConfig(ES) {
     if (boosted) {
       var sp = {}; for (var sk in spec) if (Object.prototype.hasOwnProperty.call(spec, sk)) sp[sk] = spec[sk];
       sp.displacement_cc = vdTotal * 1e6;
-      units = ES.buildInduction(sp, tune).units;
+      var indTune = {}; for (var tk in tune) if (Object.prototype.hasOwnProperty.call(tune, tk)) indTune[tk] = tune[tk];
+      indTune.redline = redline; indTune.ecu = ecuMode;
+      units = ES.buildInduction(sp, indTune).units;
       for (i = 0; i < units.length; i++) if (units[i].type === 'turbo') for (var sc2 = 0; sc2 < units[i].count; sc2++) shafts.push(units[i].At);
     }
     var nShaft = shafts.length;
@@ -139,8 +151,8 @@ function esConfig(ES) {
     if (headers === 'unequal' && nG !== 2) headers = 'equal';
 
     var lineLen = { front: 3.4, mid: 1.3, rear: 0.9 }[position];
-    var aTot = 0.17e-4 * pLine * (variant === 'sport' || variant === 'straight' ? 1.2 : 1) * dScale * dScale;
-    function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.095); }
+    var aTot = 0.17e-4 * pLine * (variant === 'straight' ? 1.28 : variant === 'sport' ? 1.06 : 1) * dScale * dScale;
+    function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.120); }
 
     var priDia = clamp(0.038 * Math.pow(vdCyl / 0.0005, 0.4), 0.024, 0.056);
     var eqLen = clamp(0.62 * 6500 / npp, 0.30, 0.95);
@@ -189,7 +201,7 @@ function esConfig(ES) {
       var split = splitAt(tmpl, lineLen, mergeAt);
       for (g = 0; g < nG; g++) {
         var br = nShaft > 0 && !turbineFirst ? [turbine(g < nShaft ? g : 0)] : [];   // §11 turbine right after the collector
-        if (headerBranch) br.push({ t: 'pipe', len: headerBranch[g], dia: dBranch, k: K.kCollector });
+        if (headerBranch) br.push({ t: 'pipe', len: headerBranch[g], dia: dBranch * (variant === 'straight' ? 1.15 : 1), k: K.kCollector });
         br = br.concat(finish(split.pre, dBranch, nG));
         branches.push(br);
       }
@@ -202,9 +214,9 @@ function esConfig(ES) {
       if (v === 'stock') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.55 }, { t: 'pipe', f: 0.28, k: K.kAfterCat },
         { t: 'resonator', k: K.kMid }, { t: 'pipe', f: 0.30, k: K.kMid }, { t: 'muffler', kind: 'chambered', k: K.kMuffler },
         { t: 'pipe', f: 0.12, d: 0.9, k: K.kTip }, { t: 'tip' }];
-      if (v === 'sport') return [{ t: 'pipe', f: 0.15, k: K.kCollector }, { t: 'cat', flow: 0.85 }, { t: 'pipe', f: 0.55, k: K.kAfterCat },
+      if (v === 'sport') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.60 }, { t: 'pipe', f: 0.58, k: K.kAfterCat },
         { t: 'muffler', kind: 'absorptive', k: K.kMuffler }, { t: 'pipe', f: 0.15, k: K.kTip }, { t: 'tip' }];
-      return [{ t: 'pipe', f: 1, k: K.kMid }, { t: 'tip' }];
+      return [{ t: 'pipe', f: 0.30, d: 1.30, k: K.kCollector }, { t: 'pipe', f: 0.45, d: 1.30, k: K.kMid }, { t: 'pipe', f: 0.10, d: 1.0, k: K.kMid }, { t: 'tip' }];
     }
     // Elements before position x (m along the line) go to the branches, the rest to the tail; a pipe across x is cut in two.
     function splitAt(list, L, x) {
@@ -233,10 +245,27 @@ function esConfig(ES) {
           out.push({ t: 'muffler', kind: 'chambered', len1: K.mufLen1 * ms, len2: K.mufLen2 * ms, cdia: K.mufDia * d, blen: K.baffleLen, cda: K.baffleCd * A, gain: K.mufGain, fc: K.mufFc, dia: d, k: e.k });
         }
         else if (e.t === 'muffler') out.push({ t: 'muffler', kind: 'absorptive', len: K.absLen, dia: d, gain: K.absGain, fc: K.absFc, k: e.k });
-        else if (e.t === 'tip') out.push({ t: 'tip', dia: last });
+        else if (e.t === 'tip') out.push({ t: 'tip', dia: e.d ? d * e.d : last });
       }
       return out;
     }
+
+    // Estimated power/torque for the active ECU + bolt-on setup (for UI display next to stock).
+    var boostDelta = 0, boostFactor = 1;
+    if (boosted && units && units[0] && typeof units[0].stockBoost_kPa === 'number') {
+      boostDelta = units[0].boost_kPa - units[0].stockBoost_kPa;
+      boostFactor = (K.P0 + units[0].boost_kPa * 1000) / (K.P0 + units[0].stockBoost_kPa * 1000);
+    }
+    var exFactor = variant === 'open' ? 1.04 : variant === 'straight' ? 1.03 : variant === 'sport' ? 1.015 : 1;
+    var inFactor = intakeVariant === 'itb' ? 1.02 : intakeVariant === 'open' ? 1.01 : 1;
+    var fuelFactor = diesel ? (1.25 / (1.25 - ecuFuelTrim)) : (1 + ecuFuelTrim + (ecuAdv > 0 ? 0.003 * ecuAdv : 0));
+    var totalFactor = boostFactor * exFactor * inFactor * fuelFactor;
+    var ecuObj = {
+      mode: ecuMode, boostDelta_kPa: boostDelta, advance_deg: ecuAdv, redlineDelta_rpm: ecuRedline,
+      ca50MapScale: ecuMapScale, fuelTrim: ecuFuelTrim,
+      stockPower_kW: pEst, stockTorque_Nm: tRated,
+      estPower_kW: pEst * totalFactor, estTorque_Nm: tRated * totalFactor
+    };
 
     return {
       kind: 'es-config', version: 1,
@@ -246,8 +275,9 @@ function esConfig(ES) {
       n: n, bore: bore, stroke: stroke, rod: 1.65 * stroke, cr: cr, vdCyl: vdCyl, vdTotal: vdTotal,
       fire: lay.fire.slice(), bank: lay.bank.slice(),
       idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
-      // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)
-      tqCap: boosted && !Array.isArray(tune.induction) && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
+      // factory ECU mid-range torque ceiling for stock boosted calibrations (lifted on tune.induction or aftermarket ECU/piggyback)
+      tqCap: boosted && !Array.isArray(tune.induction) && ecuMode === 'stock' && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
+      ecu: ecuObj,
       inertia: spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : K.jBase + K.jPerL * vdL,   // crank+flywheel+clutch at the crank
       cam: { sc: sc, durI: durI, durE: durE, ivo: ivo, ivc: ivo + durI, evo: evo, evc: evo + durE, overlap: overlap, vvtI: vvtShift * 4 / 7, vvtE: vvtShift * 3 / 7,
         nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc) * dve * (1 + 0.5 * camDur / 240) },
