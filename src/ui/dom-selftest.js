@@ -109,8 +109,8 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   I.value = 'zzz'; I.fire('input'); I.fire('keydown', { key: 'Enter' });
   ok(vis().length === 0 && A(I, 'aria-activedescendant') === undefined && /Aucun moteur/.test(reg['engine-hint'].textContent) && P.hidden === false, 'no match: message, Enter does nothing');
   I.value = ''; I.fire('input');
-  ok(vis().map((li) => A(li, 'id')).join() === 'engine-opt-1,engine-opt-0,engine-opt-2,engine-opt-3', 'rows are listed by make, then model: ' + vis().map((li) => A(li, 'id') + ' ' + li.children[0].textContent).join(' | '));
-  I.fire('keydown', { key: 'ArrowDown' }); I.fire('keydown', { key: 'ArrowUp' }); I.fire('keydown', { key: 'ArrowUp' });   // Kia -> Subaru -> Kia -> Ford
+  ok(vis().map((li) => A(li, 'id')).join() === 'engine-opt-3,engine-opt-1,engine-opt-0,engine-opt-2', 'rows are listed in alphabetical order of their name: ' + vis().map((li) => A(li, 'id') + ' ' + li.children[0].textContent).join(' | '));
+  I.fire('keydown', { key: 'ArrowDown' }); I.fire('keydown', { key: 'ArrowUp' }); I.fire('keydown', { key: 'ArrowUp' });   // Course, Ford, Kia, Subaru: Kia -> Subaru -> Kia -> Ford
   ok(A(I, 'aria-activedescendant') === 'engine-opt-1' && A(reg['engine-opt-0'], 'aria-selected') === 'false', 'arrows move the active row: ' + A(I, 'aria-activedescendant'));
   I.fire('keydown', { key: 'Enter' });
   ok(/Mustang/.test(reg['engine-name'].textContent) && /Mustang/.test(reg['engine-pick-name'].textContent), 'Enter chooses the active row');
