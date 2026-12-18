@@ -91,6 +91,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct'
              ratios: [3.665, 2.396, 1.610, 1.190, 1.000, 0.826, 0.643, 0.556], final: 3.538 },   // motorcycle: final = primary × sprockets
                                          // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16
+                                         // rideByWire: true | false, optional (absent = false): the quickshifter dips the throttle on an upshift, §16
   tire: '255/35R19',                     // driven wheels
   grip: 'street',                        // 'street' | 'sport' | 'track' | 'slick'
   cd: 0.30, frontalArea_m2: 2.30,        // with wings, if any
