@@ -109,6 +109,8 @@ test('C63 governed at 280 km/h: VVT latch prevents skipped firings, level bursts
     const drop = r.trace[i - 1].torque_Nm - r.trace[i].torque_Nm;
     if (drop > maxTqDrop) maxTqDrop = drop;
   }
+  // Basis (seed 1): with the IVC latch 2.40 dB and 9.2 N.m; without it (main 457109a) 15.79 dB and 145.7 N.m.
+  // 3.5 dB stays under gate 8o's own 4 dB burst limit; 25 N.m is an estimate between the two torque figures.
   assert.ok(maxBurst <= 3.5, `governed 280 km/h burst ${maxBurst.toFixed(2)} dB above median (${medDb.toFixed(2)} dBFS)`);
   assert.ok(maxTqDrop <= 25, `governed 280 km/h step torque drop ${maxTqDrop.toFixed(1)} N.m`);
 });

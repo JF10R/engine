@@ -44,7 +44,9 @@ Each `.wav` file must be accompanied by a `.json` file with the same base name:
 ```
 
 - `scenario`: `"hold"` (steady dyno rpm/pedal), `"idle"`, `"pull"`, or `"rev"`.
-- `start_s` / `duration_s`: analysis window inside the WAV file (seconds).
+- `rpm`: engine speed of the recording over its window. Required for `hold` (the simulation is held at it); for `idle` it is the recording's own speed, and without it no order is compared. It must be right to 1.5 % (0.12 / 8: beyond that, order 8 leaves its band).
+- `start_s` / `duration_s`: analysis window inside the WAV file (seconds). The file must hold the whole window.
+- `sim_start_s`: required for `pull` and `rev`: where the simulated slice starts, in seconds on the scenario clock of `tools/render.js` (2 s of idle, then 0.4 s in gear before the pull). It has nothing to do with `start_s`.
 - `mic`: `"rear" | "front" | "cabin" | "chase"`.
 - `variant`: `"stock" | "sport" | "straight" | "open"`.
 
@@ -62,7 +64,14 @@ Or batch-compare every `.wav` + `.json` pair in this folder:
 node tools/compare-recording.js --dir test/reference
 ```
 
-The tool prints total RMS (dBFS), spectral tilt (1–8 kHz vs 50–500 Hz), spectral centroid, and the level difference (dB, both RMS-normalized and raw) for the first 8 crank orders (`1..8`).
+The tool prints total RMS (dBFS), spectral tilt (1–8 kHz vs 50–500 Hz), spectral centroid, and the level difference (dB, both RMS-normalized and raw) for each engine order.
+
+"The first eight engine orders" means crank orders 0.5 to 8 in steps of 0.5 (16 lines; one order = once per crankshaft turn), so the half orders of a four-stroke (cross-plane V8 burble, idle) are included. Each line sums ±0.12 order around its centre.
+
+- `hold` and `idle`: each signal is analysed at its own speed (the recording at `rpm`, the simulation at the dyno speed or at its own measured idle) and lines are paired by order number.
+- `pull` and `rev`: the speed changes over the slice and the tool does not follow it, so it prints no order figure, only level, tilt and centroid.
+- The order lines use the last power-of-two block of the window (up to 5.5 s at 48 kHz), tilt and centroid the last 65536 samples at most (1.37 s at 48 kHz), while RMS uses the whole window. The tool refuses a window whose block holds fewer than 17 crank turns (a Hann line spans ±2 bins, which must fit in ±0.12 order): at 700 rpm and 48 kHz, a window of 2.73 s.
+- A WAV whose data chunk runs past the end of the file (truncated, or streamed with an unknown size) is read up to its last whole frame, with a warning on stderr.
 
 ## Human Listening Checklist (`checklist.json`)
 
