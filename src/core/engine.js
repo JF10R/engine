@@ -307,8 +307,12 @@ function esEngine(ES) {
     for (i = 0; i < n; i++) S.cIvc[i] = S.cPhi[i] >= ivc0 ? 1 : 0;
     // idle throttle guess: choked flow that feeds the displacement at map0 (28 kPa, raised for high-overlap non-boosted/low-idle plenums), VE 0.75
     var ovlIdle = cfg.vvt ? Math.max(0, cfg.cam.overlap - cfg.cam.vvtI - cfg.cam.vvtE) : Math.max(0, cfg.cam.overlap);
-    var map0 = K.idleMapI0 + (S.plenum >= 0 && ovlIdle > 25 && (!cfg.boosted || cfg.idle < 1500) ? Math.min(22, 0.65 * (ovlIdle - 25)) : 0);
-    S.mapFloor = S.plenum >= 0 && ovlIdle > 32 && cfg.idle < 1500 ? Math.min(44, 28 + 1.0 * (ovlIdle - 32)) : 12;
+    var map0 = K.idleMapI0 + (S.plenum >= 0 && ovlIdle > K.idleOvlStart && (!cfg.boosted || cfg.idle < K.idleFloorIdleMax) ? Math.min(K.idleMapAddMax, K.idleMapPerOvl * (ovlIdle - K.idleOvlStart)) : 0);
+    S.mapFloor = S.plenum >= 0 && ovlIdle > K.idleOvlFloor && cfg.idle < K.idleFloorIdleMax ? Math.min(K.idleFloorMax, K.idleFloorBase + K.idleFloorPerOvl * (ovlIdle - K.idleOvlFloor)) : 12;
+    // speed -> MAP gain at a constant loop rate: 1 / (torque per kPa over crank inertia), against the engine the gains were set
+    // on (idleRefVd, default inertia, 10° overlap). Torque per kPa: ∝ Vd (sim.js ffMap), steeper with overlap (residual dilution)
+    // and x idle/idleRefRpm: the loop delay (one cycle, and the manifold filling time) scales as 1/idle
+    S.kpN = (K.idleRefVd / (K.jBase + K.jPerL * K.idleRefVd)) / (cfg.vdTotal * 1000 / cfg.inertia) / (1 + (S.mapFloor > 12 ? 0 : K.idleKpOvl * Math.max(0, ovlIdle - K.vvtOvl))) * cfg.idle / K.idleRefRpm;
     var thrA = 0, ti; for (ti = 0; ti < S.thrFull.length; ti++) thrA += S.thrFull[ti];
     var uIdle = (map0 * 1000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
     // idle bounds are fractions of one stock throttle body; no plenum (ITB, individual): rescaled to the summed throttle area
