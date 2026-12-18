@@ -63,7 +63,9 @@ function esInduction(ES) {
     tqFFMin: 0.15,             // floor of the feed-forward share of the target boost
     tqHiLo: 0.88, tqHiHi: 1.02,   // x rated-power speed: feed-forward ramps to full boost, so the engine still reaches rated power
     tqRqMin: 0.1,              // load request above which the ceiling trims
-    tqKiDown: 6, tqKiUp: 3.5, tqKp: 4.5, tqRelax: 6,   // 1/s per unit torque error: integral down, up; proportional; limit back to 1
+    // tqKp 4.5 -> 1: at 4.5 the boost hunted under the ceiling at full throttle (Jesko +/-35 kPa at 6 Hz, Chiron +/-26); at 1
+    // +/-8 and +/-5.5, and the torque peaks are lower (gate 9o)
+    tqKiDown: 6, tqKiUp: 3.5, tqKp: 1, tqRelax: 6,   // 1/s per unit torque error: integral down, up; proportional; limit back to 1
     tqLimMin: 0.25, tqTrimMin: 0.15, tqReqMin: 0.1,   // floors of the integral limit, the proportional trim and the boost share
     tqTrack: 0.85, tqPedUp: 0.75   // anti-windup: integrate up only with boost at 0.85 x its request and the pedal above 0.75
   };

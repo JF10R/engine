@@ -8,7 +8,7 @@ var ENGINE_BREATH = {
   'bmw-m3-e92-s65': 0.92,
   'bmw-m5-e60-s85': 0.88,
   'bmw-s-1000-rr-2019': 1.6,
-  'bugatti-chiron-w16': 1.26,
+  'bugatti-chiron-w16': 1.23,
   'bugatti-veyron-w16': 1,
   'cadillac-v-series-r-lmc55r': 1.42,
   'chevrolet-camaro-zl1-lt4': 1.26,

@@ -169,6 +169,20 @@ test('9n. the stock torque ceiling holds through a full-throttle pull in the gea
   assert.ok(bad.length === 0, `torque stays above the ceiling (or the pull did not go through 3 gears):\n  - ${bad.join('\n  - ')}`);
 });
 
+// User report (2026-12-18): the boost stuttered at full throttle. Half the spread of the manifold pressure over 2 s at a held speed:
+// 0.7 kPa at most on the 32 boosted cars; with tqKp at 4.5 these five read 6.2 to 11.1. Bound 2 kPa.
+const HUNT = [['bugatti-chiron-w16', 6700], ['mecachrome-v634t-f2', 7450], ['mclaren-720s-m840t', 3850], ['koenigsegg-jesko', 7250], ['bmw-b58-m340i', 5000]].filter(h => B.CATALOG.some(e => e.id === h[0]));
+test('9o. the torque ceiling does not make the boost hunt at a held speed', !ready ? opt : HUNT.length ? opt : { skip: 'none of the cars is in the catalogue' }, t => {
+  const bad = [];
+  for (const [id, rpm] of HUNT) {
+    const mp = B.steady(B.specById(id), {}, { rpm, pedal: 1, settle: 5, seconds: 2 }).trace.map(x => x.map_kPa);
+    const half = (Math.max(...mp) - Math.min(...mp)) / 2, say = `${id} at ${rpm} rpm: manifold pressure +/- ${half.toFixed(1)} kPa`;
+    t.diagnostic(say);
+    if (!(half < 2)) bad.push(say);
+  }
+  assert.ok(bad.length === 0, `the boost hunts under the torque ceiling:\n  - ${bad.join('\n  - ')}`);
+});
+
 // The user's own check (2026-12-16): « on entend pas le sifflement du supercharger de la H2 ».
 const H2 = B.CATALOG.some(e => e.id === 'kawasaki-ninja-h2') ? B.specById('kawasaki-ninja-h2') : null;
 test('9l. the Kawasaki H2: its blower whine stands out and stays locked to the crank', H2 ? opt : { skip: 'no H2 in the catalogue' }, () => {
