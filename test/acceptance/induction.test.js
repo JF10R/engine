@@ -148,6 +148,27 @@ test('9k. a catalogue turbo without a size makes its boost where the maker puts 
 });
 function ES_features() { return !!(B.ES.features && B.ES.features.induction); }
 
+// Issue #8: "stays above" = share of a 12 s standing start's samples over 1.10 x rated. Seeds 1-5: 0.0 % on all three (peak
+// +7.5 % at most); main before the dynamic ceiling: Hellcat 23.6-24.7 %, WRX 16.3-17.6 %, ZL1 0.0 %. Bound 2 %, margin for seeds.
+const PULL_IDS = ['dodge-challenger-srt-hellcat', 'chevrolet-camaro-zl1-lt4', 'subaru-wrx-fa24f'], PULL_OVER = 1.10, PULL_MAX = 0.02;
+function ceilingPull(B, id) {
+  const spec = B.specById(id), b = B.open(spec, {}, { controls: { loadMode: 'drive', shiftMode: 'auto', tcs: true, brake: 0, pedal: 0 } });
+  b.run(2.5); b.run(0.2, { brake: 1, runReset: 1 }); b.run(1, { pedal: 1, brake: 1 });   // as drive.test.js fullRun: floored on the brake
+  const tr = b.run(12, { brake: 0 }).trace, rated = spec.rated.torque_Nm;
+  const over = tr.filter(t => t.torque_Nm > PULL_OVER * rated).length / tr.length, peak = Math.max(...tr.map(t => t.torque_Nm));
+  return { id, rated, over, peak, gears: new Set(tr.map(t => t.gear)).size, kmh: tr[tr.length - 1].speed_kmh };
+}
+const pullReady = !!(B.ES.features && B.ES.features.drive) && PULL_IDS.every(id => B.CATALOG.some(e => e.id === id));
+test('9n. the stock torque ceiling holds through a full-throttle pull in the gears', !ready ? opt : pullReady ? opt : { skip: 'no drive mode, or a car missing from the catalogue' }, t => {
+  const bad = [];
+  for (const id of PULL_IDS) {
+    const p = ceilingPull(B, id), say = `${id}: ${(p.over * 100).toFixed(1)} % of the pull above ${PULL_OVER} x ${p.rated} N·m, peak ${p.peak.toFixed(0)}, ${p.gears} gears, ${p.kmh.toFixed(0)} km/h`;
+    t.diagnostic(say);
+    if (p.gears < 3 || p.over > PULL_MAX) bad.push(say);
+  }
+  assert.ok(bad.length === 0, `torque stays above the ceiling (or the pull did not go through 3 gears):\n  - ${bad.join('\n  - ')}`);
+});
+
 // The user's own check (2026-12-16): « on entend pas le sifflement du supercharger de la H2 ».
 const H2 = B.CATALOG.some(e => e.id === 'kawasaki-ninja-h2') ? B.specById('kawasaki-ninja-h2') : null;
 test('9l. the Kawasaki H2: its blower whine stands out and stays locked to the crank', H2 ? opt : { skip: 'no H2 in the catalogue' }, () => {

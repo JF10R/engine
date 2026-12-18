@@ -16,18 +16,17 @@ test('catalogue: every engine builds, idles and survives full throttle', { skip:
       const b = B.open(B.specById(e.id), {}); b.run(3);
       const idle = b.run(1.5).trace, rpm = B.mean(idle, 'rpm');
       // a boosted engine gets 5 s to build its boost, and must then be within 10 % (a turbo that is still spooling reads low)
-      const hasTq = e.rated.torque_Nm > 0 && e.rated.torque_rpm > 0;
-      const r = hasTq ? b.run(boosted(e) ? 5 : 1.2, { loadMode: 'hold', holdRpm: e.rated.torque_rpm, pedal: 1 }) : null;
-      const tq = r ? B.mean(r.trace.slice(-40), 'torque_Nm') : 0, ratio = hasTq ? tq / e.rated.torque_Nm : 1;
-      const s = r ? A.stats(A.mid(r.L, r.R)) : null;
-      rows.push(`${e.id.padEnd(36)} idle ${rpm.toFixed(0).padStart(5)}/${String(e.idle).padEnd(5)} torque ${hasTq ? `${tq.toFixed(0).padStart(5)}/${String(e.rated.torque_Nm).padEnd(5)} ${(ratio * 100).toFixed(0).padStart(4)} %` : '    —/—        —  '}  ${s ? s.rmsDb.toFixed(1) + ' dBFS' : '     —   '}`);
+      // an entry declaring its torque unpublished runs at the kernel's reference speed, with no rated figure to compare
+      const unpub = 'torque_unpublished' in e.rated, tqRpm = unpub ? B.ES.torqueRefRpm(e.rated, e.rated.power_rpm) : e.rated.torque_rpm;
+      if (!unpub && !(e.rated.torque_Nm > 0 && e.rated.torque_rpm > 0)) bad.push(`${e.id}: no rated torque`);
+      const r = b.run(boosted(e) ? 5 : 1.2, { loadMode: 'hold', holdRpm: tqRpm, pedal: 1 }), tq = B.mean(r.trace.slice(-40), 'torque_Nm'), s = A.stats(A.mid(r.L, r.R));
+      const ratio = tq / e.rated.torque_Nm;
+      rows.push(`${e.id.padEnd(36)} idle ${rpm.toFixed(0).padStart(5)}/${String(e.idle).padEnd(5)} torque ${tq.toFixed(0).padStart(5)}/${String(unpub ? '-' : e.rated.torque_Nm).padEnd(5)} ${unpub ? '   -' : (ratio * 100).toFixed(0).padStart(4)} %  ${s.rmsDb.toFixed(1)} dBFS`);
       if (!idle.every(x => x.running) || Math.abs(rpm / e.idle - 1) > 0.15) bad.push(`${e.id}: idle ${rpm.toFixed(0)} rpm for ${e.idle}`);
-      if (s && (s.nonFinite || s.peak > 1)) bad.push(`${e.id}: output not finite or above 1`);
-      if (hasTq && (!boosted(e) || hasInduction) && Math.abs(ratio - 1) > (boosted(e) ? 0.10 : 0.25)) bad.push(`${e.id}: torque ${tq.toFixed(0)} N·m at ${e.rated.torque_rpm} rpm for ${e.rated.torque_Nm} rated`);
+      if (s.nonFinite || s.peak > 1) bad.push(`${e.id}: output not finite or above 1`);
+      if (!unpub && (!boosted(e) || hasInduction) && Math.abs(ratio - 1) > (boosted(e) ? 0.10 : 0.25)) bad.push(`${e.id}: torque ${tq.toFixed(0)} N·m at ${e.rated.torque_rpm} rpm for ${e.rated.torque_Nm} rated`);
       if (!boosted(e) || hasInduction) {   // a stale data/breath.js shows here: run tools/fit-breath.js
-        const n = Math.min(e.rated.power_rpm, e.redline - 200), pr = b.run(boosted(e) ? 4 : 2, { loadMode: 'hold', holdRpm: n, pedal: 1 }), held = pr.trace.slice(-60), kw = B.mean(held, 'power_kW');   // as tools/fit-breath.js: clear of the limiter
-        const ps = A.stats(A.mid(pr.L, pr.R));
-        if (ps.nonFinite || ps.peak > 1) bad.push(`${e.id}: output not finite or above 1`);
+        const n = Math.min(e.rated.power_rpm, e.redline - 200), held = b.run(boosted(e) ? 4 : 2, { loadMode: 'hold', holdRpm: n, pedal: 1 }).trace.slice(-60), kw = B.mean(held, 'power_kW');   // as tools/fit-breath.js: clear of the limiter
         if (held.some(x => x.limiter)) bad.push(`${e.id}: rev limiter active at ${n} rpm, power reading invalid`);
         rows[rows.length - 1] += `  power ${kw.toFixed(0)}/${e.rated.power_kW} kW`;
         if (Math.abs(kw / e.rated.power_kW - 1) > 0.10) bad.push(`${e.id}: ${kw.toFixed(0)} kW at ${n} rpm for ${e.rated.power_kW} rated`);

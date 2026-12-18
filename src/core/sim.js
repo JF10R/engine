@@ -27,7 +27,7 @@ function esSim(ES) {
       S.cQ2[i] = (1 - pre) * Q; S.cA2[i] = soc; S.cD2[i] = K.dieselDiffDur * (1 + K.burnSpread * v * g2);
       S.lambda = mair / (mf * K.AFRs);
       S.cOn[i] = 1;
-      if (S.ind !== null && cfg.tqCap > 0) { var tqD = S.tqK * S.n * Q / (4 * Math.PI); S.tqEst += 0.5 * (tqD - S.tqEst); }
+      if (S.ind !== null && cfg.tqCap > 0) { var tqD = S.tqK * S.n * Q / (4 * Math.PI); S.tqEst += ES.IK.tqEstEma * (tqD - S.tqEst); }
       return;
     }
     if (rnd() < smooth(0.38, 0.55, xr)) return;   // complete misfire (§5)
@@ -46,7 +46,7 @@ function esSim(ES) {
     S.cQ1[i] = eta * mair * K.qAir * Math.min(1, 1 / lam);
     S.cD1[i] = dth; S.cA1[i] = ca50 - 0.517 * dth;
     S.cOn[i] = 1;
-    if (S.ind !== null && cfg.tqCap > 0) { var tqG = S.tqK * S.n * S.cQ1[i] / (4 * Math.PI); S.tqEst += 0.5 * (tqG - S.tqEst); }
+    if (S.ind !== null && cfg.tqCap > 0) { var tqG = S.tqK * S.n * S.cQ1[i] / (4 * Math.PI); S.tqEst += ES.IK.tqEstEma * (tqG - S.tqEst); }
     // fuel vapour joins the charge (deviation: the doc carries air only); dilutes the burned fraction
     var mfg = mair / (K.afrGas * lam);
     S.cm[i] = m + mfg; S.cFb0[i] = mb / (m + mfg);
@@ -340,28 +340,28 @@ function esSim(ES) {
     var tCap = S.cfg.tqCap;
     if (tCap > 0) {
       var rpmC = omega * 9.549296585513721, npp = S.cfg.npp;
-      var hiW = ES.smoothstep(0.88 * npp, 1.02 * npp, rpmC);
+      var hiW = ES.smoothstep(IK.tqHiLo * npp, IK.tqHiHi * npp, rpmC);
       var rqFF = S.tqFF0 + hiW * (1 - S.tqFF0);
       var tqNow = S.tq > S.tqEst ? S.tq : S.tqEst;
-      if (rq > 0.1 && tqNow > 0) {
+      if (rq > IK.tqRqMin && tqNow > 0) {
         var te = (tCap - tqNow) / tCap;
         var maxLim = 1 / rqFF;
         if (te < 0) {
-          S.tqLim += 6.0 * te * S.dt;
-        } else if (ped > 0.75 && S.tqLim < maxLim) {
+          S.tqLim += IK.tqKiDown * te * S.dt;
+        } else if (ped > IK.tqPedUp && S.tqLim < maxLim) {
           var pAct = (S.compIn >= 0 ? N.vP[S.chargeVol] : (S.blOut >= 0 ? P0 + pin[S.blOut] + pout[S.blOut] : P0)) - P0;
-          if (pAct >= 0.85 * S.boostKPa * 1000 * rqFF * S.tqLim) S.tqLim += 3.5 * te * S.dt;
+          if (pAct >= IK.tqTrack * S.boostKPa * 1000 * rqFF * S.tqLim) S.tqLim += IK.tqKiUp * te * S.dt;
         }
-        if (S.tqLim < 0.25) S.tqLim = 0.25; else if (S.tqLim > maxLim) S.tqLim = maxLim;
-        var pTrim = te < 0 ? 1 + 4.5 * te : 1;
-        if (pTrim < 0.15) pTrim = 0.15;
+        if (S.tqLim < IK.tqLimMin) S.tqLim = IK.tqLimMin; else if (S.tqLim > maxLim) S.tqLim = maxLim;
+        var pTrim = te < 0 ? 1 + IK.tqKp * te : 1;
+        if (pTrim < IK.tqTrimMin) pTrim = IK.tqTrimMin;
         var lim = rqFF * S.tqLim * pTrim;
-        if (lim < 0.10) lim = 0.10; else if (lim > 1) lim = 1;
+        if (lim < IK.tqReqMin) lim = IK.tqReqMin; else if (lim > 1) lim = 1;
         S.boostReq = rq * lim;
       } else {
-        if (S.tqLim > 1) S.tqLim += 6.0 * (1 - S.tqLim) * S.dt;
-        S.tqEst += 10.0 * (0 - S.tqEst) * S.dt;
-        var lim0 = rqFF * S.tqLim; if (lim0 < 0.10) lim0 = 0.10; else if (lim0 > 1) lim0 = 1;
+        if (S.tqLim > 1) S.tqLim += IK.tqRelax * (1 - S.tqLim) * S.dt;
+        S.tqEst += IK.tqEstDecay * (0 - S.tqEst) * S.dt;
+        var lim0 = rqFF * S.tqLim; if (lim0 < IK.tqReqMin) lim0 = IK.tqReqMin; else if (lim0 > 1) lim0 = 1;
         S.boostReq = rq * lim0;
       }
     } else {
@@ -430,9 +430,9 @@ function esSim(ES) {
     S.bp = S.acBp / (T * S.fs * n) / 1000;
     S.pmax = S.acPmax / 1e5; S.blow = S.blowPk / 1e5; S.mapCyc = S.acMap / T;
     S.dQ = S.acQ; S.dWi = S.acWi; S.dWall = S.acWall; S.acQ = 0; S.acWi = 0; S.acWall = 0;
-    if (S.ind !== null && S.cfg.tqCap > 0 && S.tq > 0.3 * S.cfg.tqCap && S.dQ > 100) {
+    if (S.ind !== null && S.cfg.tqCap > 0 && S.tq > ES.IK.tqEffLoad * S.cfg.tqCap && S.dQ > ES.IK.tqEffHeat) {
       var kNow = S.tq / (S.dQ / (4 * Math.PI));
-      if (kNow > 0.15 && kNow < 0.65) S.tqK += 0.25 * (kNow - S.tqK);
+      if (kNow > ES.IK.tqEffLo && kNow < ES.IK.tqEffHi) S.tqK += ES.IK.tqEffRate * (kNow - S.tqK);
     }
     var ve = 0, xr = 0; for (var i = 0; i < n; i++) { ve += S.cVe[i]; xr += S.cXr[i]; }
     S.ve = ve / n; S.xr = xr / n;

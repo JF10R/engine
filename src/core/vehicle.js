@@ -1,5 +1,5 @@
 // §16 Vehicle and driveline (docs/PHYSIQUE.md §16, docs/CONTRAT.md §4b): clutch or torque converter, driven wheels, tyre, body, gearbox.
-// No sound, no other kernel part: the caller integrates the crank with T_clutch. step() runs every sample and allocates nothing.
+// No sound, no other kernel part but const.js (ES.torqueRef): the caller integrates the crank with T_clutch. step() runs every sample and allocates nothing.
 function esVehicle(ES) {
   var G = 9.81, RHO = 1.2, CRR = 0.013, DRIVER = 75, RPM = Math.PI / 30;
   var MU = { street: 1.0, sport: 1.3, track: 1.45, slick: 1.7 };   // slick: estimate (warm dry racing slick), docs/PHYSIQUE.md §16
@@ -84,8 +84,8 @@ function esVehicle(ES) {
     var ind = pick(tune.induction, spec.induction);
     var pKW = rated.power_kW > 0 ? rated.power_kW : (Array.isArray(ind) && ind.length ? 95 : 55) * vdL;
     var nP = Math.min(redline, rated.power_rpm > 0 ? rated.power_rpm : 0.85 * redline);
-    var tMax = rated.torque_Nm > 0 ? rated.torque_Nm : 1.15 * pKW * 1000 / (nP * RPM);
-    var nT = Math.min(nP, rated.torque_rpm > 0 ? rated.torque_rpm : 0.7 * nP);
+    var tMax = ES.torqueRef(rated, pKW, nP);
+    var nT = Math.min(nP, ES.torqueRefRpm(rated, nP));
     var tP = Math.min(tMax, pKW * 1000 / (nP * RPM));
 
     var m = mass + DRIVER, mu = MU[grip], kk = mu * h / wb, Fmax;

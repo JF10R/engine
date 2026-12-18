@@ -35,7 +35,18 @@ function esInduction(ES) {
     chargeVol: 1.5, pinHz: 500, bovArea: 0.25, bovLen: 0.05, bovTau: 0.01, bovNoise: 0.015,
     bpArea: 1, bpLo: 0.25, bpHi: 0.55, bpTau: 0.05, icK: 0.3, tOutTau: 0.3, richKPa: 20,
     centriMargin: 1.25,        // centrifugal PR_ref - 1 x this: inlet depression, throttle drop, real filling (measured, V8 6900 rpm)
-    reqLo: 0.4, reqHi: 0.9     // wastegate target = boost x ramp of the pedal (0 at reqLo, full at reqHi): the ECU's load request
+    reqLo: 0.4, reqHi: 0.9,    // wastegate target = boost x ramp of the pedal (0 at reqLo, full at reqHi): the ECU's load request
+    // stock torque ceiling (sim.js inductionStep, docs/PHYSIQUE.md §11.1); every value below is an estimate unless stated
+    tqEff0: 0.42,              // start value of S.tqK, brake torque x 4 pi / heat released per cycle (a brake efficiency)
+    tqEffLo: 0.15, tqEffHi: 0.65, tqEffRate: 0.25,   // S.tqK adapts per cycle by this step, from readings inside this band only
+    tqEffLoad: 0.3, tqEffHeat: 100,   // ... and only above 0.3 x the ceiling and 100 J of heat per cycle (part load misreads)
+    tqEstEma: 0.5, tqEstDecay: 10,    // IVC torque estimate: smoothing per intake closing; decay (1/s) off the load request
+    tqFFMin: 0.15,             // floor of the feed-forward share of the target boost
+    tqHiLo: 0.88, tqHiHi: 1.02,   // x rated-power speed: feed-forward ramps to full boost, so the engine still reaches rated power
+    tqRqMin: 0.1,              // load request above which the ceiling trims
+    tqKiDown: 6, tqKiUp: 3.5, tqKp: 4.5, tqRelax: 6,   // 1/s per unit torque error: integral down, up; proportional; limit back to 1
+    tqLimMin: 0.25, tqTrimMin: 0.15, tqReqMin: 0.1,   // floors of the integral limit, the proportional trim and the boost share
+    tqTrack: 0.85, tqPedUp: 0.75   // anti-windup: integrate up only with boost at 0.85 x its request and the pedal above 0.75
   };
   ES.IK = IK;
 
@@ -97,12 +108,12 @@ function esInduction(ES) {
     var rated = spec.rated || {}, est = Array.isArray(spec.estimated) ? spec.estimated : [];
     var units = [];
     for (var i = 0; i < list.length; i++) {
-      var e = list[i];
+      var e = list[i], nTq = ES.torqueRefRpm(rated, rated.power_rpm);
       if (!e || typeof e !== 'object') fail('entry ' + i + ' is invalid');
       // target: the tune's, else the catalogue's, else (catalogue figure marked estimated) derived from the rated torque (or power fallback)
       var boost = e.boost_kPa;
       if (!(fromTune && finite(boost)) && (est.indexOf('boost_kPa') >= 0 || !finite(boost))) {
-        var tRef = rated.torque_Nm > 0 ? rated.torque_Nm : (rated.power_kW > 0 && rated.power_rpm > 0 ? 1.15 * rated.power_kW * 1000 / (rated.power_rpm * RPM) : 0);
+        var tRef = ES.torqueRef(rated, rated.power_kW, rated.power_rpm);
         if (tRef > 0) boost = (clamp(IK.prFactor * 4 * Math.PI * tRef / vd / (spec.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef), IK.prMin, IK.prMax) - 1) * P0 / 1000;
         else if (!finite(boost)) fail('entry ' + i + ': target boost pressure is missing');
       }
@@ -111,7 +122,7 @@ function esInduction(ES) {
       if (e.type === 'turbo') {
         var count = e.count === 2 || e.count === 3 || e.count === 4 ? e.count : 1;
         var size = finite(e.size) ? clamp(e.size, 0, 1)
-          : rated.torque_rpm > 0 ? clamp((rated.torque_rpm / redline - IK.xA) / IK.xB, 0, 1) : 0.5;
+          : nTq > 0 ? clamp((nTq / redline - IK.xA) / IK.xB, 0, 1) : 0.5;
         // 3 or 4 turbos: wheels scaled down from a pair's to the air each one moves (same tip speed: speed / d, inertia x d^5)
         var dW = count > 2 ? Math.sqrt(2 / count) : 1;
         var nRef = (IK.nRefA - IK.nRefB * size) / dW, omegaRef = nRef * RPM;

@@ -3,7 +3,7 @@
 // Run: node --test "test/core/vehicle.test.js"
 const test = require('node:test');
 const assert = require('node:assert');
-const ES = {}; require('../../src/core/vehicle.js')(ES);
+const ES = {}; require('../../src/core/const.js')(ES); require('../../src/core/vehicle.js')(ES);   // const.js: ES.torqueRef
 const Q = require('../../tools/lib/quasistatic.js');
 const ENGINES = require('../../data/engines.js');
 const VEHICLES = require('../../data/vehicles.js');

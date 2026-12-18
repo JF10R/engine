@@ -238,11 +238,13 @@ function esEngine(ES) {
     S.ind = null; S.tauB = 0;
     if (!cfg.boosted) return;
     var IK = ES.IK, ind = ES.createInduction({ units: cfg.induction }, seed, fs), u0 = cfg.induction[0];
-    S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.tqEst = 0; S.tqK = 0.42; S.richMap = K.P0 / 1000 + IK.richKPa;
+    S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.tqEst = 0; S.tqK = IK.tqEff0; S.richMap = K.P0 / 1000 + IK.richKPa;
     if (cfg.tqCap > 0 && u0.boost_kPa > 0) {
       var bmepCap = 4 * Math.PI * cfg.tqCap / cfg.vdTotal, bmepRef = cfg.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef;
+      // no IK.prFactor (the target has it): the feed-forward aims under the cap and the trim lifts it; with the factor
+      // full-throttle pulls overshot more (seed 1: Hellcat 944 -> 973 N.m, WRX 370 -> 390; docs/PHYSIQUE.md §11.1)
       var ff = (K.P0 * (bmepCap / bmepRef) - K.P0) / (u0.boost_kPa * 1000);
-      S.tqFF0 = ff < 0.15 ? 0.15 : ff > 1 ? 1 : ff;
+      S.tqFF0 = ff < IK.tqFFMin ? IK.tqFFMin : ff > 1 ? 1 : ff;
     } else S.tqFF0 = 1;
     S.pinF = K.P0; S.mPrev = 0; S.bovU = 0; S.bpU = 1; S.tOutF = K.T0; S.Tchg = K.T0;
     S.aPin = ES.onePoleA(IK.pinHz, fs); S.aBov = 1 / (IK.bovTau * fs); S.aBp = 1 / (IK.bpTau * fs); S.aTout = 1 / (IK.tOutTau * fs);

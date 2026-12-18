@@ -194,6 +194,15 @@ Wiring (stage 2, `src/core/sim.js` `inductionStep`, after orifices):
 - Launch control (stage 1b, ignition cut) on a turbo: nothing added (no anti-lag). GT-R, RS3, Stinger, 3 s hold then launch: no NaN, EGT 438 to 570 K on hold and 1168 to 1246 K after.
 - Cost, gate 5 (NA V8, min of 5 runs, 5 alternating series): 2.67 to 3.03 µs before, 2.79 to 2.89 after (+2% median, +4.5% min-to-min; series-to-series scatter ±6%). Boosted: I4 turbo 2.61, V8 twin-turbo 4.33, V8 Roots 4.08 µs (NA I4 2.29).
 
+### 11.1 Stock torque ceiling (`cfg.tqCap`, `sim.js` `inductionStep`)
+
+The factory ECU limits a stock boosted engine's torque by trimming its boost request. Every constant below is an estimate ⚙ in `ES.IK` (name in brackets).
+- Ceiling: `tqCap = max(T_ref, P_rated/ω_rated)`, for a stock engine (no `tune.induction`) whose reference rests on a published torque or power. `T_ref` (`ES.torqueRef`, const.js) is the rated torque, else `1.15·P_rated/ω_rated` at `0.7·N_rated` (`K.tqPerPow`, `K.tqRpmPow`); the same reference gives `tRated`, the derived target boost, the turbo `size` and the vehicle thrust curve. An entry without a torque figure must say why in `rated.torque_unpublished`.
+- Feed-forward: share of the target boost `ff0 = clamp((P0·BMEP_cap/BMEP_ref − P0)/boost, 0.15, 1)` (`tqFFMin`). Unlike the target it omits `prFactor`, so it aims under the cap and the trim lifts it; with the factor the pulls overshot more (seed 1: Hellcat 944 → 973 N·m, WRX 370 → 390). `ff` ramps from `ff0` to 1 between `0.88` and `1.02·N_rated` (`tqHiLo`, `tqHiHi`) so that rated power is still reached.
+- Torque read: the larger of the cycle torque and an estimate updated at each intake closing, `T_est += 0.5·(k·n·Q/4π − T_est)` (`tqEstEma`; `Q` the heat of that charge, `n` cylinders). `k` starts at 0.42 (`tqEff0`) and moves by `0.25·(k_read − k)` at each cycle end, `k_read = T/(Q_cycle/4π)`, only for `k_read` in 0.15–0.65, `T > 0.3·tqCap` and `Q_cycle > 100 J` (`tqEff*`). Off the load request `T_est` decays at 10/s (`tqEstDecay`).
+- Trim while the load request `rq > 0.1` (`tqRqMin`), with `e = (tqCap − T)/tqCap`: over the cap, integral `L += 6·e·dt` (`tqKiDown`) and proportional `p = max(0.15, 1 + 4.5·e)` (`tqKp`, `tqTrimMin`); under it, `L += 3.5·e·dt` (`tqKiUp`) only with the pedal above 0.75 and the boost at 0.85 of its request or more (`tqPedUp`, `tqTrack`: anti-windup). `L` stays in `[0.25, 1/ff]` (`tqLimMin`). Boost request `rq·clamp(ff·L·p, 0.1, 1)` (`tqReqMin`). Off the request `L > 1` returns to 1 at 6/s (`tqRelax`).
+- Measured (test 9n: 12 s standing start, auto, seeds 1–5): samples above 1.10 × rated 0.0 % for the Hellcat, ZL1 and WRX, peaks +3.0 to +7.5 %; before this law (main 457109a) 23.6–24.7 %, 0.0 %, 16.3–17.6 %.
+
 ## 12. Temperatures
 
 `T_port`: moving average (0.3 s) of gas temperature leaving the cylinders, weighted by mass flow; starts at 700 K.
