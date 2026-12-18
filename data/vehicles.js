@@ -462,11 +462,11 @@ var VEHICLE_CATALOG = {
   estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] },
 'pagani-huayra-m158': {
   mass_kg: 1425, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.795, cgHeight_m: 0.45,
-  gearbox: { type: 'dct', ratios: [2.685, 2.079, 1.658, 1.368, 1.143, 0.973, 0.800], final: 2.57 },
+  gearbox: { type: 'manual', ratios: [2.685, 2.079, 1.658, 1.368, 1.143, 0.973, 0.800], final: 2.57 },
   tire: '335/30R20', grip: 'sport', cd: 0.31, frontalArea_m2: 1.95,
   limiter_kmh: null, rated: { zeroTo100_s: 3.3, topSpeed_kmh: 383 },
-  sources: ['https://en.wikipedia.org/wiki/Pagani_Huayra', 'https://www.encycarpedia.com/pagani/12-huayra-coupe'],
-  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'cd', 'frontalArea_m2', 'limiter_kmh'] },
+  sources: ['https://www.pagani.com/huayra/', 'https://en.wikipedia.org/wiki/Pagani_Huayra', 'https://www.encycarpedia.com/pagani/12-huayra-coupe'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.type', 'gearbox.ratios', 'cd', 'frontalArea_m2', 'limiter_kmh'] },
 'koenigsegg-jesko': {
   mass_kg: 1420, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.700, cgHeight_m: 0.45,
   gearbox: { type: 'dct', ratios: [4.720, 3.644, 2.874, 2.250, 1.737, 1.370, 1.078, 0.833, 0.657], final: 3.364 },
