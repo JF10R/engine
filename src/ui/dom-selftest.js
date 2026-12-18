@@ -7,7 +7,12 @@ class E {
   set textContent(v) { this.children = []; this.firstChild = null; this._t = v; } get textContent() { return this._t || ''; }
   setAttribute(k, v) { this.attrs[k] = v; if (k === 'id') reg[v] = this; if (k === 'type') this.type = v; } getAttribute(k) { return this.attrs[k]; } removeAttribute(k) { delete this.attrs[k]; }
   appendChild(c) { this.children.push(c); if (!this.firstChild) this.firstChild = c; c.parentNode = this; return c; }
-  insertBefore(c, ref) { this.children.push(c); c.parentNode = this; return c; }
+  insertBefore(c, ref) {
+    if (c.parentNode && c.parentNode.children) { const oi = c.parentNode.children.indexOf(c); if (oi >= 0) c.parentNode.children.splice(oi, 1); }
+    const idx = ref ? this.children.indexOf(ref) : -1;
+    if (idx >= 0) this.children.splice(idx, 0, c); else this.children.push(c);
+    this.firstChild = this.children[0] || null; c.parentNode = this; return c;
+  }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   fire(t, ev) { (this.listeners[t] || []).forEach((f) => f(Object.assign({ target: this, preventDefault() {}, pointerId: 1 }, ev))); }
   getBoundingClientRect() { return { width: 320, height: 240 }; } setPointerCapture() {} select() {} focus() { doc.activeElement = this; } blur() { if (doc.activeElement === this) doc.activeElement = null; }
@@ -47,6 +52,10 @@ reg['pedal-hold'].value = '0'; reg['volume'].value = '60';
 reg['engine-input'].tagName = 'INPUT'; reg['engine-input'].type = 'text'; reg['engine-panel'].hidden = true;
 reg['engine-pick'].attrs['aria-expanded'] = 'false'; reg['engine-input'].attrs['aria-expanded'] = 'false';
 for (const id of ['engine-pick', 'engine-panel']) reg[id].parentNode = reg['engine-picker']; for (const id of ['engine-input', 'engine-list']) reg[id].parentNode = reg['engine-panel'];
+reg['main'].appendChild(reg['col-engine']); reg['main'].appendChild(reg['bench']);
+reg['col-engine'].appendChild(reg['times-panel']); reg['col-engine'].appendChild(reg['engine-name']);
+reg['bench'].appendChild(reg['readouts']);
+const mqs = {};
 const rafs = [];
 const htmlEl = new E('html'), store = {};
 htmlEl.classList.add('i18n-wait');
@@ -55,7 +64,7 @@ const doc = { readyState: 'complete', hidden: false, title: '', createElement: (
   addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, documentElement: htmlEl, fonts: { ready: Promise.resolve() } };
 const w = { document: doc, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, Float32Array, Math, JSON, Array, Object, String, Number, isFinite, parseFloat, parseInt, RegExp, Error,
   getComputedStyle: () => ({ getPropertyValue: () => '' }), requestAnimationFrame: (f) => rafs.push(f), cancelAnimationFrame: () => {}, devicePixelRatio: 1,
-  matchMedia: () => ({ matches: false }), navigator: { language: process.env.SELFTEST_LANG || 'fr-FR' }, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem(k, v) { store[k] = String(v); } }, addEventListener() {}, encodeURIComponent, URL, Blob };
+  matchMedia: (q) => (mqs[q] = mqs[q] || { matches: false, _l: [], addEventListener(t, f) { if (t === 'change') this._l.push(f); }, fire(m) { this.matches = m; this._l.forEach((f) => f({ matches: m })); } }), navigator: { language: process.env.SELFTEST_LANG || 'fr-FR' }, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem(k, v) { store[k] = String(v); } }, addEventListener() {}, encodeURIComponent, URL, Blob };
 w.window = w; vm.createContext(w);
 function load(f) { vm.runInContext(fs.readFileSync(f, 'utf8').replace(/if \(typeof module[^\n]*/, ''), w, { filename: f }); }
 ['data/layouts.js', 'src/ui/sample-engines.js', 'src/ui/test-vehicles.js', 'src/audio/stub-core.js', 'src/audio/host.js', 'src/ui/i18n.js', 'src/ui/gauges.js', 'src/ui/engine-view.js'].forEach(load);
@@ -389,6 +398,24 @@ setTimeout(() => {
         run(2);
         const drawsAfterVisible = (reg['engine-view']._draws || 0) - drawsBefore;
         ok(drawsWhileHidden === 0 && drawsAfterVisible > 0, 'hidden tab skips drawing work and resumes when visible: hidden=' + drawsWhileHidden + ' visible=' + drawsAfterVisible);
+      }
+
+      // ---- responsive DOM order: wide (>=1080px) has engine before bench; narrow (<1080px) moves bench first and times-panel into bench ----
+      {
+        const mq = mqs['not all and (min-width: 1080px)'];
+        ok(!!mq, 'narrow breakpoint matchMedia registered');
+        ok(reg['main'].children[0] === reg['col-engine'] && reg['times-panel'].parentNode === reg['col-engine'], 'wide screen keeps col-engine first and times-panel in col-engine');
+        // the tree above is built by this test; the shipped order (no JS, wide Tab order) is index.html's
+        const cols = Array.from(html.matchAll(/<section class="col (col-[\w-]+)"/g), (m) => m[1]).join(',');
+        ok(cols === 'col-engine,col-bench,col-tune', 'index.html source order is engine column, bench, tune column: ' + cols);
+        reg['gas'].focus();
+        mq.fire(true);
+        ok(reg['main'].children[0] === reg['bench'] && reg['times-panel'].parentNode === reg['bench'] &&
+           reg['bench'].children.indexOf(reg['times-panel']) < reg['bench'].children.indexOf(reg['readouts']), 'narrow screen moves bench first and times-panel before readouts');
+        ok(doc.activeElement === reg['gas'], 'crossing to narrow preserves activeElement focus');
+        mq.fire(false);
+        ok(reg['main'].children[0] === reg['col-engine'] && reg['times-panel'].parentNode === reg['col-engine'], 'crossing back to wide restores col-engine first and times-panel in col-engine');
+        ok(doc.activeElement === reg['gas'], 'crossing back to wide preserves activeElement focus');
       }
 
       const child = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { SELFTEST_LANG: 'en-US' }), encoding: 'utf8' });
