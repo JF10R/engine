@@ -179,6 +179,14 @@ test('blowers: locked to the crank, sized by the target, lobe pulsation, torque 
   assert.ok(Math.abs(c.ratio * 7000 / c.nRef - 1) < 1e-12, 'centrifugal: N_ref at the redline');
   assert.strictEqual(Bl(ci, 7000 * RPM, K.P0, K.T0, K.P0 * c.PRref)[IO.bMdot], 0, 'centrifugal: PR_ref reached at the redline');
   assert.ok(Bl(ci, 7000 * RPM, K.P0, K.T0, K.P0 * 1.3)[IO.bMdot] > 0);
+  // published driveRatio, blade count, splitter and valveless lift-off surge (e.g. Ninja H2: 9.2:1, 6+6=12 blades, bov:'none')
+  const h2u = ES.buildInduction({ ...I4, redline: 14000 }, { induction: [{ type: 'supercharger', kind: 'centrifugal', boost_kPa: 80, driveRatio: 9.2, blades: 12, splitter: true, bov: 'none' }] }).units[0];
+  assert.ok(Math.abs(h2u.ratio - 9.2) < 1e-12 && Math.abs(h2u.nRef - 9.2 * 14000) < 1e-9 && h2u.blades === 12 && h2u.splitter === true && h2u.bov === 'none', 'published centrifugal ratio, blades, splitter and bov');
+  const h2i = ES.createInduction({ units: [h2u] }, 1);
+  h2i.io[IO.boostReq] = 0; // lift-off into surge (PR >= prm) triggers reverse surge backflow & chirp
+  let rev = 0;
+  for (let i = 0; i < 400; i++) { const o = Bl(h2i, 10000 * RPM, K.P0, K.T0, K.P0 * h2u.PRref); if (o[IO.bMdot] < 0) rev++; }
+  assert.ok(rev > 300, `valveless centrifugal lift-off relieves pressure via surge backflow (${rev}/400 samples)`);
 });
 
 // Run in a child process: the test runner's own activity (and the polymorphism left by the tests above) adds GCs.
