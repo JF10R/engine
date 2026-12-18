@@ -74,7 +74,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   intake: 'stock',                       // 'stock' | 'open' | 'itb'
   induction: null,                       // null = catalog; [] = naturally aspirated; else list:
                                          // { type:'turbo', count:1..4, boost_kPa, size:0..1, bov:'recirc'|'atmo'|'none' }
-                                         // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa }
+                                         // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa, driveRatio?, blades?, splitter?, bov? }
   exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
              headers: null, crossover: null, layout: null, diameterScale: 1 },
   vehicle: { mass_kg: null, final: null, ratios: null, gearboxType: null, tire: null, cd: null, frontalArea_m2: null,

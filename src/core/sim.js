@@ -362,7 +362,7 @@ function esSim(ES) {
         ind.whistle(k); wh += io[16];
       }
       if (ind.blowerKind === 'centrifugal') {
-        io[0] = pf; io[1] = Pv; io[22] = 0; io[23] = 0; io[6] = omega; io[7] = K.T0;
+        io[0] = pf; io[1] = Pv; io[22] = 0; io[23] = 0; io[6] = omega; io[7] = K.T0; io[25] = lift;
         ind.blower(); mc += io[17]; tw += io[17] * io[13]; S.tauB = io[18];
         ind.whistle(nt); wh += io[16];
       }
