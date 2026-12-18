@@ -867,6 +867,43 @@ test('soft rev limiter: 1st gear held at full throttle in manual, GT-R and Camry
   }
 });
 
+// #35 follow-up: the governor sagged after a fast arrival (GT-R 1st: 3.4 s to settle) and parked automatics under the upshift.
+test('soft rev limiter: a fast arrival in a held gear settles at the hold without a sag', t => {
+  const r = rig('nissan-gtr-r35', { controls: { shiftMode: 'manual', gearReq: 1 } }); r.reset();
+  const red = r.spec.redline, hold = red - 60;   // vehicle.js REV_BELOW
+  r.until(s => s.rpm > red - 900, 20, { pedal: 1, brake: 0 });
+  let n = 0, cut = 0;
+  const tr = r.run(4, undefined, () => { n++; if (r.eng.limCut) cut++; }), i0 = tr.findIndex(s => s.rpm >= hold - 40), w = tr.slice(i0);
+  const rate = (tr[i0].rpm - tr[i0 - 5].rpm) / (5 * 0.01);
+  let last = -1; w.forEach((s, i) => { if (Math.abs(s.rpm - hold) > 40) last = i; });
+  const low = Math.min(...w.map(s => s.rpm)), settle = (last + 1) * 0.01;
+  t.diagnostic(`GT-R 1st: arrives at ${rate.toFixed(0)} rpm/s, peak ${r.eng.maxRpm.toFixed(0)}, low ${low.toFixed(0)} (hold ${hold}), within 40 rpm after ${settle.toFixed(2)} s, hard cut ${cut}`);
+  assert.ok(rate >= 3000, `arrival at ${rate.toFixed(0)} rpm/s (the case needs 3000 or more)`);
+  // bounds of the #35 follow-up: no sag past 80 rpm under the hold, settled within half a second, under the redline, no cut
+  assert.ok(low > hold - 80, `sags to ${low.toFixed(0)} rpm, hold ${hold}`);
+  assert.ok(settle <= 0.5, `within 40 rpm of the hold after ${settle.toFixed(2)} s`);
+  assert.ok(r.eng.maxRpm < red && cut === 0, `peak ${r.eng.maxRpm.toFixed(0)} rpm, redline ${red}, hard cut ${cut} samples`);
+});
+
+test('soft rev limiter: an automatic whose gear is shorter than the shift dwell is not parked at the limit', t => {
+  const r = rig('koenigsegg-jesko'); r.reset();
+  const red = r.spec.redline, tr = r.run(10, { pedal: 1, brake: 0 });
+  // per gear: time with the throttle cut under 0.5 near the redline, against what was left of the 0.6 s dwell (vehicle.js decide) on arrival
+  let worst = '', bad = 0;
+  for (let g = 1, i = 0; i < tr.length; g++) {
+    const a = tr.findIndex((s, k) => k >= i && s.gear === g); if (a < 0) break;
+    let b = a; while (b < tr.length && tr[b].gear === g) b++;
+    if (b >= tr.length || g >= tr[a].gearCount) break;
+    const lim = tr.findIndex((s, k) => k >= a && k < b && s.rpm > red - 450), parked = tr.slice(a, b).filter(s => s.rpm > red - 450 && s.scale < 0.5).length * 0.01;
+    const rem = lim < 0 ? 0 : Math.max(0, 0.6 - (lim - a) * 0.01);
+    worst += `${g}: ${parked.toFixed(2)} s (dwell left ${rem.toFixed(2)}) `;
+    if (parked > rem + 0.1) bad++;
+    i = b;
+  }
+  t.diagnostic(`Jesko, parked at the limit per gear: ${worst}`);
+  assert.strictEqual(bad, 0, `parked longer than the dwell left + 0.1 s: ${worst}`);
+});
+
 // ---------------------------------------------------------------- shift profiles (#21)
 
 test('shift profiles: auto-derived by car class, Camry light-throttle shifts in the estimated band, WOT 0-100 and top speed identical', t => {
