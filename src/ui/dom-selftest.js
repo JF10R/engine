@@ -295,6 +295,17 @@ setTimeout(() => {
 
       reg['lang-fr'].fire('click'); run(2);
       ok(nonPedal() === sentN && configs === cfgN, 'four language switches: still no control and no config sent: ' + nonPedal() - sentN + ' / ' + (configs - cfgN));
+      // host.js strings are English at source and translated to French via I18N.host()
+      const hostSrc = fs.readFileSync('src/audio/host.js', 'utf8');
+      ok(!/(délai dépassé|indisponible|s’est arrêté|Fil principal|Aucune configuration)/.test(hostSrc), 'host.js contains no French strings');
+      ok(I.host('Main thread (scheduled buffers)') === 'Fil principal (tampons programmés)' &&
+         I.host('The audio engine (worklet) has stopped.') === 'Le moteur audio (worklet) s’est arrêté.' &&
+         I.host('addModule blob: timed out') === 'addModule blob : délai dépassé', 'I18N.host maps English host messages to French in fr mode');
+      w.I18N.setLang('en');
+      ok(I.host('Main thread (scheduled buffers)') === 'Main thread (scheduled buffers)' &&
+         I.host('The audio engine (worklet) has stopped.') === 'The audio engine (worklet) has stopped.' &&
+         I.host('addModule blob: timed out') === 'addModule blob: timed out', 'I18N.host keeps English host messages unchanged in en mode');
+      w.I18N.setLang('fr');
 
       // ---- engine view: every catalogue entry in EN & FR, all layouts, slow-motion >1800 rpm, reduced motion, hidden tab ----
       {
