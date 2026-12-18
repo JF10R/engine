@@ -15,6 +15,7 @@ const cases = [
   { spec: F.I4, rpm: 4000, pedal: 0.7 },
   { spec: F.V8, rpm: 4000, pedal: 0.7 },
   { spec: byId('bugatti-veyron-w16'), rpm: 5500, pedal: 0.9 },
+  { spec: byId('bugatti-chiron-w16'), rpm: 5500, pedal: 0.9 },
   { spec: byId('lamborghini-aventador-l539'), rpm: 7000, pedal: 0.9 },
   { spec: byId('kawasaki-ninja-h2'), rpm: 14000, pedal: 0.9 }
 ];

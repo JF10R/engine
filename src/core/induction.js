@@ -17,6 +17,12 @@ function esInduction(ES) {
     // spread 0.02 -> 0.025: with both wastegates holding the target the V8 twin shafts sat 0.19 % apart (9c wants > 0.2), 0.34
     // at 0.025; areas 1.051 apart (core test: 1.02 to 1.06)
     wgMax: 3, wgKp: 4, wgKi: 8, spread: 0.025,
+    // estimate: shaft-speed spread (+/-) between the turbos of one engine with 3 or 4 (reference speed / (1 +/- d)), so their
+    // whistle lines stay apart (gate 9c, > 0.2 %); not a production tolerance. 1 and 2 turbos keep one speed
+    detune: 0.022,
+    // sequential staging, all estimates: switchover at 0.55 x redline when the entry gives no stage_rpm, smoothstep over
+    // +/-350 rpm (at most 6 % of the redline), 80 ms flap actuator lag
+    stageFrac: 0.55, stageHalf: 350, stageTau: 0.08,
     // wastegate actuator lag (s): opening by the PI each sample made the orifice a modulator, test I4 straight pipe
     // 4000 rpm 2.0 dB quieter per unit of air than NA (9j), 11.1 with 10 ms; 30 ms made the GTI no-valve lift-off +0.2 dB(A) (9m)
     wgTau: 0.01,
@@ -134,17 +140,26 @@ function esInduction(ES) {
       var PRt = 1 + boost * 1000 / P0, mNom = (P0 + boost * 1000) / (R * IK.Tnom) * vd * redline / 120 * IK.fillNom;
       if (e.type === 'turbo') {
         var count = e.count === 2 || e.count === 3 || e.count === 4 ? e.count : 1;
+        var seq = e.arrangement === 'sequential' && (count === 2 || count === 4);
+        // bounds of the staging speed and its band (0.25..0.85, 0.2..0.92 x redline): estimates, they keep the ramp inside the range
+        var stageRpm = seq ? (finite(e.stage_rpm) ? clamp(e.stage_rpm, 0.25 * redline, 0.85 * redline) : IK.stageFrac * redline) : 0;
+        var stageHw = seq ? Math.min(IK.stageHalf, 0.06 * redline) : 0;
+        var stageLo = seq ? Math.max(0.2 * redline, stageRpm - stageHw) : 0;
+        var stageHi = seq ? Math.min(0.92 * redline, stageRpm + stageHw) : 0;
+        // sequential primary receives 2x the exhaust flow below stageRpm, so larger wheels still spool at rated.torque_rpm
+        var seqShare = seq && nTq > 0 ? 1 + (1 - ES.smoothstep(stageLo, stageHi, nTq)) : 1;
         var size = finite(e.size) ? clamp(e.size, 0, 1)
-          : nTq > 0 ? clamp((nTq / redline - IK.xA) / IK.xB, 0, 1) : 0.5;
+          : nTq > 0 ? clamp((seqShare * nTq / redline - IK.xA) / IK.xB, 0, 1) : 0.5;
         // 3 or 4 turbos: wheels scaled down from a pair's to the air each one moves (same tip speed: speed / d, inertia x d^5)
         var dW = count > 2 ? Math.sqrt(2 / count) : 1;
         var nRef = (IK.nRefA - IK.nRefB * size) / dW, omegaRef = nRef * RPM;
         boost = Math.min(boost, (IK.PRref - 1) * IK.cap * IK.cap * P0 / 1000); PRt = 1 + boost * 1000 / P0;   // what the wheel holds at zero flow
-        var u = { type: 'turbo', count: count, arrangement: e.arrangement === 'parallel' || e.arrangement === 'sequential' || count >= 2 ? 'parallel' : 'single',
+        var u = { type: 'turbo', count: count, arrangement: seq ? 'sequential' : (e.arrangement === 'parallel' || count >= 2 ? 'parallel' : 'single'),
           bov: e.bov === 'atmo' || e.bov === 'none' ? e.bov : 'recirc', size: size, boost_kPa: boost, PRt: PRt, PRref: IK.PRref,
           nRef: nRef, omegaRef: omegaRef, omegaCap: IK.cap * omegaRef, omegaIdle: IK.idleFrac * omegaRef,
           J: (IK.Jsmall + (IK.Jbig - IK.Jsmall) * size) * Math.pow(dW, 5), mNom: mNom, mRef: (IK.mrefA + IK.mrefB * size) * mNom / count,
           x: (IK.xA + IK.xB * size) * (spec.fuel === 'diesel' ? IK.atKD : IK.atK), fric: IK.fricRef / (omegaRef * omegaRef), At: 0 };
+        if (seq) { u.stageRpm = stageRpm; u.stageLo = stageLo; u.stageHi = stageHi; }
         u.At = sizeTurbine(u);
         units.push(u);
       } else if (e.type === 'supercharger') {
@@ -180,18 +195,25 @@ function esInduction(ES) {
   // closure variable would be boxed on every call. Slots:
   var IO = { Pin: 0, Pout: 1, mExh: 2, Tup: 3, PtUp: 4, PtDown: 5, wCrank: 6, Tin: 7,
     mdotC: 8, cda: 9, frac: 10, PR: 11, omega: 12, Tout: 13, Pc: 14, Pt: 15, whistle: 16,
-    bMdot: 17, bTorque: 18, bRpm: 19, bPR: 20, gear: 21, Zin: 22, Zout: 23, boostReq: 24, lift: 25 };
-  ES.INDUCTION_IO = IO;
+    bMdot: 17, bTorque: 18, bRpm: 19, bPR: 20, gear: 21, Zin: 22, Zout: 23, boostReq: 24, lift: 25, stage: 26 };  ES.INDUCTION_IO = IO;
 
   // fs: sample rate (Hz), 48000 if omitted; dt = 1/fs for every call.
   ES.createInduction = function (icfg, seed, fs) {
     var rnd = ES.rng((seed >>> 0) || 1), units = icfg.units, i, k;
     fs = fs > 0 ? fs : 48000;
-    var dt = 1 / fs, tu = [], tsh = [], bl = null;
+    var dt = 1 / fs, tu = [], tsh = [], td = [], tsec = [], bl = null;
     for (i = 0; i < units.length; i++) {
       var u = units[i];
-      // turbine areas spread evenly over 1 +/- IK.spread: a pair at the two ends, 3 or 4 shafts in between (same tolerance band)
-      if (u.type === 'turbo') for (k = 0; k < u.count; k++) { tu.push(u); tsh.push(u.count > 1 ? 1 + IK.spread * (1 - 2 * k / (u.count - 1)) : 1); }
+      // turbine areas spread over 1 +/- IK.spread; 3 or 4 shafts also spread their speeds over 1 +/- IK.detune (inertia x d^5),
+      // with 4 ordered by bank (0, 2 / 1, 3) so the bank-to-bank pulse difference widens the gaps. 1 and 2 turbos: dk = 1
+      if (u.type === 'turbo') for (k = 0; k < u.count; k++) {
+        var pos = u.count > 1 ? 1 - 2 * k / (u.count - 1) : 0;
+        var dkIdx = u.count === 4 ? (k === 1 ? 2 : k === 2 ? 1 : k) : k;
+        var dPos = u.count > 2 ? 1 - 2 * dkIdx / (u.count - 1) : 0;
+        tu.push(u); tsh.push(1 + IK.spread * pos);
+        td.push(u.count > 2 ? 1 + IK.detune * dPos : 1);
+        tsec.push(u.arrangement === 'sequential' && k >= (u.count >> 1) ? 1 : 0);
+      }
       else if (!bl) bl = u;
     }
     // shafts: one per turbo, then the centrifugal impeller (whistle only: its speed is ratio x crank)
@@ -200,36 +222,59 @@ function esInduction(ES) {
     var ns = sh.length;
     var om = new Float64Array(ns), wgI = new Float64Array(ns), wgU = new Float64Array(ns), phS = new Float64Array(ns), phB = new Float64Array(ns), phB2 = new Float64Array(ns);
     var hz = new Float64Array(ns), hz2 = new Float64Array(ns), At = new Float64Array(ns);
-    for (k = 0; k < nt; k++) { om[k] = tu[k].omegaIdle; At[k] = tu[k].At * tsh[k]; }
+    var omRef = new Float64Array(ns), omCap = new Float64Array(ns), omIdle = new Float64Array(ns), Jsh = new Float64Array(ns), fricSh = new Float64Array(ns);
+    var sec = new Uint8Array(ns);
+    for (k = 0; k < nt; k++) {
+      var uk = tu[k], dk = td[k];
+      if (dk === 1) {
+        omRef[k] = uk.omegaRef; omCap[k] = uk.omegaCap; omIdle[k] = uk.omegaIdle; Jsh[k] = uk.J; fricSh[k] = uk.fric;
+      } else {
+        omRef[k] = uk.omegaRef / dk; omCap[k] = IK.cap * omRef[k]; omIdle[k] = IK.idleFrac * omRef[k];
+        Jsh[k] = uk.J * Math.pow(dk, 5); fricSh[k] = IK.fricRef / (omRef[k] * omRef[k]);
+      }
+      om[k] = omIdle[k]; At[k] = uk.At * tsh[k]; sec[k] = tsec[k];
+    }
+    if (centri) { omRef[nt] = bl.omegaRef; omCap[nt] = bl.omegaCap; }
     var aH = 1 - Math.exp(-TWO_PI * IK.hissFc / fs), aWg = IK.wgTau > 0 ? 1 - Math.exp(-dt / IK.wgTau) : 1;
     var rpmTel = new Array(nt); for (k = 0; k < nt; k++) rpmTel[k] = 0;
     // st: blower rotor angle, gear phase, relief integrator, relief opening, outlet pressure (Roots / twin-screw), surge
     // phase, surge envelope (centrifugal)
-    var io = new Float64Array(26), st = new Float64Array(7);
-    io[IO.frac] = 1; io[IO.PR] = 1; io[IO.Tout] = T0; io[IO.bPR] = 1; io[IO.boostReq] = 1;
-
+    var io = new Float64Array(27), st = new Float64Array(7);
+    io[IO.frac] = 1; io[IO.PR] = 1; io[IO.Tout] = T0; io[IO.bPR] = 1; io[IO.boostReq] = 1; io[IO.stage] = 1;
     // One sample of turbo k. In: Pin, Pout (compressor inlet, charge), mExh (exhaust flow through turbine + wastegate,
-    // whose area is io[cda] from the previous call), Tup, PtUp, PtDown, boostReq (share of the target, 0..1).
+    // whose area is io[cda] from the previous call), Tup, PtUp, PtDown, boostReq (share of the target, 0..1), stage (0..1 for secondaries).
     // Out: mdotC, cda, frac, PR, omega, Tout, Pc, Pt.
     function turbo(k) {
-      var u = tu[k], w = om[k], Pin = io[0], Pout = io[1], mExh = io[2], PR = Pin > 0 ? Pout / Pin : 1;
+      var u = tu[k], w = om[k], wRef = omRef[k], wCap = omCap[k], wIdl = omIdle[k], Jk = Jsh[k], fk = fricSh[k];
+      var isSec = sec[k], stg = isSec ? io[26] : 1;
+      var Pin = io[0], Pout = io[1], mExh = io[2], PR = Pin > 0 ? Pout / Pin : 1;
       // compFlow, compressorPower and turbinePower inlined: called with doubles they box when V8 does not inline them
-      var r = w / u.omegaRef, prm = 1 + (u.PRref - 1) * r * r, ec = PR > 1 ? (PR - 1) / (prm - 1) : 0;
+      var r = w / wRef, prm = 1 + (u.PRref - 1) * r * r, ec = PR > 1 ? (PR - 1) / (prm - 1) : 0;
       var mc = prm <= 1 || ec >= 1 ? 0 : u.mRef * r * Math.sqrt(1 - ec * ec);
+      if (isSec) mc *= stg;
       var Pc = PR > 1 && mc > 0 ? mc * CP * T0 * (Math.pow(PR, IK.expC) - 1) / IK.etaC : 0;
       var Awg = wgU[k] * IK.wgMax * At[k], frac = At[k] / (At[k] + Awg), mt = mExh > 0 ? mExh * frac : 0, Pu = io[4], Pd = io[5];
       var Pt = Pu > Pd ? IK.etaT * mt * CP * io[3] * (1 - Math.pow(Pd / Pu, IK.expT)) : 0;
       // shaft energy 1/2 J w^2: no division by w near rest; floor at turbo idle, cap at IK.cap N_ref
-      var E = 0.5 * u.J * w * w + (Pt - Pc - u.fric * w * w) * dt;
-      w = E > 0 ? Math.sqrt(2 * E / u.J) : 0;
-      w = w < u.omegaIdle ? u.omegaIdle : w > u.omegaCap ? u.omegaCap : w;
+      var E = 0.5 * Jk * w * w + (Pt - Pc - fk * w * w) * dt;
+      w = E > 0 ? Math.sqrt(2 * E / Jk) : 0;
+      w = w < wIdl ? wIdl : w > wCap ? wCap : w;
       om[k] = w;
       // wastegate: PI on the boost error (normalised by the full target), output = opening 0..1
-      var tg = u.boost_kPa * 1000, e = (Pout - P0 - tg * io[24]) / tg, I = wgI[k] + IK.wgKi * e * dt;
+      var tg = u.boost_kPa * 1000, e = (Pout - P0 - tg * io[24]) / tg;
+      // secondary under 5 % staging (estimate): its integrator bleeds off instead of winding up behind the shut flap
+      var I = isSec ? (stg < 0.05 ? wgI[k] * (1 - aWg) : wgI[k] + IK.wgKi * e * stg * dt) : wgI[k] + IK.wgKi * e * dt;
       I = I < 0 ? 0 : I > 1 ? 1 : I; wgI[k] = I;
-      var g = IK.wgKp * e + I; g = g < 0 ? 0 : g > 1 ? 1 : g; g = wgU[k] + aWg * (g - wgU[k]); wgU[k] = g;
+      var g = IK.wgKp * e + I; g = g < 0 ? 0 : g > 1 ? 1 : g;
+      if (isSec) g *= stg;
+      g = wgU[k] + aWg * (g - wgU[k]); wgU[k] = g;
       var cda = At[k] * (1 + g * IK.wgMax);
-      io[8] = mc; io[9] = cda; io[10] = At[k] / cda; io[11] = PR; io[12] = w; io[14] = Pc; io[15] = Pt;
+      if (isSec) {
+        cda *= stg;
+        io[8] = mc; io[9] = cda; io[10] = cda > 0 ? stg * At[k] / cda : 1; io[11] = PR; io[12] = w; io[14] = Pc; io[15] = Pt;
+      } else {
+        io[8] = mc; io[9] = cda; io[10] = At[k] / cda; io[11] = PR; io[12] = w; io[14] = Pc; io[15] = Pt;
+      }
       // compressor outlet, before the intercooler (two stores, not a ternary: a phi with the context's T0 boxed a double)
       io[13] = T0; if (PR > 1) io[13] = T0 * (1 + (Math.pow(PR, IK.expC) - 1) / IK.etaC);
     }
@@ -245,7 +290,7 @@ function esInduction(ES) {
       var fade = fb <= fLo ? 1 : fb >= fHi ? 0 : (fHi - fb) / (fHi - fLo);
       // both lines ~ the loading m_ref (PR - 1) (stage 2); the blade pass also x (w/w_ref)^2: its rotor-locked field radiates
       // better as the tip Mach rises (cut off at low tip speed), so it is gone at idle (exponent non mesuré).
-      var rs = om[k] / u.omegaRef, r2 = rs * rs, ld = PR > 1 ? u.mRef * (PR - 1) : 0;
+      var rs = om[k] / omRef[k], r2 = rs * rs, ld = PR > 1 ? u.mRef * (PR - 1) : 0;
       var n = (rnd() - 0.5) * 2, h = hz[k]; h += aH * (n - h); hz[k] = h;
       var h2 = hz2[k]; h2 += aH * (h - h2); hz2[k] = h2;
       var tone;
@@ -267,6 +312,7 @@ function esInduction(ES) {
         var ch = st[6] * u.mRef;
         out += ch * (IK.wS * IK.chirpShaft * Math.sin(s) + IK.wB * IK.chirpBlade * fade * Math.sin(b) + IK.wH * IK.chirpHiss * (h - h2));
       }
+      if (sec[k]) out *= io[26];   // secondary turbo of a sequential pair: whistle scaled by its staging
       io[16] = out;
     }
 
@@ -330,17 +376,18 @@ function esInduction(ES) {
 
     var self = {
       io: io, turbos: nt, shafts: ns, hasBlower: !!bl, blowerKind: bl ? bl.kind : '', unit: function (q) { return tu[q]; },
+      isSecondary: function (q) { return !!sec[q]; },
       turbo: turbo, whistle: whistle, blower: blower, gearWhine: gearWhine, telemetry: telemetry,
       omega: function (q) { return om[q]; },
-      setOmega: function (q, w) { var u = tu[q]; om[q] = w < u.omegaIdle ? u.omegaIdle : w > u.omegaCap ? u.omegaCap : w; },
+      setOmega: function (q, w) { om[q] = w < omIdle[q] ? omIdle[q] : w > omCap[q] ? omCap[q] : w; },
       // warm start: wastegate opening 0..1 (integrator and output), so a pre-spun shaft does not overshoot
       setWastegate: function (q, g) { g = g < 0 ? 0 : g > 1 ? 1 : g; wgI[q] = g; wgU[q] = g; },
-      equilibriumOmega: function (q, PR, mdot) { return equilibriumOmega(tu[q], PR, mdot); },
+      equilibriumOmega: function (q, PR, mdot) { return equilibriumOmega(tu[q], PR, mdot) * (omRef[q] / tu[q].omegaRef); },
       turbineArea: function (q) { return At[q]; },
       // §11 warm start of turbo q: shaft at 1.1 x the speed that delivers mAir at PR, wastegate where the turbine (gas at
       // Tgas, into P0) balances it there. Returns the turbine + wastegate area to start the exhaust orifice with.
       warm: function (q, PR, mAir, Tgas) {
-        var u = tu[q], w = equilibriumOmega(u, PR, mAir), need = compressorPower(mAir, T0, PR) + u.fric * w * w, mT = IK.exhPerAir * mAir;
+        var u = tu[q], w = self.equilibriumOmega(q, PR, mAir), need = compressorPower(mAir, T0, PR) + fricSh[q] * w * w, mT = IK.exhPerAir * mAir;
         self.setOmega(q, 1.1 * w);
         var lo = 0, hi = 1;
         for (var it = 0; it < 40; it++) {

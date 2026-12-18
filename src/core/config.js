@@ -79,6 +79,8 @@ function esConfig(ES) {
       for (i = 0; i < units.length; i++) if (units[i].type === 'turbo') for (var sc2 = 0; sc2 < units[i].count; sc2++) shafts.push(units[i].At);
     }
     var nShaft = shafts.length;
+    var seqTurbo = boosted && units[0] && units[0].type === 'turbo' && units[0].arrangement === 'sequential';
+    var nPairs = seqTurbo ? nShaft >> 1 : 0;
     // §14 line section on the power the tune asks: a tune that adds boost scales P_est by its charge pressure ratio to the
     // catalogue's (an NA line behind a 100 kPa turbo left 28 kPa of back-pressure after the turbine)
     var pLine = pEst;
@@ -87,6 +89,7 @@ function esConfig(ES) {
       pLine = pEst * (1 + units[0].boost_kPa * 1000 / K.P0) / prOwn;
     }
     function turbine(k) { return { t: 'turbine', unit: k, cda: shafts[k] }; }
+    function seqTurbine(p, s) { return { t: 'seqTurbine', primary: p, secondary: s, cdaP: shafts[p], cdaS: 0 }; }
 
     // ---- valves and cam (§14)
     var nvi = valves <= 2 ? 1 : valves === 5 ? 3 : 2, nve = valves <= 3 ? 1 : 2;
@@ -123,11 +126,21 @@ function esConfig(ES) {
     else if (n === 6) groups = [[0, 1, 2], [3, 4, 5]];
     else if (headers === 'unequal' && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
     else groups = [banks[0].slice()];
-    // §11 twin turbos on a single group (inline): one turbo per half of the cylinders
-    if (nShaft === 2 && groups.length === 1 && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
-    // §11 three or four turbos: a bank's cylinders, in firing order, dealt in turn to its turbos (evenest firing per group);
+    // §11 parallel twin turbos on a single group (inline): one turbo per half of the cylinders
+    if (nShaft === 2 && !seqTurbo && groups.length === 1 && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
+    // §11 four-turbo sequential: two stage-pairs (one per bank on V/F/W, or two equal halves on inline)
+    if (seqTurbo && nPairs === 2) {
+      if (twoBanks) {
+        if (banks[0].length !== banks[1].length) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders on two banks)');
+        groups = [banks[0], banks[1]];
+      } else {
+        if (n % 2 !== 0) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders)');
+        groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
+      }
+    }
+    // §11 three or four parallel turbos: a bank's cylinders, in firing order, dealt in turn to its turbos (evenest firing per group);
     // group order alternates the banks so the tips pan bank 0 left, bank 1 right
-    if (nShaft >= 3) {
+    if (nShaft >= 3 && !seqTurbo) {
       var nb = twoBanks ? 2 : 1, per = nShaft / nb;
       if (per % 1 || banks[0].length % per || banks[1].length % per) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders' + (twoBanks ? ' on two banks)' : ')'));
       groups = [];
@@ -169,33 +182,39 @@ function esConfig(ES) {
     else if (crossover === 'none') merge = 'none';
     else { merge = crossover; mergeAt = 0.40 * lineLen; }
     if ((merge === 'x' || merge === 'h') && nG !== 2) merge = 'y';   // crossovers join two lines (engine.js does the same)
-    // §11 one turbo on two groups: the groups join (Y) before the turbine, the whole line after it
-    var turbineFirst = nShaft === 1 && nG > 1;
+    // §11 one turbo (or one 2-turbo sequential pair) on two groups: the groups join (Y) before the turbine(s), the whole line after
+    var turbineFirst = (nShaft === 1 || (seqTurbo && nPairs === 1)) && nG > 1;
     if (turbineFirst) { merge = 'y'; mergeAt = 0; }
+    // §11 four parallel turbos on a dual exhaust: merge each bank's two downpipes (0+2, 1+3) right after the turbines into 2 rear lines
+    if (nShaft === 4 && !seqTurbo && variant !== 'open' && exLayout === 'dual') { merge = 'pair'; mergeAt = 0; }
 
-    var tailLines = merge === 'y' ? 1 : nG;
+    var tailLines = merge === 'y' ? 1 : merge === 'pair' ? 2 : nG;
     var dBranch = lineDia(nG), dTail = lineDia(tailLines);
     var collectors = [], branches = [], tail = [], tips;
     for (g = 0; g < nG; g++) collectors.push({ len: collLen, dia: dBranch });
 
+    function branchTurbine(g) {
+      if (seqTurbo) return seqTurbine(g, g + nPairs);
+      return turbine(g < nShaft ? g : 0);
+    }
     if (variant === 'open' && turbineFirst) {
       for (g = 0; g < nG; g++) branches.push([]);
-      tail = [turbine(0), { t: 'tip', dia: dTail }];
+      tail = [seqTurbo ? seqTurbine(0, 1) : turbine(0), { t: 'tip', dia: dTail }];
       tips = 1;
     } else if (variant === 'open') {
-      for (g = 0; g < nG; g++) branches.push(nShaft > 0 ? [turbine(g < nShaft ? g : 0), { t: 'tip', dia: dBranch }] : [{ t: 'tip', dia: dBranch }]);
+      for (g = 0; g < nG; g++) branches.push(nShaft > 0 ? [branchTurbine(g), { t: 'tip', dia: dBranch }] : [{ t: 'tip', dia: dBranch }]);
       tips = nG;
     } else {
       var tmpl = template(variant);
       var split = splitAt(tmpl, lineLen, mergeAt);
       for (g = 0; g < nG; g++) {
-        var br = nShaft > 0 && !turbineFirst ? [turbine(g < nShaft ? g : 0)] : [];   // §11 turbine right after the collector
+        var br = nShaft > 0 && !turbineFirst ? [branchTurbine(g)] : [];   // §11 turbine(s) right after the collector
         if (headerBranch) br.push({ t: 'pipe', len: headerBranch[g], dia: dBranch, k: K.kCollector });
         br = br.concat(finish(split.pre, dBranch, nG));
         branches.push(br);
       }
       tail = finish(split.post, dTail, tailLines);
-      if (turbineFirst) tail.unshift(turbine(0));
+      if (turbineFirst) tail.unshift(seqTurbo ? seqTurbine(0, 1) : turbine(0));
       tips = tailLines;
     }
 
