@@ -62,6 +62,7 @@ Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership,
 ```
 `estimated` means "not confirmed by the cited source", not "invented": the page marks it "unverified" ("non vérifié" in French).
 If `boost_kPa` is in `estimated`, the kernel derives the target boost from rated torque (`PHYSIQUE.md` §11).
+When the maker publishes no torque, `rated` carries `torque_unpublished: '<the reason>'` in place of `torque_Nm` and `torque_rpm`; the kernel then takes its reference from the rated power (`PHYSIQUE.md` §11.1).
 Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
 
 ### 3.3 Tuning (`tune`) — any absent or `null` field keeps the catalog value
@@ -88,9 +89,9 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   mass_kg: 1855,                         // curb mass; the kernel adds a 75 kg driver
   drive: 'rwd',                          // 'fwd' | 'rwd' | 'awd'
   weightFront: 0.52, wheelbase_m: 2.905, cgHeight_m: 0.52,
-  gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct'
+  gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct' | 'sequential' (dog-ring race box)
              ratios: [3.665, 2.396, 1.610, 1.190, 1.000, 0.826, 0.643, 0.556], final: 3.538 },   // motorcycle: final = primary × sprockets
-                                         // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16
+                                         // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16; 'sequential' implies 'updown'
                                          // rideByWire: true | false, optional (absent = false): the quickshifter dips the throttle on an upshift, §16
   tire: '255/35R19',                     // driven wheels
   grip: 'street',                        // 'street' | 'sport' | 'track' | 'slick'

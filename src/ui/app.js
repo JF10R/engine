@@ -188,7 +188,7 @@
     sheetRow(dl, tr('sheet.fuel'), (spec.fuel === 'diesel' ? tr('fuel.diesel') : tr('fuel.gasoline')) + (spec.injection ? tr('sheet.injection', { x: INJ[spec.injection] ? tr('inj.' + spec.injection) : spec.injection }) : ''), ['fuel', 'injection']);
     var ddPow = sheetRow(dl, tr('sheet.power'), tr('sheet.powerVal', { kw: fmt(r.power_kW), hp: fmt(r.power_kW * 1.35962), rpm: fmt(r.power_rpm) }), ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
     if (tr('sheet.powerTip')) ddPow.setAttribute('title', tr('sheet.powerTip'));
-    sheetRow(dl, tr('sheet.torque'), tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }), ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
+    sheetRow(dl, tr('sheet.torque'), r.torque_Nm > 0 ? tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }) : '—', ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
     sheetRow(dl, tr('sheet.redline'), tr('sheet.rpmVal', { v: fmt(spec.redline) }), ['redline']);
     sheetRow(dl, tr('sheet.idle'), tr('sheet.rpmVal', { v: fmt(spec.idle) }), ['idle']);
     var ul = $('sources'); ul.textContent = '';
@@ -202,7 +202,7 @@
   // ---------- vehicle ----------
   var GENERIC_VEHICLE = { mass_kg: 1500, drive: 'fwd', gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 }, grip: 'street' };
   var DRIVES = [{ v: 'fwd', k: 'o.drive.fwd' }, { v: 'rwd', k: 'o.drive.rwd' }, { v: 'awd', k: 'o.drive.awd' }];
-  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }];
+  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }, { v: 'sequential', k: 'o.box.sequential' }];
   var GRIPS = [{ v: 'street', k: 'o.grip.street' }, { v: 'sport', k: 'o.grip.sport' }, { v: 'track', k: 'o.grip.track' }];
   function nameOf(list, v) { var r = list.filter(function (o) { return o.v === v; })[0]; return r ? optText(r) : String(v); }
   function baseVehicle() { return spec.vehicle || GENERIC_VEHICLE; }

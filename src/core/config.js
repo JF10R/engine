@@ -68,7 +68,8 @@ function esConfig(ES) {
     var rated = spec.rated || {};
     var pEst = rated.power_kW > 0 ? rated.power_kW : (boosted ? 95 : 55) * vdL;
     var npp = rated.power_rpm > 0 ? rated.power_rpm : 0.85 * redline;
-    var tRated = rated.torque_Nm > 0 ? rated.torque_Nm : 1.15 * pEst * 1000 / (npp * Math.PI / 30);
+    var tRated = ES.torqueRef(rated, pEst, npp);
+    var tPub = ES.torqueRef(rated, rated.power_kW, rated.power_rpm) > 0;   // the reference rests on a published torque or power
     // §11 resolved induction (size, boost_kPa, turbine area...), on the tuned displacement; turbo shafts in order
     var units = null, shafts = [];
     if (boosted) {
@@ -250,7 +251,7 @@ function esConfig(ES) {
       fire: lay.fire.slice(), bank: lay.bank.slice(),
       idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
       // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)
-      tqCap: boosted && !Array.isArray(tune.induction) && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
+      tqCap: boosted && !Array.isArray(tune.induction) && tPub ? Math.max(tRated, pEst * 1000 / (npp * Math.PI / 30)) : 0,
       inertia: inertia, idleJr: idleJr,   // crank+flywheel+clutch at the crank; idle gain ratio (1 exact when default)
       cam: { sc: sc, durI: durI, durE: durE, ivo: ivo, ivc: ivo + durI, evo: evo, evc: evo + durE, overlap: overlap, vvtI: vvtShift * 4 / 7, vvtE: vvtShift * 3 / 7,
         nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc) * dve * (1 + 0.5 * camDur / 240) },

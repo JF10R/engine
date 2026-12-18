@@ -151,7 +151,7 @@ function esStubCore(ES) {
         else if (gear > 1 && rn < 1.3 * idle && sinceShift > 0.6) want = gear - 1;
       }
       if (want !== gear && want > 0 && wheelRpm * V.ratios[want - 1] * V.final > redline) want = gear; // refused: would over-rev
-      if (want !== gear) { gear = want; shiftT = V.gearboxType === 'dct' ? 0.09 : V.gearboxType === 'auto' ? 0.25 : 0.35; sinceShift = 0; }
+      if (want !== gear) { gear = want; shiftT = V.gearboxType === 'dct' ? 0.09 : V.gearboxType === 'sequential' ? 0.07 : V.gearboxType === 'auto' ? 0.25 : 0.35; sinceShift = 0; }   // sequential: the kernel's measured mean (tools/lib/quasistatic.js GAP)
       var ratio = gear > 0 ? V.ratios[gear - 1] * V.final : 0;
       var locked = ratio * wheelRpm, NL = idle + 300 + pedal * pedal * (0.45 * redline - idle), target;
       var brake = Math.max(0, Math.min(1, ctl.brake || 0));

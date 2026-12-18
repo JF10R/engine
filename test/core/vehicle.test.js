@@ -3,7 +3,7 @@
 // Run: node --test "test/core/vehicle.test.js"
 const test = require('node:test');
 const assert = require('node:assert');
-const ES = {}; require('../../src/core/vehicle.js')(ES);
+const ES = {}; require('../../src/core/const.js')(ES); require('../../src/core/vehicle.js')(ES);   // const.js: ES.torqueRef
 const Q = require('../../tools/lib/quasistatic.js');
 const ENGINES = require('../../data/engines.js');
 const VEHICLES = require('../../data/vehicles.js');
@@ -20,7 +20,7 @@ function specOf(id, vehicle) {
 
 // Full-throttle net torque of the fake engine: a smooth curve through the rated points, unlike the module's three-point estimate.
 function fakeCurve(spec) {
-  const r = spec.rated, red = spec.redline, nP = Math.min(red, r.power_rpm), nT = Math.min(nP, r.torque_rpm), Tm = r.torque_Nm;
+  const r = spec.rated, red = spec.redline, nP = Math.min(red, r.power_rpm), nT = Math.min(nP, ES.torqueRefRpm(r, nP)), Tm = ES.torqueRef(r, r.power_kW, nP);   // the kernel's fallback when no torque is published (963)
   const TP = Math.min(Tm, r.power_kW * 1000 / (nP * RPM)), TR = 0.82 * TP, pts = [];
   for (let n = 500; n <= red; n += 250) pts.push(n);
   if (pts[pts.length - 1] !== red) pts.push(red);
@@ -37,7 +37,7 @@ function fakeCurve(spec) {
 // Honours pedalScale, pedalMin, ignCut, and retard_deg (−2 % torque per degree). `delay` s: the throttle reaches the
 // cylinders that much later (the real kernel answers a blip about 50 ms late); ignCut still acts at once.
 function fakeEngine(spec, vc, curve, delay = 0) {
-  const J = vc.Je, idle = vc.idle, red = vc.redline, Tr = spec.rated.torque_Nm;
+  const J = vc.Je, idle = vc.idle, red = vc.redline, Tr = ES.torqueRef(spec.rated, spec.rated.power_kW, Math.min(red, spec.rated.power_rpm));
   const fr = n => Tr * (0.06 + 0.12 * (n / red) ** 2);
   const e = { w: idle * RPM, thr: 0.1, gI: 0.1, limCut: false, stalled: false, minRpm: Infinity, maxRpm: 0, pedal: 0, Tnet: 0, off: false };
   const line = new Float64Array(Math.max(1, Math.round(delay * FS))).fill(e.thr);
@@ -867,6 +867,43 @@ test('soft rev limiter: 1st gear held at full throttle in manual, GT-R and Camry
   }
 });
 
+// #35 follow-up: the governor sagged after a fast arrival (GT-R 1st: 3.4 s to settle) and parked automatics under the upshift.
+test('soft rev limiter: a fast arrival in a held gear settles at the hold without a sag', t => {
+  const r = rig('nissan-gtr-r35', { controls: { shiftMode: 'manual', gearReq: 1 } }); r.reset();
+  const red = r.spec.redline, hold = red - 60;   // vehicle.js REV_BELOW
+  r.until(s => s.rpm > red - 900, 20, { pedal: 1, brake: 0 });
+  let n = 0, cut = 0;
+  const tr = r.run(4, undefined, () => { n++; if (r.eng.limCut) cut++; }), i0 = tr.findIndex(s => s.rpm >= hold - 40), w = tr.slice(i0);
+  const rate = (tr[i0].rpm - tr[i0 - 5].rpm) / (5 * 0.01);
+  let last = -1; w.forEach((s, i) => { if (Math.abs(s.rpm - hold) > 40) last = i; });
+  const low = Math.min(...w.map(s => s.rpm)), settle = (last + 1) * 0.01;
+  t.diagnostic(`GT-R 1st: arrives at ${rate.toFixed(0)} rpm/s, peak ${r.eng.maxRpm.toFixed(0)}, low ${low.toFixed(0)} (hold ${hold}), within 40 rpm after ${settle.toFixed(2)} s, hard cut ${cut}`);
+  assert.ok(rate >= 3000, `arrival at ${rate.toFixed(0)} rpm/s (the case needs 3000 or more)`);
+  // bounds of the #35 follow-up: no sag past 80 rpm under the hold, settled within half a second, under the redline, no cut
+  assert.ok(low > hold - 80, `sags to ${low.toFixed(0)} rpm, hold ${hold}`);
+  assert.ok(settle <= 0.5, `within 40 rpm of the hold after ${settle.toFixed(2)} s`);
+  assert.ok(r.eng.maxRpm < red && cut === 0, `peak ${r.eng.maxRpm.toFixed(0)} rpm, redline ${red}, hard cut ${cut} samples`);
+});
+
+test('soft rev limiter: an automatic whose gear is shorter than the shift dwell is not parked at the limit', t => {
+  const r = rig('koenigsegg-jesko'); r.reset();
+  const red = r.spec.redline, tr = r.run(10, { pedal: 1, brake: 0 });
+  // per gear: time with the throttle cut under 0.5 near the redline, against what was left of the 0.6 s dwell (vehicle.js decide) on arrival
+  let worst = '', bad = 0;
+  for (let g = 1, i = 0; i < tr.length; g++) {
+    const a = tr.findIndex((s, k) => k >= i && s.gear === g); if (a < 0) break;
+    let b = a; while (b < tr.length && tr[b].gear === g) b++;
+    if (b >= tr.length || g >= tr[a].gearCount) break;
+    const lim = tr.findIndex((s, k) => k >= a && k < b && s.rpm > red - 450), parked = tr.slice(a, b).filter(s => s.rpm > red - 450 && s.scale < 0.5).length * 0.01;
+    const rem = lim < 0 ? 0 : Math.max(0, 0.6 - (lim - a) * 0.01);
+    worst += `${g}: ${parked.toFixed(2)} s (dwell left ${rem.toFixed(2)}) `;
+    if (parked > rem + 0.1) bad++;
+    i = b;
+  }
+  t.diagnostic(`Jesko, parked at the limit per gear: ${worst}`);
+  assert.strictEqual(bad, 0, `parked longer than the dwell left + 0.1 s: ${worst}`);
+});
+
 // ---------------------------------------------------------------- shift profiles (#21)
 
 test('shift profiles: auto-derived by car class, Camry light-throttle shifts in the estimated band, WOT 0-100 and top speed identical', t => {
@@ -969,4 +1006,43 @@ test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatev
   for (const id of moved) assert.deepStrictEqual(pull(id, {}), pull(id, { vehicle: { shiftProfile: 'sport' } }), `${id}: full-throttle pull differs from main's law`);
   t.diagnostic(`${cars} cars (${autos} automatic / dual clutch), ${moved.length} outside the sport class pulled: ${moved.join(', ')}`);
   assert.ok(cars === 67 && autos === 37 && moved.length === 17, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
+});
+
+// #12: the race cars' sequential box runs main's quickshift law up and down, clutch closed; it reaches top gear within 10 % of the published speed
+test('sequential gearbox: every race car upshifts on the quickshift law with the clutch closed, blips down, and reaches top gear', t => {
+  const SEQ = ['mecachrome-v634t-f2', 'mecachrome-v634-f3', 'abarth-f4-t421', 'mercedes-amg-gt3-m159', 'porsche-911-gt3-r-992', 'oreca-07-gk428', 'porsche-963-9rd',
+    'cadillac-v-series-r-lmc55r', 'ferrari-296-gt3-f163'];
+  for (const id of SEQ) {
+    const r = rig(id); r.reset();
+    assert.ok(r.vc.gearboxType === 'sequential' && r.vc.quickshift === 'updown', `${id}: ${r.vc.gearboxType}, quickshift ${r.vc.quickshift}`);
+    const rows = []; let k = 0;
+    r.run(40, { pedal: 1, brake: 0 }, (o, e) => { if (k++ % 48 === 0) rows.push(qsRow(r, o, e)); });
+    const ups = [];
+    rows.forEach((x, i) => {
+      if (!i || !x.sh || rows[i - 1].sh || x.gear <= rows[i - 1].gear) return;
+      let j = i; while (rows[j] && rows[j].sh) j++;
+      if (!rows[j + 1]) return;
+      const rs = rows.slice(); if (!rs[j + 1].cut) rs[j] = { ...rs[j], cut: false };   // the sample that ends the shift may still carry its cut: ±1 ms, as in qsLaw
+      ups.push({ law: qsLaw(r.vc, rs, i, j, rows[i - 1].rpm), clutch: Math.min(...rows.slice(i, j).map(y => y.clutch)) });
+    });
+    const top = Math.max(...rows.map(x => x.gear)), vmax = Math.max(...rows.map(x => x.v)), pub = r.spec.vehicle.rated.topSpeed_kmh;
+    t.diagnostic(`${id}: gear ${top}/${r.vc.ratios.length}, ${vmax.toFixed(1)} km/h for ${pub} (${(100 * (vmax / pub - 1)).toFixed(1)} %), upshifts ${ups.map(u => u.law.dur).join(', ')} ms`);
+    assert.ok(top === r.vc.ratios.length && Math.abs(vmax / pub - 1) < 0.10, `${id}: gear ${top}, ${vmax.toFixed(1)} km/h for ${pub}`);
+    assert.ok(ups.length === r.vc.ratios.length - 1, `${id}: ${ups.length} upshifts`);
+    for (const u of ups) assert.ok(u.law.ok && u.clutch >= 0.99 && u.law.dur < 1000 * ES.quickshiftUp(r.vc, 0).longest, `${qsLawMsg(id, u.law)}, clutch ${u.clutch.toFixed(2)}`);
+  }
+  // paddles in manual mode: a braking downshift blips onto the gear with the clutch closed
+  const r = rig('mecachrome-v634t-f2', { controls: { shiftMode: 'manual', gearReq: 3 } }); r.reset();
+  r.until(s => s.speed_kmh >= 150, 20, { pedal: 1, brake: 0, shiftMode: 'manual', gearReq: 3 });
+  const shift = (gear, ctl) => {
+    const rows = []; let k = 0;
+    r.run(1.5, { ...ctl, gearReq: gear }, (o, e) => { if (k++ % 48 === 0) rows.push(qsRow(r, o, e, { blip: o.pedalMin })); });
+    const i = rows.findIndex(x => x.sh), j = i < 0 ? -1 : rows.findIndex((x, q) => q > i && !x.sh);   // the box refuses a gear over the redline: wait for it
+    return { j: j - i, gear: last(rows).gear, clutch: Math.min(...rows.slice(i, j).map(y => y.clutch)), blip: Math.max(...rows.slice(i, j).map(y => y.blip)), off: i >= 0 && j > i ? Math.abs(rows[j].rpm / rows[j].gearRpm - 1) : 1 };
+  };
+  r.until(s => s.speed_kmh >= 210, 20, { pedal: 1, gearReq: 4 });
+  r.until(s => s.speed_kmh <= 185, 10, { pedal: 0, brake: 0.6 });
+  const dn = shift(3, {});
+  t.diagnostic(`F2 braking 4 -> 3: ${dn.j} ms, clutch min ${dn.clutch.toFixed(2)}, blip ${dn.blip.toFixed(2)}, ${(100 * dn.off).toFixed(2)} % off the gear`);
+  assert.ok(dn.j > 0 && dn.gear === 3 && dn.clutch >= 0.99 && dn.blip > 0.2 && dn.off < 0.03, `braking downshift: ${dn.j} ms, gear ${dn.gear}, clutch ${dn.clutch.toFixed(2)}, blip ${dn.blip.toFixed(2)}, ${(100 * dn.off).toFixed(2)} %`);
 });

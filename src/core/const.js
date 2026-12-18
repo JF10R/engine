@@ -27,6 +27,9 @@ function esConst(ES) {
     idleCdaMin: 0.002, idleCdaMax: 0.08, idleMapKp: 0.04, idleMapKi: 0.02, idleItbGain: 0.25, idleHoldoff: 1, idleSoftWind: 1, idleBandT: 1.5, idleMapI0: 28, idleUKp: 4, idleUKi: 6, idleRpmHz: 10, mapHz: 20, lambdaRich: 0.88, ca50Base: 8, ca50Idle: 14, ca50PerKPa: 0.06,
     limiterHyst: 120, decelCutAbove: 600, decelMap: 22, decelResume: 250, popsAbove: 900, popsThrottle: 0.06, popsProb: 0.35,
     vvtOvl: 10, dieselGovKp: 0.5, dieselGovKi: 1,
+    // §14 torque reference when the maker publishes none (ES.torqueRef): peak = 1.15 x the torque at rated power, at 0.7 x
+    // rated-power speed. Estimates, the values config.js and vehicle.js used before they shared them
+    tqPerPow: 1.15, tqRpmPow: 0.7,
     // tunables: idle load feed-forward (indicated efficiency x VE), P gain multiplier below the setpoint, manifold fill (MAP deficit threshold, gain)
     idleFfEta: 0.38, idleKpUp: 3, idleFillE: 0.1, idleFillK: 300,
     // §8 idle law of issue #9; "estimate" = set by catalogue runs, no source
@@ -94,6 +97,10 @@ function esConst(ES) {
     var u = rnd(); if (u < 1e-12) u = 1e-12;
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307179586 * rnd());
   };
+  // §14 torque reference (N.m) and its speed: the rated figures, else from the power pKW (kW) at nP (rpm); 0 with neither.
+  // The one fallback for config.js (tRated, tqCap), induction.js (boost target, turbo size) and vehicle.js (thrust curve).
+  ES.torqueRef = function (rated, pKW, nP) { return rated.torque_Nm > 0 ? rated.torque_Nm : pKW > 0 && nP > 0 ? ES.K.tqPerPow * pKW * 1000 / (nP * Math.PI / 30) : 0; };
+  ES.torqueRefRpm = function (rated, nP) { return rated.torque_rpm > 0 ? rated.torque_rpm : nP > 0 ? ES.K.tqRpmPow * nP : 0; };
   ES.clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
   ES.smoothstep = function (a, b, x) {
     var t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t;
