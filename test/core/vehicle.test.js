@@ -651,27 +651,45 @@ const qsSpec = qs => { const v = VEHICLES[R1], gb = { ...v.gearbox }; if (qs) gb
 function qsRun(qs, je) {
   const r = rig(R1, { spec: qsSpec(qs), je }); r.reset();
   const rows = []; let k = 0;
-  r.run(9, { pedal: 1, brake: 0 }, o => { if (k++ % 48 === 0) { const s = r.veh.telemetry({}); rows.push({ t: k / FS, v: s.speed_kmh, a: s.accel_g, gear: s.gear, sh: s.shifting, clutch: s.clutch, cut: o.ignCut }); } });
+  r.run(9, { pedal: 1, brake: 0 }, o => { if (k++ % 48 === 0) { const s = r.veh.telemetry({}); rows.push({ t: k / FS, v: s.speed_kmh, a: s.accel_g, gear: s.gear, sh: s.shifting, clutch: s.clutch, cut: o.ignCut, pS: o.pedalScale, ret: o.retard_deg }); } });
   const ups = [];
   rows.forEach((x, i) => {
     if (!i || !x.sh || rows[i - 1].sh || x.gear <= rows[i - 1].gear) return;
     let j = i; while (rows[j] && rows[j].sh) j++;
     const mean = (a, b) => rows.slice(a, b).reduce((s, y) => s + y.a, 0) / (b - a);
     const ref = Math.max(mean(i - 100, i), mean(j + 250, j + 350)), peak = Math.max(...rows.slice(i, j + 100).map(y => y.a));
-    ups.push({ i, j, dur: (j - i) / 1000, clutch: Math.min(...rows.slice(i, j).map(y => y.clutch)), cut: rows.slice(i, i + 70).every(y => y.cut), lurch: peak - ref });
+    const cutCount = rows.slice(i, j).filter(y => y.cut).length, minPS = Math.min(...rows.slice(i, j).map(y => y.pS));
+    ups.push({ i, j, dur: (j - i) / 1000, clutch: Math.min(...rows.slice(i, j).map(y => y.clutch)), cut: cutCount >= 35, cutMs: cutCount, minPS, lurch: peak - ref });
   });
   return { rows, ups, at: v => (rows.find(x => x.v >= v) || { t: Infinity }).t };
 }
 
-test('quickshifter up: clutch closed, ignition cut, gas held, no thrust hole and no lurch', t => {
+test('quickshifter up: clutch closed, RBW dip + ignition cut, rpm-mapped kill time, no thrust hole and no lurch', t => {
   const plain = qsRun(null), qs = qsRun('up'), light = qsRun('up', 0.035);
   assert.ok(plain.ups.length >= 2 && qs.ups.length >= 2 && light.ups.length >= 2, 'two upshifts at least');
   for (const [name, run] of [['catalogue Je', qs], ['Je 0.035', light]]) for (const s of run.ups.slice(0, 2)) {
-    t.diagnostic(`${name}: shift ${s.dur.toFixed(3)} s, clutch min ${s.clutch.toFixed(2)}, cut over the first 0.07 s ${s.cut}, lurch ${s.lurch.toFixed(3)} g`);
-    assert.ok(s.clutch >= 0.9 && s.cut, `${name}: clutch ${s.clutch.toFixed(2)}, ignition cut ${s.cut}`);
+    t.diagnostic(`${name}: shift ${s.dur.toFixed(3)} s, clutch min ${s.clutch.toFixed(2)}, cut ${s.cutMs} ms, min pedalScale ${s.minPS.toFixed(2)}, lurch ${s.lurch.toFixed(3)} g`);
+    assert.ok(s.clutch >= 0.9 && s.cut && s.minPS <= 0.25, `${name}: clutch ${s.clutch.toFixed(2)}, cut ${s.cutMs} ms, minPS ${s.minPS.toFixed(2)}`);
     assert.ok(s.lurch <= 0.08, `${name}: lurch ${s.lurch.toFixed(3)} g`);
     assert.ok(s.dur < (name === 'Je 0.035' ? 0.12 : 0.4), `${name}: shift ${s.dur.toFixed(3)} s`);   // the catalogue Je takes longer to slow down
   }
+  // rpm-dependent kill time: a mid-rpm requested upshift uses a longer minimum cut than a redline upshift
+  const midLow = (() => {
+    const r = rig(R1, { spec: qsSpec('up'), controls: { shiftMode: 'manual', gearReq: 2 }, je: 0.015 }); r.reset();
+    r.until(s => s.speed_kmh >= 65, 20, { pedal: 1, brake: 0, shiftMode: 'manual', gearReq: 2 });
+    let k = 0, shMs = 0;
+    r.run(0.3, { gearReq: 3 }, () => { if (k++ % 48 === 0 && r.veh.telemetry({}).shifting) shMs++; });
+    return shMs;
+  })();
+  const midHi = (() => {
+    const r = rig(R1, { spec: qsSpec('up'), controls: { shiftMode: 'manual', gearReq: 2 }, je: 0.015 }); r.reset();
+    r.until(s => s.speed_kmh >= 150, 20, { pedal: 1, brake: 0, shiftMode: 'manual', gearReq: 2 });
+    let k = 0, shMs = 0;
+    r.run(0.3, { gearReq: 3 }, () => { if (k++ % 48 === 0 && r.veh.telemetry({}).shifting) shMs++; });
+    return shMs;
+  })();
+  t.diagnostic(`rpm-mapped kill time (Je 0.015): mid-rpm ${midLow} ms vs high-rpm ${midHi} ms`);
+  assert.ok(midLow > midHi + 10, `expected longer cut at mid rpm (${midLow} ms) than high rpm (${midHi} ms)`);
   for (const s of plain.ups.slice(0, 3)) {   // without the quickshifter too, the lift and the closing clutch stay near the pre-shift acceleration
     t.diagnostic(`plain: shift ${s.dur.toFixed(3)} s, lurch ${s.lurch.toFixed(3)} g`);
     assert.ok(s.lurch < 0.15 && s.dur < 0.40, `plain: lurch ${s.lurch.toFixed(3)} g, shift ${s.dur.toFixed(3)} s`);

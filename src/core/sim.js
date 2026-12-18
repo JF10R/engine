@@ -293,10 +293,18 @@ function esSim(ES) {
       // ---------- slow update (§12): every 64 samples
       if (++S.slow >= 64) {
         S.slow = 0;
-        if (S.gD > 1e-9) S.Tport += (64 / (K.tPortTau * fs)) * (S.gN / S.gD - S.Tport);
-        else S.Tport += (64 / (30 * fs)) * (T0 - S.Tport);
+        var dt64 = 64 * dt;
+        S.exhFlow += S.aExhFlow * (S.gD / dt64 - S.exhFlow);
+        if (S.gD > 1e-9) {
+          var tInst = S.gN / S.gD;
+          S.Tport += (64 / (K.tPortTau * fs)) * (tInst - S.Tport);
+          S.Tgas += S.aTgas * (tInst - S.Tgas);
+        } else {
+          S.Tport += (64 / (30 * fs)) * (T0 - S.Tport);
+          S.Tgas += (dt64 / 30) * (T0 - S.Tgas);
+        }
         S.gN = 0; S.gD = 0;
-        if (S.ind !== null) ES.netSetTemps(N, T0, S.Tport, false, S.Tchg); else ES.netSetTemps(N, T0, S.Tport, false);
+        ES.netSetTemps(N, T0, S.Tgas, false, S.ind !== null ? S.Tchg : T0, S.exhFlow, dt64);
       }
       S.flowF += (1 / (K.flowTau * fs)) * (Math.max(0, S.airInst || 0) - S.flowF);
 
@@ -416,7 +424,7 @@ function esSim(ES) {
   function transfer(A, Bn, map) {
     var i, j;
     var scal = ['theta', 'omega', 'rpmF', 'mapF', 'pedalS', 'lnU', 'lnD', 'mapI', 'idleU', 'govI', 'gov', 'holdI', 'limiter', 'decelCut', 'cutArmed', 'bandT', 'pops', 'running', 'stalled',
-      'starterT', 'tRun', 'engineOnPrev', 'Tport', 'flowF', 'lambda', 'fuelOn', 'tq', 'pw', 'air', 'airInst', 'bp', 'pmax', 've', 'xr', 'blow', 'mapCyc', 'omAvg', 'fuelFrac', 'tLoad'];
+      'starterT', 'tRun', 'engineOnPrev', 'Tport', 'Tgas', 'exhFlow', 'flowF', 'lambda', 'fuelOn', 'tq', 'pw', 'air', 'airInst', 'bp', 'pmax', 've', 'xr', 'blow', 'mapCyc', 'omAvg', 'fuelFrac', 'tLoad'];
     for (i = 0; i < scal.length; i++) if (A[scal[i]] !== undefined) Bn[scal[i]] = A[scal[i]];
     // §9 the carried throttle fractions keep their meaning at the throttle-body law (uRef = thrRef / full area; 1 with a plenum)
     if (A.uRef !== Bn.uRef) { var fu = Bn.uRef / A.uRef; Bn.idleU *= fu; Bn.lnU += Math.log(fu); Bn.lnD += Math.log(fu); }
@@ -446,8 +454,9 @@ function esSim(ES) {
         NB.lW[lb] = NA.lW[la]; NB.lD[lb] = NA.lD[la]; NB.lLp[lb] = NA.lLp[la]; NB.lDc[lb] = NA.lDc[la];
         NB.pin[lb] = NA.pin[la]; NB.pout[lb] = NA.pout[la];
       }
-      NB.pM[i] = NA.pM[pa];
+      NB.pM[i] = NA.pM[pa]; NB.pTeq[i] = NA.pTeq[pa];
     }
+    for (i = 0; i < NB.np; i++) if (map.pipe[i] < 0 && NB.pSide[i] === 1) NB.pTeq[i] = Bn.Tgas;
     for (i = 0; i < map.vol.length; i++) if (map.vol[i] >= 0) NB.vm[i] = NA.vm[map.vol[i]];
     // open ends on carried pipes keep their radiation filter state (a reset re-converges in a few samples: a click)
     var oeOld = {};
@@ -459,7 +468,7 @@ function esSim(ES) {
       NB.oeLp[i] = NA.oeLp[io]; NB.oePrev[i] = NA.oePrev[io]; NB.oeM[i] = NA.oeM[io]; NB.oeRho[i] = NA.oeRho[io]; NB.oeDc[i] = NA.oeDc[io];
     }
     if (allMapped) NB.oeInit = 1;
-    if (Bn.ind) ES.netSetTemps(NB, K.T0, Bn.Tport, false, Bn.Tchg); else ES.netSetTemps(NB, K.T0, Bn.Tport, false);
+    if (Bn.ind) ES.netSetTemps(NB, K.T0, Bn.Tgas, false, Bn.Tchg, Bn.exhFlow, 0); else ES.netSetTemps(NB, K.T0, Bn.Tgas, false, undefined, Bn.exhFlow, 0);
     NB.vT.set(NB.vTt);   // transferred masses keep their pressure only at the target temperature
     for (i = 0; i < NB.nv; i++) { NB.vP[i] = NB.vm[i] * K.R * NB.vT[i] / NB.vV[i]; NB.vZ[i] = NB.dt * K.R * NB.vT[i] / NB.vV[i]; }   // orifices read these before netVolumes
   }

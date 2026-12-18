@@ -8,7 +8,7 @@ function esVehicle(ES) {
   var TC_RET = 300, TC_RMAX = 30, TC_KI = 15, TC_RATE = 6, TC_TD = 0.08, PFLOOR = 0.03;   // traction: retard deg per unit error, max; throttle integral /s, max /s, slip-rate lead s; pedal floor
   var GAS_T = 0.12;                            // manual: gas given back over this time after a shift
   var REV_BELOW = 60, REV_WC = 5;             // rev governor: starts this many rpm under the redline; loop bandwidth, rad/s
-  var QS_UP = 0.07, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300; // quickshifter: shortest cut (s), downshift time (s), longest wait for the engine to reach the gear (s)
+  var QS_UP_LO = 0.085, QS_UP_HI = 0.055, QS_LEAD = 0.018, QS_THR = 0.10, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300; // quickshifter: rpm-mapped cut (low/high rpm, s), RBW pre-cut throttle/retard lead (s), RBW throttle dip, downshift time (s), longest wait (s)
   var RMP = 0.70, RMP_T = 0.6, RMP_KP = 10, RMP_Q = 0.65;   // brake release, converter: rpm floor falls 10 % per 0.15 s for RMP_T s; its throttle gain; max traction cut
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
   var KCAL = 1 / Math.pow(2400 * RPM, 2);      // converter: 1 / omega_cal^2
@@ -202,7 +202,8 @@ function esVehicle(ES) {
       qsSh = auto || dct ? 0 : shUp ? (qsU && S.pedal >= 0.05 ? 1 : 0) : qsD && S.wr * S.iG > 1.2 * idleW ? 2 : 0;   // up under drive; down above idle
       S.qbI = 0;
       if (qsSh === 1 || shUp && !auto && !dct) { var Fw = mEff * S.aF + kAero * S.v * S.v + Froll; S.shLim = (Fw > 0 ? Fw : 0) * (R + Jr / (mEff * R)) / (S.iG * eta); }   // quickshifter, manual up: the clutch torque of the pre-shift acceleration
-      S.shDur = qsSh === 1 ? QS_UP : qsSh === 2 ? QS_DN : auto ? (shUp ? 0.25 : 0.5) : dct ? (shUp ? 0.09 : 0.35) : 0.35;
+      var qsUpDur = QS_UP_LO - (QS_UP_LO - QS_UP_HI) * unit((S.weP / (redR * RPM) - 0.35) / 0.65);
+      S.shDur = qsSh === 1 ? qsUpDur : qsSh === 2 ? QS_DN : auto ? (shUp ? 0.25 : 0.5) : dct ? (shUp ? 0.09 : 0.35) : 0.35;
       if (!auto && !dct) lock = false;
       // coasting or braking downshift (automatic, dual clutch): keep the pre-shift wheel torque, never push more than 0.03 g above it
       dnPh = qsSh === 2 || !shUp && (auto || dct) && S.pedal < 0.05 && S.wr * S.iG > 1.2 * idleW ? 1 : 0;   // a gear under idle: plain open shift
@@ -274,8 +275,9 @@ function esVehicle(ES) {
       if (shDur > 0) {
         var shT = S.shT + dt, dw = we - wg, synced = dw < 0.03 * wg && dw > -0.03 * wg;
         S.shT = shT;
-        if (qsSh === 1) {      // quickshifter up: clutch closed, gas held, ignition cut until the engine is on the new gear, wheel torque kept
-          cut = true; c = 1; hi = S.shLim; slipCl = true;
+        if (qsSh === 1) {      // quickshifter up: clutch closed, RBW throttle dip + brief spark retard lead-in, then ignition cut until synced
+          pS = QS_THR; c = 1; hi = S.shLim; slipCl = true;
+          if (shT < QS_LEAD) ret = 45; else cut = true;
           var on1 = dw < 0.01 * wg && dw > -0.01 * wg;   // lock only on the gear: closing on a 3 % gap kicks the bike
           if ((shT >= shDur && on1) || shT >= QS_MAX) { shDur = 0; qsSh = 0; lock = on1; }
         } else if (!auto && !dct && qsSh === 0) {   // manual: lift, clutch open 0.20 s (0.05 s after the lift on an upshift), closed over 0.15 s, gas back over GAS_T

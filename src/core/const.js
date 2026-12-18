@@ -30,7 +30,7 @@ function esConst(ES) {
     // tunables: idle load feed-forward (indicated efficiency x VE), P gain multiplier below the setpoint, manifold fill (MAP deficit threshold, gain)
     idleFfEta: 0.38, idleKpUp: 3, idleFillE: 0.1, idleFillK: 300,
     // §12 temperatures
-    tPortStart: 700, tPortTau: 0.3, tCylPortTau: 0.02,
+    tPortStart: 700, tPortTau: 0.3, tCylPortTau: 0.02, tGasTau: 0.005, tFlowTau: 0.02, tRadRef: 700,
     kPrimary: 0.92, kCollector: 0.85, kAfterCat: 0.72, kMid: 0.60, kMuffler: 0.50, kTip: 0.42,
     // §10 elements
     catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, mufLen1: 0.45, mufLen2: 0.28, mufDia: 3.4, mufGain: 0.88, mufFc: 3500, baffleLen: 0.10, baffleCd: 1.0,
