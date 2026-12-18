@@ -151,7 +151,7 @@ function esConfig(ES) {
     if (headers === 'unequal' && nG !== 2) headers = 'equal';
 
     var lineLen = { front: 3.4, mid: 1.3, rear: 0.9 }[position];
-    var aTot = 0.17e-4 * pLine * (variant === 'straight' ? 1.28 : variant === 'sport' ? 1.06 : 1) * dScale * dScale;
+    var aTot = 0.17e-4 * pLine * (variant === 'straight' ? 1.30 : variant === 'sport' ? 1.05 : 1) * dScale * dScale;
     function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.120); }
 
     var priDia = clamp(0.038 * Math.pow(vdCyl / 0.0005, 0.4), 0.024, 0.056);
@@ -201,7 +201,7 @@ function esConfig(ES) {
       var split = splitAt(tmpl, lineLen, mergeAt);
       for (g = 0; g < nG; g++) {
         var br = nShaft > 0 && !turbineFirst ? [turbine(g < nShaft ? g : 0)] : [];   // §11 turbine right after the collector
-        if (headerBranch) br.push({ t: 'pipe', len: headerBranch[g], dia: dBranch * (variant === 'straight' ? 1.15 : 1), k: K.kCollector });
+        if (headerBranch) br.push({ t: 'pipe', len: headerBranch[g], dia: dBranch, k: K.kCollector });
         br = br.concat(finish(split.pre, dBranch, nG));
         branches.push(br);
       }
@@ -214,9 +214,9 @@ function esConfig(ES) {
       if (v === 'stock') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.55 }, { t: 'pipe', f: 0.28, k: K.kAfterCat },
         { t: 'resonator', k: K.kMid }, { t: 'pipe', f: 0.30, k: K.kMid }, { t: 'muffler', kind: 'chambered', k: K.kMuffler },
         { t: 'pipe', f: 0.12, d: 0.9, k: K.kTip }, { t: 'tip' }];
-      if (v === 'sport') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.60 }, { t: 'pipe', f: 0.58, k: K.kAfterCat },
+      if (v === 'sport') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.58 }, { t: 'pipe', f: 0.58, k: K.kAfterCat },
         { t: 'muffler', kind: 'absorptive', k: K.kMuffler }, { t: 'pipe', f: 0.15, k: K.kTip }, { t: 'tip' }];
-      return [{ t: 'pipe', f: 0.30, d: 1.30, k: K.kCollector }, { t: 'pipe', f: 0.45, d: 1.30, k: K.kMid }, { t: 'pipe', f: 0.10, d: 1.0, k: K.kMid }, { t: 'tip' }];
+      return [{ t: 'pipe', f: 0.25, d: 1.30, k: K.kCollector }, { t: 'pipe', f: 0.45, d: 1.30, k: K.kMid }, { t: 'pipe', f: 0.20, d: 1.0, k: K.kMid }, { t: 'tip' }];
     }
     // Elements before position x (m along the line) go to the branches, the rest to the tail; a pipe across x is cut in two.
     function splitAt(list, L, x) {
@@ -245,7 +245,7 @@ function esConfig(ES) {
           out.push({ t: 'muffler', kind: 'chambered', len1: K.mufLen1 * ms, len2: K.mufLen2 * ms, cdia: K.mufDia * d, blen: K.baffleLen, cda: K.baffleCd * A, gain: K.mufGain, fc: K.mufFc, dia: d, k: e.k });
         }
         else if (e.t === 'muffler') out.push({ t: 'muffler', kind: 'absorptive', len: K.absLen, dia: d, gain: K.absGain, fc: K.absFc, k: e.k });
-        else if (e.t === 'tip') out.push({ t: 'tip', dia: e.d ? d * e.d : last });
+        else if (e.t === 'tip') out.push({ t: 'tip', dia: last });
       }
       return out;
     }
