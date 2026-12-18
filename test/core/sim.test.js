@@ -86,3 +86,29 @@ test('reconfigure keeps speed and has no click (identical and changed configs)',
     assert.ok(Math.abs(sim.telemetry().rpm - 3500) < 150, `rpm ${sim.telemetry().rpm.toFixed(0)}`);
   }
 });
+
+test('VVT IVC latch: rising MAP across the VVT band never skips combustion', () => {
+  // #5: when MAP rises through 45..85 kPa, VVT shifts ivcE downward; a naive phOld < ivcE && ph >= ivcE
+  // crossing check skipped decide() for a cylinder, causing a single-cycle misfire and ~14 dB exhaust spike.
+  const cfg = ES.buildConfig(F.I4, {}, LAYOUTS);
+  const bl = new Float32Array(512), br = new Float32Array(512);
+  let worst = 0;
+  for (let d = 0; d < 12; d++) {
+    const sim = ES.createSim(cfg, { sampleRate: 48000, seed: 1, rpm: 3500 });
+    sim.setControls({ dynamics: 0, mic: 'rear', loadMode: 'hold', holdRpm: 3500, pedal: 0.15 });
+    for (let k = 0; k < 30; k++) sim.process(bl, br);
+    if (d) { const pad = new Float32Array(d * 64); sim.process(pad, pad); }
+    sim.setControls({ pedal: 0.45 });
+    const lev = [];
+    for (let k = 0; k < 25; k++) {
+      sim.process(bl, br);
+      let e = 0; for (let i = 0; i < 512; i++) { const m = 0.5 * (bl[i] + br[i]); e += m * m; }
+      lev.push(10 * Math.log10(Math.max(e / 512, 1e-24)));
+    }
+    for (let i = 4; i < lev.length - 4; i++) {
+      const w = lev.slice(i - 4, i + 5).sort((a, b) => a - b);
+      worst = Math.max(worst, lev[i] - w[4]);
+    }
+  }
+  assert.ok(worst < 6, `single-cycle misfire spike during VVT MAP ramp: +${worst.toFixed(1)} dB`);
+});
