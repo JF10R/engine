@@ -27,6 +27,7 @@ function esSim(ES) {
       S.cQ2[i] = (1 - pre) * Q; S.cA2[i] = soc; S.cD2[i] = K.dieselDiffDur * (1 + K.burnSpread * v * g2);
       S.lambda = mair / (mf * K.AFRs);
       S.cOn[i] = 1;
+      if (S.ind !== null && cfg.tqCap > 0) { var tqD = S.tqK * S.n * Q / (4 * Math.PI); S.tqEst += 0.5 * (tqD - S.tqEst); }
       return;
     }
     if (rnd() < smooth(0.38, 0.55, xr)) return;   // complete misfire (§5)
@@ -45,6 +46,7 @@ function esSim(ES) {
     S.cQ1[i] = eta * mair * K.qAir * Math.min(1, 1 / lam);
     S.cD1[i] = dth; S.cA1[i] = ca50 - 0.517 * dth;
     S.cOn[i] = 1;
+    if (S.ind !== null && cfg.tqCap > 0) { var tqG = S.tqK * S.n * S.cQ1[i] / (4 * Math.PI); S.tqEst += 0.5 * (tqG - S.tqEst); }
     // fuel vapour joins the charge (deviation: the doc carries air only); dilutes the burned fraction
     var mfg = mair / (K.afrGas * lam);
     S.cm[i] = m + mfg; S.cFb0[i] = mb / (m + mfg);
@@ -331,18 +333,38 @@ function esSim(ES) {
     var oFlow = N.oFlow, oCda = N.oCda, oI1 = N.oI1, oI2 = N.oI2, nt = ind.turbos, tOrf = S.turbOrf, lift = ped < 0.02 ? 1 : 0;
     S.tauB = 0;
     var rq = (ped - IK.reqLo) / (IK.reqHi - IK.reqLo); rq = rq < 0 ? 0 : rq > 1 ? 1 : rq;
-    // factory ECU mid-range torque limit: trims boost request below 0.85 * npp when torque exceeds rated torque, releasing to full boost by 0.90 * npp
-    var tCap = S.cfg.tqCap, rpmC = omega * 9.549296585513721, npp = S.cfg.npp;
-    var capW = tCap > 0 ? 1 - ES.smoothstep(0.80 * npp, 0.90 * npp, rpmC) : 0;
-    if (capW > 0 && rq > 0 && S.tq > 0) {
-      var te = (tCap - S.tq) / tCap;
-      S.tqLim += (te < 0 ? 2.5 : 1.5) * te * S.dt;
-      if (S.tqLim < 0.25) S.tqLim = 0.25; else if (S.tqLim > 1) S.tqLim = 1;
-    } else if (S.tqLim < 1) {
-      S.tqLim += 3 * (1 - S.tqLim) * S.dt;
-      if (S.tqLim > 1) S.tqLim = 1;
+    // factory ECU torque ceiling: rpm-shaped feed-forward boost limit from tqCap (ramping only near rated-power rpm)
+    // plus fast proportional + anti-windup integral trim on cycle and IVC-predicted torque
+    var tCap = S.cfg.tqCap;
+    if (tCap > 0) {
+      var rpmC = omega * 9.549296585513721, npp = S.cfg.npp;
+      var hiW = ES.smoothstep(0.88 * npp, 1.02 * npp, rpmC);
+      var rqFF = S.tqFF0 + hiW * (1 - S.tqFF0);
+      var tqNow = S.tq > S.tqEst ? S.tq : S.tqEst;
+      if (rq > 0.1 && tqNow > 0) {
+        var te = (tCap - tqNow) / tCap;
+        var maxLim = 1 / rqFF;
+        if (te < 0) {
+          S.tqLim += 6.0 * te * S.dt;
+        } else if (ped > 0.75 && S.tqLim < maxLim) {
+          var pAct = (S.compIn >= 0 ? N.vP[S.chargeVol] : (S.blOut >= 0 ? P0 + pin[S.blOut] + pout[S.blOut] : P0)) - P0;
+          if (pAct >= 0.85 * S.boostKPa * 1000 * rqFF * S.tqLim) S.tqLim += 3.5 * te * S.dt;
+        }
+        if (S.tqLim < 0.25) S.tqLim = 0.25; else if (S.tqLim > maxLim) S.tqLim = maxLim;
+        var pTrim = te < 0 ? 1 + 4.5 * te : 1;
+        if (pTrim < 0.15) pTrim = 0.15;
+        var lim = rqFF * S.tqLim * pTrim;
+        if (lim < 0.10) lim = 0.10; else if (lim > 1) lim = 1;
+        S.boostReq = rq * lim;
+      } else {
+        if (S.tqLim > 1) S.tqLim += 6.0 * (1 - S.tqLim) * S.dt;
+        S.tqEst += 10.0 * (0 - S.tqEst) * S.dt;
+        var lim0 = rqFF * S.tqLim; if (lim0 < 0.10) lim0 = 0.10; else if (lim0 > 1) lim0 = 1;
+        S.boostReq = rq * lim0;
+      }
+    } else {
+      S.boostReq = rq;
     }
-    S.boostReq = rq * (1 - capW * (1 - S.tqLim));
     var e = S.compIn;
     if (e >= 0) {
       var cv = S.chargeVol, Z = Zend[e], aIn = P0 + 2 * pin[e], Pv = N.vP[cv];
@@ -406,6 +428,10 @@ function esSim(ES) {
     S.bp = S.acBp / (T * S.fs * n) / 1000;
     S.pmax = S.acPmax / 1e5; S.blow = S.blowPk / 1e5; S.mapCyc = S.acMap / T;
     S.dQ = S.acQ; S.dWi = S.acWi; S.dWall = S.acWall; S.acQ = 0; S.acWi = 0; S.acWall = 0;
+    if (S.ind !== null && S.cfg.tqCap > 0 && S.tq > 0.3 * S.cfg.tqCap && S.dQ > 100) {
+      var kNow = S.tq / (S.dQ / (4 * Math.PI));
+      if (kNow > 0.15 && kNow < 0.65) S.tqK += 0.25 * (kNow - S.tqK);
+    }
     var ve = 0, xr = 0; for (var i = 0; i < n; i++) { ve += S.cVe[i]; xr += S.cXr[i]; }
     S.ve = ve / n; S.xr = xr / n;
     S.acT = 0; S.acTq = 0; S.acAir = 0; S.acBp = 0; S.acPmax = 0; S.acOm = 0; S.blowPk = 0; S.acMap = 0;
@@ -422,7 +448,7 @@ function esSim(ES) {
     if (A.uRef !== Bn.uRef) { var fu = Bn.uRef / A.uRef; Bn.idleU *= fu; Bn.lnU += Math.log(fu); Bn.lnD += Math.log(fu); }
     // §11: shafts and induction node state carry over when the new config has the same shafts; else turbo idle
     if (A.ind && Bn.ind) {
-      var isc = ['pinF', 'mPrev', 'bovU', 'bpU', 'tOutF', 'Tchg', 'tqLim'];
+      var isc = ['pinF', 'mPrev', 'bovU', 'bpU', 'tOutF', 'Tchg', 'tqLim', 'tqEst', 'tqK'];
       for (i = 0; i < isc.length; i++) Bn[isc[i]] = A[isc[i]];
       Bn.ind.copyFrom(A.ind);
     }

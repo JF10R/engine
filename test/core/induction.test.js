@@ -211,3 +211,32 @@ test('telemetry reuses its array; induction is declared', () => {
   assert.strictEqual(t.turbo_rpm, arr);
   assert.strictEqual(ES.features.induction, true, 'declared once the kernel is wired');
 });
+
+test('dynamic torque ceiling holds stock boosted torque during a ramp and lifts on tune.induction', () => {
+  const FULL = require('../../src/core/index.js'), LAYOUTS = require('../../data/layouts.js'), F = require('./fixtures.js');
+  // high-boost stock spec whose full boost would far exceed rated torque in the mid-range
+  const stockSpec = { ...F.I4, id: 't-cap-i4', induction: [{ type: 'turbo', count: 1, arrangement: 'single', boost_kPa: 120, size: 0.25 }],
+    rated: { power_kW: 195, power_rpm: 6000, torque_Nm: 320, torque_rpm: 2800 } };
+  const cfgStock = FULL.buildConfig(stockSpec, {}, LAYOUTS);
+  const cfgTuned = FULL.buildConfig(stockSpec, { induction: [{ type: 'turbo', count: 1, boost_kPa: 120, size: 0.25 }] }, LAYOUTS);
+  assert.strictEqual(cfgStock.tqCap, 320, 'stock boosted spec sets tqCap');
+  assert.strictEqual(cfgTuned.tqCap, 0, 'tune.induction lifts tqCap');
+  // power-fallback boost derivation when rated.torque_Nm is unpublished
+  const noTq = ES.buildInduction({ ...I4, induction: [{ type: 'turbo', count: 1, boost_kPa: 20 }], estimated: ['boost_kPa'],
+    rated: { power_kW: 185, power_rpm: 5800 } }, {}).units[0];
+  assert.ok(noTq.boost_kPa > 60 && noTq.boost_kPa < 150, `derived boost from power fallback: ${noTq.boost_kPa.toFixed(1)} kPa`);
+  // dynamic step from idle into full-throttle pull at 3000 rpm: stock stays near cap, tuned exceeds it
+  const runPeak = cfg => {
+    const sim = FULL.createSim(cfg, { sampleRate: FS, seed: 1 });
+    const L = new Float32Array(128), R = new Float32Array(128);
+    sim.setControls({ loadMode: 'hold', holdRpm: 3000, pedal: 0 });
+    for (let i = 0; i < 400; i++) sim.process(L, R);
+    sim.setControls({ pedal: 1 });
+    let pk = 0;
+    for (let i = 0; i < 1200; i++) { sim.process(L, R); const tq = sim.telemetry().torque_Nm; if (tq > pk) pk = tq; }
+    return pk;
+  };
+  const pkStock = runPeak(cfgStock), pkTuned = runPeak(cfgTuned);
+  assert.ok(pkStock < 320 * 1.10 && pkStock > 320 * 0.90, `stock dynamic peak ${pkStock.toFixed(0)} N·m for 320 cap`);
+  assert.ok(pkTuned > pkStock * 1.12, `tuned peak ${pkTuned.toFixed(0)} N·m lifts above stock ${pkStock.toFixed(0)} N·m`);
+});

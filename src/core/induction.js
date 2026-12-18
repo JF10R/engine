@@ -99,10 +99,11 @@ function esInduction(ES) {
     for (var i = 0; i < list.length; i++) {
       var e = list[i];
       if (!e || typeof e !== 'object') fail('entry ' + i + ' is invalid');
-      // target: the tune's, else the catalogue's, else (catalogue figure marked estimated) derived from the rated torque
+      // target: the tune's, else the catalogue's, else (catalogue figure marked estimated) derived from the rated torque (or power fallback)
       var boost = e.boost_kPa;
       if (!(fromTune && finite(boost)) && (est.indexOf('boost_kPa') >= 0 || !finite(boost))) {
-        if (rated.torque_Nm > 0) boost = (clamp(IK.prFactor * 4 * Math.PI * rated.torque_Nm / vd / (spec.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef), IK.prMin, IK.prMax) - 1) * P0 / 1000;
+        var tRef = rated.torque_Nm > 0 ? rated.torque_Nm : (rated.power_kW > 0 && rated.power_rpm > 0 ? 1.15 * rated.power_kW * 1000 / (rated.power_rpm * RPM) : 0);
+        if (tRef > 0) boost = (clamp(IK.prFactor * 4 * Math.PI * tRef / vd / (spec.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef), IK.prMin, IK.prMax) - 1) * P0 / 1000;
         else if (!finite(boost)) fail('entry ' + i + ': target boost pressure is missing');
       }
       boost = clamp(boost, 5, 250);   // resolved target; the page shows this one, not the request
