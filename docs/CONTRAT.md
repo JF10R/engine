@@ -89,9 +89,9 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   mass_kg: 1855,                         // curb mass; the kernel adds a 75 kg driver
   drive: 'rwd',                          // 'fwd' | 'rwd' | 'awd'
   weightFront: 0.52, wheelbase_m: 2.905, cgHeight_m: 0.52,
-  gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct'
+  gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct' | 'sequential' (dog-ring race box)
              ratios: [3.665, 2.396, 1.610, 1.190, 1.000, 0.826, 0.643, 0.556], final: 3.538 },   // motorcycle: final = primary × sprockets
-                                         // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16
+                                         // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16; 'sequential' implies 'updown'
                                          // rideByWire: true | false, optional (absent = false): the quickshifter dips the throttle on an upshift, §16
   tire: '255/35R19',                     // driven wheels
   grip: 'street',                        // 'street' | 'sport' | 'track' | 'slick'
