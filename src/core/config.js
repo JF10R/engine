@@ -44,12 +44,19 @@ function esConfig(ES) {
       if (rR / rE < 4 || rR / rE > 12) fail('rotary R/e ratio (' + (rR / rE).toFixed(2) + ') is outside [4, 12]');
       var rB = numIn(sr.width_mm, 30, 150, 'rotary.width_mm') / 1000;
       var rPorts = oneOf(sr.ports || 'side-peripheral', ['peripheral', 'side-peripheral', 'side'], 'rotary.ports');
-      // Port timings on 1080° eccentric-shaft cycle (0° = combustion TDC, 270° = exp BDC, 540° = overlap TDC, 810° = intake BDC)
-      var pm = rPorts === 'peripheral'
-        ? { eo: 215, ec: 565, rampE: 35, io: 515, ic: 845, rampI: 35, aI: 0.36, aE: 0.30 }
-        : rPorts === 'side'
-        ? { eo: 222, ec: 535, rampE: 38, io: 545, ic: 845, rampI: 40, aI: 0.20, aE: 0.18 }
-        : { eo: 215, ec: 552, rampE: 36, io: 542, ic: 842, rampI: 38, aI: 0.14, aE: 0.14 };
+      // Port sets on the 1080° shaft cycle (0 firing TDC, 270 BDC, 540 overlap TDC, 810 intake BDC), one per car; areas are
+      // fractions of R·b and all ramps of side ports are estimates. A peripheral port (centre c, width w in shaft degrees) is
+      // passed by the trailing apex 360° after the leading one: open c − (360 + w)/2, close c + (360 + w)/2, ramps = w
+      var periph = function (c, w) { return [c - (360 + w) / 2, c + (360 + w) / 2, w]; };
+      var pE, pI, pm;
+      // 787B: centres 390/680 and w 35 are estimates (no R26B timing found)
+      if (rPorts === 'peripheral') { pE = periph(390, 35); pI = periph(680, 35); pm = { aI: 0.36, aE: 0.30 }; }
+      // RX-8 high power: IN primary 3° ATDC..65° ABDC, EX 50° BBDC..3° BTDC (Mazda manual, foxed.ca BHE010002000T04)
+      else if (rPorts === 'side') { pE = [220, 537, 38]; pI = [543, 875, 40]; pm = { aI: 0.20, aE: 0.18 }; }
+      // RX-7 13B-REW: EX 75° BBDC..48° ATDC (393° = 360 + w, w 33), IN primary 45° ATDC..50° ABDC (motoiq.com
+      // project FD part 13); the secondary port (32° ATDC, shut at low load on the car) is not modelled
+      else { pE = periph(391.5, 33); pI = [585, 860, 38]; pm = { aI: 0.14, aE: 0.14 }; }
+      pm.eo = pE[0]; pm.ec = pE[1]; pm.rampE = pE[2]; pm.io = pI[0]; pm.ic = pI[1]; pm.rampI = pI[2];
       rot = { rotors: n, R: rR, e: rE, width: rB, ports: rPorts,
         eo: pm.eo, ec: pm.ec, rampE: pm.rampE, io: pm.io, ic: pm.ic, rampI: pm.rampI,
         areaI: pm.aI * rR * rB, areaE: pm.aE * rR * rB,
@@ -94,7 +101,8 @@ function esConfig(ES) {
     var rated = spec.rated || {};
     var pEst = rated.power_kW > 0 ? rated.power_kW : (boosted ? 95 : 55) * vdL;
     var npp = rated.power_rpm > 0 ? rated.power_rpm : 0.85 * redline;
-    var tRated = rated.torque_Nm > 0 ? rated.torque_Nm : 1.15 * pEst * 1000 / (npp * Math.PI / 30);
+    var tRated = ES.torqueRef(rated, pEst, npp);
+    var tPub = ES.torqueRef(rated, rated.power_kW, rated.power_rpm) > 0;   // the reference rests on a published torque or power
     // §11 resolved induction (size, boost_kPa, turbine area...), on the tuned displacement; turbo shafts in order
     var units = null, shafts = [];
     if (boosted) {
@@ -104,6 +112,8 @@ function esConfig(ES) {
       for (i = 0; i < units.length; i++) if (units[i].type === 'turbo') for (var sc2 = 0; sc2 < units[i].count; sc2++) shafts.push(units[i].At);
     }
     var nShaft = shafts.length;
+    var seqTurbo = boosted && units[0] && units[0].type === 'turbo' && units[0].arrangement === 'sequential';
+    var nPairs = seqTurbo ? nShaft >> 1 : 0;
     // §14 line section on the power the tune asks: a tune that adds boost scales P_est by its charge pressure ratio to the
     // catalogue's (an NA line behind a 100 kPa turbo left 28 kPa of back-pressure after the turbine)
     var pLine = pEst;
@@ -112,6 +122,7 @@ function esConfig(ES) {
       pLine = pEst * (1 + units[0].boost_kPa * 1000 / K.P0) / prOwn;
     }
     function turbine(k) { return { t: 'turbine', unit: k, cda: shafts[k] }; }
+    function seqTurbine(p, s) { return { t: 'seqTurbine', primary: p, secondary: s, cdaP: shafts[p], cdaS: 0 }; }
 
     // ---- valves and cam (§14)
     var nvi = valves <= 2 ? 1 : valves === 5 ? 3 : 2, nve = valves <= 3 ? 1 : 2;
@@ -125,6 +136,7 @@ function esConfig(ES) {
 
     // ---- intake (§9, §14)
     var thDia = clamp(0.060 * Math.sqrt(pEst / 150), 0.034, 0.105);
+    // rotary runner 0.65 m at 6000 rpm (0.38..0.60) and port-area diameter x1.05: estimates for the rated-power check, no page
     var runnerLen = isRotary ? clamp(0.65 * 6000 / npp, 0.38, 0.60) : clamp(0.30 * 6000 / npp, 0.18, 0.50);
     var runnerDia = isRotary ? clamp(Math.sqrt(4 * rot.areaI / Math.PI) * 1.05, 0.032, 0.065) : 0.80 * Math.sqrt(nvi) * dvi;
     // spec.throttles 'individual': one throttle per runner on the stock and open intakes (§9); absent = one throttle body
@@ -149,11 +161,21 @@ function esConfig(ES) {
     else if (n === 6) groups = [[0, 1, 2], [3, 4, 5]];
     else if (headers === 'unequal' && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
     else groups = [banks[0].slice()];
-    // §11 twin turbos on a single group (inline): one turbo per half of the cylinders
-    if (nShaft === 2 && groups.length === 1 && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
-    // §11 three or four turbos: a bank's cylinders, in firing order, dealt in turn to its turbos (evenest firing per group);
+    // §11 parallel twin turbos on a single group (inline): one turbo per half of the cylinders
+    if (nShaft === 2 && !seqTurbo && groups.length === 1 && n >= 2) groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
+    // §11 four-turbo sequential: two stage-pairs (one per bank on V/F/W, or two equal halves on inline)
+    if (seqTurbo && nPairs === 2) {
+      if (twoBanks) {
+        if (banks[0].length !== banks[1].length) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders on two banks)');
+        groups = [banks[0], banks[1]];
+      } else {
+        if (n % 2 !== 0) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders)');
+        groups = [banks[0].slice(0, n >> 1), banks[0].slice(n >> 1)];
+      }
+    }
+    // §11 three or four parallel turbos: a bank's cylinders, in firing order, dealt in turn to its turbos (evenest firing per group);
     // group order alternates the banks so the tips pan bank 0 left, bank 1 right
-    if (nShaft >= 3) {
+    if (nShaft >= 3 && !seqTurbo) {
       var nb = twoBanks ? 2 : 1, per = nShaft / nb;
       if (per % 1 || banks[0].length % per || banks[1].length % per) fail('induction: ' + nShaft + ' turbos need each bank to split into equal groups (' + n + ' cylinders' + (twoBanks ? ' on two banks)' : ')'));
       groups = [];
@@ -169,7 +191,9 @@ function esConfig(ES) {
     var aTot = 0.17e-4 * pLine * (variant === 'sport' || variant === 'straight' ? 1.2 : 1) * dScale * dScale;
     function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.095); }
 
-    var priDia = clamp(0.038 * Math.pow((isRotary ? 2 * vdCyl : vdCyl) / 0.0005, 0.4), 0.024, 0.062);
+    // rotary: one housing port carries 2·vdCyl per 720° (two firings per rotor per cycle), 55.9 mm for 654 cc faces
+    var priDia = clamp(0.038 * Math.pow((isRotary ? 2 * vdCyl : vdCyl) / 0.0005, 0.4), 0.024, 0.056);
+    // rotary primary 0.80 m at 6500 rpm (0.42..1.05): estimate for the rated-power check, no page
     var eqLen = isRotary ? clamp(0.80 * 6500 / npp, 0.42, 1.05) : clamp(0.62 * 6500 / npp, 0.30, 0.95);
     var primaries = [];
     for (i = 0; i < n; i++) primaries.push({ len: 0, dia: priDia });
@@ -195,33 +219,39 @@ function esConfig(ES) {
     else if (crossover === 'none') merge = 'none';
     else { merge = crossover; mergeAt = 0.40 * lineLen; }
     if ((merge === 'x' || merge === 'h') && nG !== 2) merge = 'y';   // crossovers join two lines (engine.js does the same)
-    // §11 one turbo on two groups: the groups join (Y) before the turbine, the whole line after it
-    var turbineFirst = nShaft === 1 && nG > 1;
+    // §11 one turbo (or one 2-turbo sequential pair) on two groups: the groups join (Y) before the turbine(s), the whole line after
+    var turbineFirst = (nShaft === 1 || (seqTurbo && nPairs === 1)) && nG > 1;
     if (turbineFirst) { merge = 'y'; mergeAt = 0; }
+    // §11 four parallel turbos on a dual exhaust: merge each bank's two downpipes (0+2, 1+3) right after the turbines into 2 rear lines
+    if (nShaft === 4 && !seqTurbo && variant !== 'open' && exLayout === 'dual') { merge = 'pair'; mergeAt = 0; }
 
-    var tailLines = merge === 'y' ? 1 : nG;
+    var tailLines = merge === 'y' ? 1 : merge === 'pair' ? 2 : nG;
     var dBranch = lineDia(nG), dTail = lineDia(tailLines);
     var collectors = [], branches = [], tail = [], tips;
     for (g = 0; g < nG; g++) collectors.push({ len: collLen, dia: dBranch });
 
+    function branchTurbine(g) {
+      if (seqTurbo) return seqTurbine(g, g + nPairs);
+      return turbine(g < nShaft ? g : 0);
+    }
     if (variant === 'open' && turbineFirst) {
       for (g = 0; g < nG; g++) branches.push([]);
-      tail = [turbine(0), { t: 'tip', dia: dTail }];
+      tail = [seqTurbo ? seqTurbine(0, 1) : turbine(0), { t: 'tip', dia: dTail }];
       tips = 1;
     } else if (variant === 'open') {
-      for (g = 0; g < nG; g++) branches.push(nShaft > 0 ? [turbine(g < nShaft ? g : 0), { t: 'tip', dia: dBranch }] : [{ t: 'tip', dia: dBranch }]);
+      for (g = 0; g < nG; g++) branches.push(nShaft > 0 ? [branchTurbine(g), { t: 'tip', dia: dBranch }] : [{ t: 'tip', dia: dBranch }]);
       tips = nG;
     } else {
       var tmpl = template(variant);
       var split = splitAt(tmpl, lineLen, mergeAt);
       for (g = 0; g < nG; g++) {
-        var br = nShaft > 0 && !turbineFirst ? [turbine(g < nShaft ? g : 0)] : [];   // §11 turbine right after the collector
+        var br = nShaft > 0 && !turbineFirst ? [branchTurbine(g)] : [];   // §11 turbine(s) right after the collector
         if (headerBranch) br.push({ t: 'pipe', len: headerBranch[g], dia: dBranch, k: K.kCollector });
         br = br.concat(finish(split.pre, dBranch, nG));
         branches.push(br);
       }
       tail = finish(split.post, dTail, tailLines);
-      if (turbineFirst) tail.unshift(turbine(0));
+      if (turbineFirst) tail.unshift(seqTurbo ? seqTurbine(0, 1) : turbine(0));
       tips = tailLines;
     }
 
@@ -265,6 +295,9 @@ function esConfig(ES) {
       return out;
     }
 
+      var jRef = K.jBase + K.jPerL * vdL;
+      var inertia = spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : jRef;
+      var idleJr = spec.inertia_kgm2 !== undefined ? clamp(inertia / jRef, 0.15, 2) : 1;
     return {
       kind: 'es-config', version: 1,
       id: spec.id || '', label: spec.label || '', layoutKey: key, layout: lay.layout || 'I',
@@ -275,8 +308,8 @@ function esConfig(ES) {
       fire: lay.fire.slice(), bank: lay.bank.slice(),
       idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
       // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)
-      tqCap: boosted && !Array.isArray(tune.induction) && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
-      inertia: spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : K.jBase + K.jPerL * vdL,   // crank+flywheel+clutch at the crank
+      tqCap: boosted && !Array.isArray(tune.induction) && tPub ? Math.max(tRated, pEst * 1000 / (npp * Math.PI / 30)) : 0,
+      inertia: inertia, idleJr: idleJr,   // crank+flywheel+clutch at the crank; idle gain ratio (1 exact when default)
       cam: { sc: sc, durI: durI, durE: durE, ivo: ivo, ivc: ivo + durI, evo: evo, evc: evo + durE, overlap: overlap, vvtI: vvtShift * 4 / 7, vvtE: vvtShift * 3 / 7,
         nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc) * dve * (1 + 0.5 * camDur / 240) },
       ignition: { advance: advance, pops: !!ign.pops },

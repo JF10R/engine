@@ -31,11 +31,16 @@ var EngineView = (function () {
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function mod720(a) { a %= 720; return a < 0 ? a + 720 : a; }
   function mod1080(a) { a %= 1080; return a < 0 ? a + 1080 : a; }
+  // one cycle of the model: 720 for a piston engine, 1080 (eccentric shaft) for a Wankel
+  function modCyc(a, cyc) { return cyc === 1080 ? mod1080(a) : mod720(a); }
   function portOpen(ph, open, close) {
     var d = mod1080(ph - open), dur = close - open;
     if (!(dur > 0) || d >= dur) return 0;
     return Math.sin(Math.PI * d / dur);
   }
+  // Telemetry comes every ~33 ms (host.js, 30 Hz): 0.25 s is about 7 missed samples (estimate) before the anchor counts as stale.
+  var ANCHOR_STALE_S = 0.25;
+  function diffCyc(target, current, cyc) { var d = modCyc(target - current, cyc); return d > cyc / 2 ? d - cyc : d; }
 
   // Valve lift normalized 0..1 over [open, close] on the 720 deg cycle (same curve as src/core/geometry.js).
   function valveLift(ph, open, close) {
@@ -120,9 +125,10 @@ var EngineView = (function () {
     if (isRotary) {
       var cr = cfg.rotary || {}, sr = spec.rotary || {};
       var pKind = cr.ports || sr.ports || 'side-peripheral';
-      var pDef = pKind === 'peripheral' ? { inOpen: 515, inClose: 845, exOpen: 215, exClose: 565 }
-        : pKind === 'side' ? { inOpen: 545, inClose: 845, exOpen: 222, exClose: 535 }
-        : { inOpen: 542, inClose: 842, exOpen: 215, exClose: 552 };
+      // fallback only when cfg.rotary is absent: the same estimates as src/core/config.js
+      var pDef = pKind === 'peripheral' ? { inOpen: 482.5, inClose: 877.5, exOpen: 192.5, exClose: 587.5 }
+        : pKind === 'side' ? { inOpen: 543, inClose: 875, exOpen: 220, exClose: 537 }
+        : { inOpen: 585, inClose: 860, exOpen: 195, exClose: 588 };
       rotary = {
         rotors: cfg.rotors || sr.rotors || n,
         R_mm: (typeof cr.R === 'number' && cr.R > 0) ? cr.R * 1000 : (sr.R_mm || 105),
@@ -180,16 +186,19 @@ var EngineView = (function () {
       boostTarget = u0.boost_kPa || 0;
       if (u0.type === 'turbo') {
         indKind = 'turbo';
-        turboCount = u0.count >= 2 ? 2 : 1;   // the drawing shows at most two
+        turboCount = clamp(Math.round(u0.count || 1), 1, 4);
         bov = u0.bov || 'recirc';
-        arrangement = u0.arrangement || (turboCount === 2 ? 'parallel' : 'single');
+        arrangement = u0.arrangement || (turboCount >= 2 ? 'parallel' : 'single');
       } else if (u0.type === 'supercharger') {
         indKind = 'sc';
         scKind = u0.kind || 'roots';
       }
     } else if (cfg.stub) {
       boostTarget = cfg.boost_kPa || 0;
-      if (cfg.turbos > 0) { indKind = 'turbo'; turboCount = cfg.turbos >= 2 ? 2 : 1; }
+      if (cfg.turbos > 0) {
+        indKind = 'turbo'; turboCount = clamp(Math.round(cfg.turbos), 1, 4);
+        arrangement = cfg.turboArrangement || (turboCount >= 2 ? 'parallel' : 'single');
+      }
       else if (cfg.blower) { indKind = 'sc'; scKind = cfg.blower; }
     }
 
@@ -287,41 +296,101 @@ var EngineView = (function () {
 
   function create() {
     var model = normalize({}, {}, {});
-    var theta = 24;              // integrated crank angle in degrees (0..720)
+    var theta = 24;              // drawn crank angle in degrees (0..720)
     var slowFactor = 1;
-    var turboAng = [0, 0];       // radians
+    var turboAng = [0, 0, 0, 0]; // radians (up to 4 turbos)
     var blowerAng = 0;           // radians
     var flowPhase = 0;           // 0..1 scrolling phase for gas pulses
     var prevThrottle = 0;
     var bovFlash = 0;            // 0..1 blow-off valve vent puff
+    var hasCrankAnchor = false;
+    var lastTelCrank = null;
+    var anchorCrank = 0;
+    var anchorAge = 0;
+    var phaseLocked = false;
+    var lastTelStamp = null;     // audio_t of the last sample seen
+    var snapNext = false;        // set by setConfig: land on the next new sample instead of slewing to it
 
     function setConfig(cfg, spec, layouts) {
       model = normalize(cfg, spec, layouts);
+      // keep the last-seen sample: the old engine's sample still held by the page must not become the snap target
+      snapNext = true;
     }
 
-    function step(dt, tel, reduced) {
+    // lead (s, optional): how long until the newest telemetry sample is heard; missing or non-finite = 0.
+    function step(dt, tel, reduced, lead) {
       var t = tel || {};
       var rpm = (typeof t.rpm === 'number' && isFinite(t.rpm) && t.rpm > 0) ? t.rpm : 0;
       var live = !!(t.running || rpm > 30);
+      var hasCrank = typeof t.crank_deg === 'number' && isFinite(t.crank_deg);
+      var leadS = (typeof lead === 'number' && isFinite(lead)) ? lead : 0;
+      var stamp = (typeof t.audio_t === 'number' && isFinite(t.audio_t)) ? t.audio_t : null;
       if (reduced) {
         slowFactor = 1;
         theta = 24;
         bovFlash = 0;
+        hasCrankAnchor = false;
+        lastTelCrank = null;
+        phaseLocked = false;
         return;
       }
       if (!live) {
         slowFactor = 1;
         bovFlash = Math.max(0, bovFlash - dt * 3);
+        hasCrankAnchor = false;
+        lastTelCrank = null;
+        phaseLocked = false;
         return;
       }
+      var prevSlow = slowFactor;
       slowFactor = slowFactorFor(rpm, slowFactor);
-      // Shaft integration: rpm * 6 deg/s divided by slowFactor (0..1080 for Wankel rotary, 0..720 for 4-stroke piston)
-      var dDeg = (rpm * 6 / slowFactor) * dt;
-      theta = model.isRotary ? mod1080(theta + dDeg) : mod720(theta + dDeg);
+      // one shaft cycle: 0..1080 for a Wankel (eccentric shaft, telemetry crank_deg too), 0..720 for a 4-stroke piston
+      var cyc = model.isRotary ? 1080 : 720;
+      // Update the crank anchor whenever a new 30 Hz sample arrives. The anchor is the angle HEARD at that
+      // frame: the sample minus the crank travel during its lead (latched here; anchorAge then counts on).
+      var justAnchored = false;
+      if (hasCrank) {
+        var rawCrank = modCyc(t.crank_deg, cyc);
+        var isNew = rawCrank !== lastTelCrank || (stamp !== null && stamp !== lastTelStamp);
+        if (!hasCrankAnchor || isNew) {
+          anchorCrank = modCyc(rawCrank - rpm * 6 * leadS, cyc);
+          lastTelCrank = rawCrank;
+          lastTelStamp = stamp;
+          anchorAge = 0;
+          justAnchored = !hasCrankAnchor || snapNext;
+          snapNext = false;
+          hasCrankAnchor = true;
+        } else {
+          anchorAge += dt;
+        }
+      } else {
+        hasCrankAnchor = false;
+        lastTelCrank = null;
+        lastTelStamp = null;
+      }
+
+      // Phase-lock smoothly to crank_deg at <= 1800 rpm (slowFactor === 1); switch seamlessly to slow-motion above 1800 rpm.
+      // No new sample for ANCHOR_STALE_S: free-run on rpm (unlocked) rather than chase an anchor that no longer moves.
+      if (slowFactor === 1 && hasCrank && hasCrankAnchor && anchorAge <= ANCHOR_STALE_S) {
+        if (justAnchored) {
+          theta = anchorCrank;
+        } else {
+          var pred = modCyc(theta + rpm * 6 * dt, cyc);
+          var target = modCyc(anchorCrank + rpm * 6 * anchorAge, cyc);
+          var err = diffCyc(target, pred, cyc);
+          var rate = prevSlow > 1 ? 10 : 14;
+          var k = 1 - Math.exp(-dt * rate);
+          theta = modCyc(pred + err * k, cyc);
+        }
+        phaseLocked = true;
+      } else {
+        theta = modCyc(theta + (rpm * 6 / slowFactor) * dt, cyc);
+        phaseLocked = false;
+      }
 
       // Turbo wheel integration (scaled proportionally to turbo_rpm so blades spin cleanly without strobing)
       var trpm = Array.isArray(t.turbo_rpm) ? t.turbo_rpm : [];
-      for (var i = 0; i < 2; i++) {
+      for (var i = 0; i < 4; i++) {
         var sp = (trpm[i] !== undefined ? trpm[i] : trpm[0]) || 0;
         if (sp <= 0 && model.ind.kind === 'turbo') sp = rpm * 8; // fallback when stub/idle has 0
         var visRadS = clamp(sp / 4200, 0, 34); // smooth visual spin proportional to shaft speed
@@ -453,26 +522,28 @@ var EngineView = (function () {
         var isSideIn = rot.ports === 'side' || rot.ports === 'side-peripheral';
         var isSideEx = rot.ports === 'side';
         // Intake port (upper-left)
-        var inPt = epiPt(1.22 * Math.PI);
-        var exPt = epiPt(1.78 * Math.PI);
+        // the rotor turns clockwise here (apex angle grows with the shaft): a face passes the exhaust port (lower left,
+        // after the power lobe) before the overlap pinch, then the intake port (upper left)
+        var inPt = epiPt(1.78 * Math.PI);
+        var exPt = epiPt(1.22 * Math.PI);
         g.strokeStyle = (live && inGlow > 0.08) ? c.intake : 'rgba(94,176,240,0.45)';
         g.fillStyle = (live && inGlow > 0.08) ? 'rgba(94,176,240,0.55)' : 'rgba(94,176,240,0.16)';
         g.lineWidth = (live && inGlow > 0.08) ? 2.0 : 1.2;
         if (isSideIn) {
-          g.beginPath(); g.ellipse ? g.ellipse(inPt[0] + 6, inPt[1] + 2, 3.6, 2.2, -0.4, 0, TWO_PI) : g.arc(inPt[0] + 6, inPt[1] + 2, 2.8, 0, TWO_PI);
+          g.beginPath(); g.ellipse ? g.ellipse(inPt[0] + 6, inPt[1] - 2, 3.6, 2.2, 0.4, 0, TWO_PI) : g.arc(inPt[0] + 6, inPt[1] - 2, 2.8, 0, TWO_PI);
           g.fill(); g.stroke();
         } else {
-          g.beginPath(); g.moveTo(inPt[0] - 8, inPt[1] - 3); g.lineTo(inPt[0] + 1, inPt[1] + 1); g.stroke();
+          g.beginPath(); g.moveTo(inPt[0] - 8, inPt[1] + 3); g.lineTo(inPt[0] + 1, inPt[1] - 1); g.stroke();
         }
         // Exhaust port (lower-left)
         g.strokeStyle = (live && exGlow > 0.08) ? c.exhaust : 'rgba(255,143,38,0.45)';
         g.fillStyle = (live && exGlow > 0.08) ? 'rgba(255,143,38,0.55)' : 'rgba(255,143,38,0.16)';
         g.lineWidth = (live && exGlow > 0.08) ? 2.0 : 1.2;
         if (isSideEx) {
-          g.beginPath(); g.ellipse ? g.ellipse(exPt[0] + 6, exPt[1] - 2, 3.6, 2.2, 0.4, 0, TWO_PI) : g.arc(exPt[0] + 6, exPt[1] - 2, 2.8, 0, TWO_PI);
+          g.beginPath(); g.ellipse ? g.ellipse(exPt[0] + 6, exPt[1] + 2, 3.6, 2.2, -0.4, 0, TWO_PI) : g.arc(exPt[0] + 6, exPt[1] + 2, 2.8, 0, TWO_PI);
           g.fill(); g.stroke();
         } else {
-          g.beginPath(); g.moveTo(exPt[0] - 8, exPt[1] + 3); g.lineTo(exPt[0] + 1, exPt[1] - 1); g.stroke();
+          g.beginPath(); g.moveTo(exPt[0] - 8, exPt[1] - 3); g.lineTo(exPt[0] + 1, exPt[1] + 1); g.stroke();
         }
         // Dual spark plugs on right pinch (leading & trailing)
         var spCol = maxFlame > 0.25 ? '#fff7dc' : c.steel;
@@ -1109,7 +1180,8 @@ var EngineView = (function () {
       drawExhaustSystem(g, x + 4, exY, w - 8, exH, t, live, c, reduced);
     }
 
-    function drawImpeller(g, cx, cy, r, ang, blades, strokeCol, fillCol) {
+    // thin: the small wheels of the 3- and 4-turbo grid; 1 and 2 turbos keep main's strokes and hub.
+    function drawImpeller(g, cx, cy, r, ang, blades, strokeCol, fillCol, thin) {
       g.save();
       g.translate(cx, cy);
       // Volute housing
@@ -1118,12 +1190,12 @@ var EngineView = (function () {
       g.fillStyle = fillCol;
       g.fill();
       g.strokeStyle = strokeCol;
-      g.lineWidth = 1.5;
+      g.lineWidth = thin && r < 7 ? 1.0 : 1.5;
       g.stroke();
       // Blades
       g.rotate(ang);
       g.strokeStyle = strokeCol;
-      g.lineWidth = 1.2;
+      g.lineWidth = thin && r < 7 ? 0.9 : 1.2;
       for (var i = 0; i < blades; i++) {
         var a = (i / blades) * TWO_PI;
         g.beginPath();
@@ -1133,7 +1205,7 @@ var EngineView = (function () {
       }
       // Hub
       g.beginPath();
-      g.arc(0, 0, Math.max(1.8, r * 0.22), 0, TWO_PI);
+      g.arc(0, 0, Math.max(thin ? 1.3 : 1.8, r * 0.22), 0, TWO_PI);
       g.fillStyle = strokeCol;
       g.fill();
       g.restore();
@@ -1166,8 +1238,8 @@ var EngineView = (function () {
       var midY = y + h * 0.58;
 
       if (ind.kind === 'turbo') {
-        var cnt = ind.turboCount >= 2 ? 2 : 1;
-        var label = cnt === 2 ? tr('ind.biturbo') : tr('ind.turbo');
+        var cnt = clamp(Math.round(ind.turboCount || 1), 1, 4);
+        var label = cnt === 4 ? tr('o.ind.quadturbo') : cnt === 3 ? tr('o.ind.triturbo') : cnt === 2 ? tr('ind.biturbo') : tr('ind.turbo');
         g.fillStyle = c.intake;
         g.font = '600 9px ' + FL;
         g.textAlign = 'left';
@@ -1183,29 +1255,54 @@ var EngineView = (function () {
           g.fillText(Math.round(maxTrpm / 1000) + 'k', x + w, y);
         }
 
-        var r = clamp(Math.min((h - 14) * 0.42, (w - 42) / (cnt === 2 ? 4.8 : 2.8)), 7, 15);
+        // 1 or 2 turbos: main's layout (457109a). 3 in one row, 4 as a 2x2 grid, beside the intercooler strip.
+        var grid = cnt >= 3;
+        var icW = Math.min(24, w * 0.16), icH, icX = x + w - icW - 1, icY;
+        var r, rows = 1, cols = cnt, availW = 0, availH = 0, topY = 0;
+        if (grid) {
+          availW = Math.max(40, w - icW - 6);
+          topY = y + 11;
+          availH = Math.max(22, h - 12);
+          rows = cnt === 4 ? 2 : 1;
+          cols = cnt === 4 ? 2 : cnt;
+          r = clamp(Math.min((availH / rows) * 0.43, (availW / cols) / 3.8), 4.8, 11);
+        } else {
+          r = clamp(Math.min((h - 14) * 0.42, (w - 42) / (cnt === 2 ? 4.8 : 2.8)), 7, 15);
+        }
         var eCol = egtColor(t.egt_K || 300, live, c);
         var hotCol = live ? eCol : c.exhaust;
 
         for (var i = 0; i < cnt; i++) {
-          var cx = cnt === 2 ? (x + w * (i === 0 ? 0.24 : 0.62)) : (x + w * 0.34);
+          var cx, cy;
+          if (grid) {
+            cx = x + availW * ((i % cols + 0.5) / cols);
+            cy = topY + availH * ((Math.floor(i / cols) + 0.5) / rows);
+          } else {
+            cx = cnt === 2 ? (x + w * (i === 0 ? 0.24 : 0.62)) : (x + w * 0.34);
+            cy = midY;
+          }
           var shaftLen = r * 1.15;
           // Shaft linking hot turbine (left) and cold compressor (right)
           g.strokeStyle = c.steel;
-          g.lineWidth = 2;
+          g.lineWidth = grid && r < 7 ? 1.4 : 2;
           g.beginPath();
-          g.moveTo(cx - shaftLen * 0.5, midY);
-          g.lineTo(cx + shaftLen * 0.5, midY);
+          g.moveTo(cx - shaftLen * 0.5, cy);
+          g.lineTo(cx + shaftLen * 0.5, cy);
           g.stroke();
           // Hot turbine wheel (exhaust amber)
-          drawImpeller(g, cx - shaftLen * 0.65, midY, r * 0.88, -turboAng[i], 6, hotCol, 'rgba(255,143,38,0.10)');
+          drawImpeller(g, cx - shaftLen * 0.65, cy, r * 0.88, -turboAng[i], 6, hotCol, 'rgba(255,143,38,0.10)', grid);
           // Cold compressor wheel (intake blue)
-          drawImpeller(g, cx + shaftLen * 0.65, midY, r, turboAng[i], 7, c.intake, boost > 10 ? 'rgba(94,176,240,0.22)' : 'rgba(94,176,240,0.09)');
+          drawImpeller(g, cx + shaftLen * 0.65, cy, r, turboAng[i], 7, c.intake, boost > 10 ? 'rgba(94,176,240,0.22)' : 'rgba(94,176,240,0.09)', grid);
         }
 
         // Intercooler / charge box on right
-        var icW = Math.min(24, w * 0.16), icH = Math.max(14, r * 1.6);
-        var icX = x + w - icW - 1, icY = midY - icH * 0.5;
+        if (grid) {
+          icH = Math.max(14, Math.min(availH * 0.85, r * (rows > 1 ? 2.8 : 1.6)));
+          icY = topY + (availH - icH) * 0.5;
+        } else {
+          icH = Math.max(14, r * 1.6);
+          icY = midY - icH * 0.5;
+        }
         g.fillStyle = boost > 15 ? 'rgba(94,176,240,0.22)' : 'rgba(94,176,240,0.08)';
         g.fillRect(icX, icY, icW, icH);
         g.strokeStyle = c.intake;
@@ -1591,7 +1688,7 @@ var EngineView = (function () {
       step: step,
       draw: draw,
       meta: meta,
-      getState: function () { return { theta: theta, slowFactor: slowFactor, model: model }; }
+      getState: function () { return { theta: theta, slowFactor: slowFactor, phaseLocked: phaseLocked, model: model }; }
     };
   }
 

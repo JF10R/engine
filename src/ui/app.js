@@ -38,11 +38,13 @@
   // Option lists carry a dictionary key (k); optText() gives the text in the current language.
   var INDUCTION_TYPES = [
     { v: 'atmo', k: 'o.ind.atmo' }, { v: 'turbo', k: 'o.ind.turbo' }, { v: 'biturbo', k: 'o.ind.biturbo' },
-    { v: 'triturbo', k: 'o.ind.triturbo' }, { v: 'quadturbo', k: 'o.ind.quadturbo' },
+    { v: 'biturboSeq', k: 'o.ind.biturboSeq' }, { v: 'triturbo', k: 'o.ind.triturbo' },
+    { v: 'quadturbo', k: 'o.ind.quadturbo' }, { v: 'quadturboSeq', k: 'o.ind.quadturboSeq' },
     { v: 'roots', k: 'o.ind.roots' }, { v: 'twinscrew', k: 'o.ind.twinscrew' }, { v: 'centrifugal', k: 'o.ind.centrifugal' }
   ];
   var SC_KINDS = { roots: 1, twinscrew: 1, centrifugal: 1 };
-  var TURBOS = { turbo: 1, biturbo: 2, triturbo: 3, quadturbo: 4 };   // induction type -> turbo count
+  var TURBOS = { turbo: 1, biturbo: 2, biturboSeq: 2, triturbo: 3, quadturbo: 4, quadturboSeq: 4 };   // induction type -> turbo count
+  var SEQ_TURBOS = { biturboSeq: 1, quadturboSeq: 1 };
   var HEADERS = [{ v: 'log', k: 'o.hdr.log' }, { v: 'equal', k: 'o.hdr.equal' }, { v: 'unequal', k: 'o.hdr.unequal' }, { v: 'tri-y', k: 'o.hdr.tri-y' }];
   var CROSSOVERS = [{ v: 'none', k: 'o.cross.none' }, { v: 'h', k: 'o.cross.h' }, { v: 'x', k: 'o.cross.x' }];
   var EXLAYOUTS = [{ v: 'single', k: 'o.exl.single' }, { v: 'dual', k: 'o.exl.dual' }];
@@ -71,14 +73,22 @@
   }
   function initInd() {
     var s = spec.induction && spec.induction[0];
-    ind = { type: 'atmo', boost: 80, size: 0.5, bov: 'recirc', touched: false };
+    ind = { type: 'atmo', boost: 80, size: 0.5, bov: 'recirc', stage_rpm: null, touched: false };
     if (!s) return;
-    if (s.type === 'turbo') { ind.type = s.count === 2 ? 'biturbo' : s.count === 3 ? 'triturbo' : s.count === 4 ? 'quadturbo' : 'turbo'; ind.boost = nz(s.boost_kPa, 80); ind.size = nz(s.size, 0.5); ind.bov = s.bov || 'recirc'; }
-    else { ind.type = s.kind || 'roots'; ind.boost = nz(s.boost_kPa, 60); }
+    if (s.type === 'turbo') {
+      var isSeq = s.arrangement === 'sequential';
+      ind.type = s.count === 2 ? (isSeq ? 'biturboSeq' : 'biturbo') : s.count === 3 ? 'triturbo' : s.count === 4 ? (isSeq ? 'quadturboSeq' : 'quadturbo') : 'turbo';
+      ind.boost = nz(s.boost_kPa, 80); ind.size = nz(s.size, 0.5); ind.bov = s.bov || 'recirc';
+      ind.stage_rpm = typeof s.stage_rpm === 'number' && isFinite(s.stage_rpm) ? s.stage_rpm : null;
+    } else { ind.type = s.kind || 'roots'; ind.boost = nz(s.boost_kPa, 60); }
   }
   function buildInduction() {
     if (ind.type === 'atmo') return [];
-    if (TURBOS[ind.type]) return [{ type: 'turbo', count: TURBOS[ind.type], boost_kPa: ind.boost, size: ind.size, bov: ind.bov }];
+    if (TURBOS[ind.type]) {
+      var u = { type: 'turbo', count: TURBOS[ind.type], arrangement: SEQ_TURBOS[ind.type] ? 'sequential' : (TURBOS[ind.type] >= 2 ? 'parallel' : 'single'), boost_kPa: ind.boost, size: ind.size, bov: ind.bov };
+      if (SEQ_TURBOS[ind.type] && ind.stage_rpm > 0) u.stage_rpm = ind.stage_rpm;
+      return [u];
+    }
     return [{ type: 'supercharger', kind: ind.type, boost_kPa: ind.boost }];
   }
   function effRedline() { return nz(tune.redline, spec.redline); }
@@ -98,8 +108,13 @@
   var coreFlag = null, audioPath = '';
   function renderFlag() { if (coreFlag) $('stub-flag').textContent = tr(coreFlag); }
   function renderAudioPath() { $('audio-path-val').textContent = audioPath ? I18N.host(audioPath) : tr('audioIdle'); }
-  function clearErrors() { for (var i = 0; i < fields.length; i++) fields[i].err.textContent = ''; setStatus(''); }
-  function showError(d, msg) { if (d) d.err.textContent = msg; else setStatus(msg); }
+  function formatConfigError(msg) {
+    var m = /(\d+) turbos need each bank to split into equal groups \((\d+) cylinders( on two banks)?\)/.exec(msg);
+    if (m) return tr(m[3] ? 'err.turboSplitBanks' : 'err.turboSplit', { t: m[1], c: m[2] });
+    return msg;
+  }
+  function clearErrors() { for (var i = 0; i < fields.length; i++) { fields[i].rawErr = ''; fields[i].err.textContent = ''; } setStatus(''); }
+  function showError(d, msg) { var txt = formatConfigError(msg); if (d) { d.rawErr = msg; d.err.textContent = txt; } else setStatus(txt); }
 
   // ---------- config rebuild ----------
   var rebuildTimer = 0;
@@ -163,7 +178,7 @@
     if (!l.length) return tr('ind.atmo');
     return l.map(function (s) {
       var ARR = { single: 'ind.single', 'twin-scroll': 'ind.twinscroll', parallel: 'ind.parallel', sequential: 'ind.sequential' };
-      var p = s.type === 'turbo' ? (s.count === 3 ? tr('ind.triturbo') : s.count === 4 ? tr('ind.quadturbo') : ARR[s.arrangement] ? tr(ARR[s.arrangement]) : (s.count === 2 ? tr('ind.biturbo') : tr('ind.turbo')))
+      var p = s.type === 'turbo' ? (s.count === 3 ? tr('ind.triturbo') : s.count === 4 ? tr(s.arrangement === 'sequential' ? 'ind.quadSequential' : 'ind.quadturbo') : ARR[s.arrangement] ? tr(ARR[s.arrangement]) : (s.count === 2 ? tr('ind.biturbo') : tr('ind.turbo')))
         : tr('ind.sc', { k: SC_KINDS[s.kind] ? tr('ind.kind.' + s.kind) : (s.kind || '') }).replace(/^ /, '');
       return p + (s.boost_kPa ? ', ' + fmt(s.boost_kPa) + ' kPa' : '');
     }).join(' + ');
@@ -197,7 +212,7 @@
     sheetRow(dl, tr('sheet.fuel'), (spec.fuel === 'diesel' ? tr('fuel.diesel') : tr('fuel.gasoline')) + (spec.injection ? tr('sheet.injection', { x: INJ[spec.injection] ? tr('inj.' + spec.injection) : spec.injection }) : ''), ['fuel', 'injection']);
     var ddPow = sheetRow(dl, tr('sheet.power'), tr('sheet.powerVal', { kw: fmt(r.power_kW), hp: fmt(r.power_kW * 1.35962), rpm: fmt(r.power_rpm) }), ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
     if (tr('sheet.powerTip')) ddPow.setAttribute('title', tr('sheet.powerTip'));
-    sheetRow(dl, tr('sheet.torque'), tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }), ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
+    sheetRow(dl, tr('sheet.torque'), r.torque_Nm > 0 ? tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }) : '—', ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
     sheetRow(dl, tr('sheet.redline'), tr('sheet.rpmVal', { v: fmt(spec.redline) }), ['redline']);
     sheetRow(dl, tr('sheet.idle'), tr('sheet.rpmVal', { v: fmt(spec.idle) }), ['idle']);
     var ul = $('sources'); ul.textContent = '';
@@ -211,7 +226,7 @@
   // ---------- vehicle ----------
   var GENERIC_VEHICLE = { mass_kg: 1500, drive: 'fwd', gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 }, grip: 'street' };
   var DRIVES = [{ v: 'fwd', k: 'o.drive.fwd' }, { v: 'rwd', k: 'o.drive.rwd' }, { v: 'awd', k: 'o.drive.awd' }];
-  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }];
+  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }, { v: 'sequential', k: 'o.box.sequential' }];
   var GRIPS = [{ v: 'street', k: 'o.grip.street' }, { v: 'sport', k: 'o.grip.sport' }, { v: 'track', k: 'o.grip.track' }];
   function nameOf(list, v) { var r = list.filter(function (o) { return o.v === v; })[0]; return r ? optText(r) : String(v); }
   function baseVehicle() { return spec.vehicle || GENERIC_VEHICLE; }
@@ -448,6 +463,7 @@
       if (d.hintEl) d.hintEl.textContent = tr(d.hint);
       if (typeof d.options === 'function') { var cur = d.input.value; fillOptions(d); d.input.value = cur; }
       showOut(d);
+      if (d.rawErr) d.err.textContent = formatConfigError(d.rawErr);
     }
     var note = $('ind-note'); if (note) note.textContent = tr('f.indNote');
   }
@@ -605,7 +621,7 @@
       var v = parseFloat(e.target.value);
       controls.holdRpm = v; showHold(); sendControls({ holdRpm: v });
     });
-    $('pedal-hold').addEventListener('input', function (e) { $('pedal-hold-out').textContent = fmt(parseFloat(e.target.value)) + '\u202f%'; });
+    $('pedal-hold').addEventListener('input', function (e) { setPedalHold(e.target.value); });
     syncBenchVisibility();
   }
   var brakePtr = false, brakeKey = false, brk = 0, brkSent = 0, autoHold = false;
@@ -649,21 +665,28 @@
   }
 
   // ---------- pedal ----------
-  var gasPtr = false, gasKey = false, ped = 0, lastSent = 0, lastSendAt = 0;
-  function releaseGas() { gasPtr = false; gasKey = false; brakePtr = false; brakeKey = false; }
+  var gasPtr = false, gasKey = 0, ped = 0, lastSent = 0, lastSendAt = 0;
+  // slider move and digit key: one path
+  function setPedalHold(v) { $('pedal-hold').value = String(v); $('pedal-hold-out').textContent = fmt(parseFloat(v)) + '\u202f%'; }
+  function releaseGas() { gasPtr = false; gasKey = 0; brakePtr = false; brakeKey = false; }
   function buildPedal() {
     var g = $('gas');
     g.addEventListener('pointerdown', function (e) { gasPtr = true; try { g.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { g.addEventListener(n, function () { gasPtr = false; }); });
     g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    function typing(t) { return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable === true); }
     function textual(t) { return t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|search|number|email|url)$/.test(t.type))); }
     document.addEventListener('keydown', function (e) {
       if (textual(e.target)) return;
       // Picker shortcuts: "/" (e.key, so AZERTY layouts work) or Ctrl+K; only these two keys are taken.
       if ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); openPicker(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space') { gasKey = true; e.preventDefault(); }
+      if (e.code === 'Space') { gasKey = e.shiftKey ? 0.3 : 1; e.preventDefault(); }
       else if (e.repeat) return;
+      else if (/^[0-9]$/.test(e.key) || (!e.shiftKey && /^(?:Digit|Numpad)([0-9])$/.test(e.code || ''))) {
+        var dm = /^[0-9]$/.test(e.key) ? e.key : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)[1];
+        if (!typing(e.target)) setPedalHold(parseInt(dm, 10) * 10);   // never while a field has the focus (search box: "911")
+      }
       else if (e.key === 'b' || e.key === 'B') { if (prevVariant !== curVariant) setVariant(prevVariant); }
       else if (controls.loadMode === 'drive') {
         var k = e.key.toLowerCase();
@@ -673,7 +696,7 @@
         else if (k === 'r') doRunReset();
       }
     });
-    document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = false; if (!textual(e.target)) e.preventDefault(); } });
+    document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = 0; if (!textual(e.target)) e.preventDefault(); } });
     window.addEventListener('blur', releaseGas);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
@@ -685,9 +708,9 @@
       }
     });
   }
-  function gasTarget() { return Math.max(gasPtr || gasKey ? 1 : 0, parseFloat($('pedal-hold').value) / 100); }
+  function gasTarget() { return Math.max(gasPtr ? 1 : gasKey, parseFloat($('pedal-hold').value) / 100); }
   function pedalStep(dt, now) {
-    var held = gasPtr || gasKey, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
+    var held = gasPtr || gasKey > 0, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
     ped = target > ped ? Math.min(target, ped + dt * 6) : Math.max(target, ped - dt * 8);
     // Auto-hold: at rest in drive mode with no throttle the page holds the brake, so nothing creeps and the next press is a standing start.
     // It lets go in the message that carries the pedal past the clock's 0.2 threshold: earlier, a car that creeps leaves rest before the clock starts.
@@ -841,7 +864,7 @@
     }
     // animated engine view (page-side only; static on prefers-reduced-motion; paused when document.hidden)
     if (engineView) {
-      engineView.step(dt, t, REDUCED);
+      engineView.step(dt, t, REDUCED, host.audioLead(t.audio_t));   // lead read this frame: the view draws the angle heard now
       var vm = engineView.meta(t, REDUCED);
       var vmEl = $('view-meta');
       if (vmEl) {
@@ -894,7 +917,38 @@
     relabelCells(); showHold();
     txtCache = {}; dirty = true; lastKey.spec = null; lastKey.view = null;
   }
+  // ---------- responsive DOM order (Tab order matches visual order on both wide and narrow screens) ----------
+  // exact complement of the CSS (min-width: 1080px), so a fractional width such as 1079.5 px is narrow
+  var NARROW_MQ = window.matchMedia ? window.matchMedia('not all and (min-width: 1080px)') : null;
+  var layoutNarrow = null;
+  function syncResponsiveOrder(narrow) {
+    var isNarrow = typeof narrow === 'boolean' ? narrow : !!(NARROW_MQ && NARROW_MQ.matches);
+    if (isNarrow === layoutNarrow) return;
+    if (layoutNarrow === null && !isNarrow) { layoutNarrow = false; return; }
+    layoutNarrow = isNarrow;
+    var main = $('main'), colEngine = $('col-engine'), colBench = $('bench');
+    var times = $('times-panel'), readouts = $('readouts'), engineName = $('engine-name');
+    if (!main || !colEngine || !colBench || !main.insertBefore) return;
+    var active = document.activeElement;
+    if (isNarrow) {
+      main.insertBefore(colBench, colEngine);
+      if (times && readouts && readouts.parentNode === colBench) colBench.insertBefore(times, readouts);
+    } else {
+      main.insertBefore(colEngine, colBench);
+      if (times && engineName && engineName.parentNode === colEngine) colEngine.insertBefore(times, engineName);
+    }
+    if (active && active !== document.body && document.activeElement !== active && typeof active.focus === 'function') {
+      try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+    }
+    dirty = true; lastKey.spec = null; lastKey.view = null;
+  }
+
   function init() {
+    syncResponsiveOrder();
+    if (NARROW_MQ) {
+      if (NARROW_MQ.addEventListener) NARROW_MQ.addEventListener('change', function (e) { syncResponsiveOrder(!!e.matches); });
+      else if (NARROW_MQ.addListener) NARROW_MQ.addListener(function (e) { syncResponsiveOrder(!!e.matches); });
+    }
     I18N.apply(); syncLangButtons(); renderAudioPath(); setStartButton(startState);
     ['en', 'fr'].forEach(function (l) { $('lang-' + l).addEventListener('click', function () { I18N.setLang(l); }); });
     I18N.onChange(onLanguage);

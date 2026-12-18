@@ -258,7 +258,8 @@ test('4c. redline: the limiter holds the engine at the tuned limit', () => {
 test('5. real time: cost per sample', () => {
   const cases = [
     { spec: V8, rpm: 4000, pedal: 0.7, limit: 8 },
-    { spec: B.specById('bugatti-veyron-w16'), rpm: 5500, pedal: 0.9, limit: 14 }
+    { spec: B.specById('bugatti-veyron-w16'), rpm: 5500, pedal: 0.9, limit: 14 },
+    { spec: require('../core/parked.js').load('rotary').byId('mazda-787b-r26b'), rpm: 9000, pedal: 0.9, limit: 14 }   // parked 787B, 12 rotary chambers: the Veyron's bound
   ];
   for (const { spec, rpm, pedal, limit } of cases) {
     const b = B.open(spec, {}); b.run(1, { pedal, loadMode: 'hold', holdRpm: rpm });

@@ -15,9 +15,10 @@ const cases = [
   { spec: F.I4, rpm: 4000, pedal: 0.7 },
   { spec: F.V8, rpm: 4000, pedal: 0.7 },
   { spec: byId('bugatti-veyron-w16'), rpm: 5500, pedal: 0.9 },
+  { spec: byId('bugatti-chiron-w16'), rpm: 5500, pedal: 0.9 },
   { spec: byId('lamborghini-aventador-l539'), rpm: 7000, pedal: 0.9 },
   { spec: byId('kawasaki-ninja-h2'), rpm: 14000, pedal: 0.9 },
-  { spec: byId('mazda-787b-r26b'), rpm: 9000, pedal: 0.9 }
+  { spec: require('../parked.js').load('rotary').byId('mazda-787b-r26b'), rpm: 9000, pedal: 0.9 }   // parked (data/parked/rotary.js)
 ];
 for (const { spec, rpm, pedal } of cases) {
   const { sim } = T.run(spec, {}, { loadMode: 'hold', holdRpm: rpm, pedal }, 0, { rpm });

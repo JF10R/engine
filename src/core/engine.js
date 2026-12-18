@@ -194,6 +194,20 @@ function esEngine(ES) {
         } else if (e.t === 'turbine') {
           // §11: turbine (+ wastegate) as one orifice in the line, area driven by the induction part every sample
           cur = toEnd(cur, t); cur = { kind: 'orf', turbine: e.unit, key: t, end: cur.end, cda: e.cda, dia: cur.dia, k: K.kAfterCat }; turbDone = true;
+        } else if (e.t === 'seqTurbine') {
+          // §11: two-stage sequential pair: collector splits into two short parallel stubs (primary + secondary turbine
+          // orifices) then rejoins into the rear line; secondary orifice starts shut (cda = 0) and opens smoothly above stage_rpm
+          cur = toEnd(cur, t);
+          var dSub = cur.dia * 0.7071067811865475;   // 1/sqrt(2): the two stubs together keep the collector's area
+          var upP = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kCollector, key: keyOf(t + ':upP', { len: K.shortPipe, dia: dSub }) });
+          var upS = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kCollector, key: keyOf(t + ':upS', { len: K.shortPipe, dia: dSub }) });
+          B.junction([cur.end, B.A(upP), B.A(upS)]);
+          var dnP = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kAfterCat, key: keyOf(t + ':dnP', { len: K.shortPipe, dia: dSub }) });
+          var dnS = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kAfterCat, key: keyOf(t + ':dnS', { len: K.shortPipe, dia: dSub }) });
+          turbOrf[e.primary] = B.orifice({ end: B.B(upP) }, { end: B.A(dnP) }, { cda: e.cdaP, key: t + ':p' });
+          turbOrf[e.secondary] = B.orifice({ end: B.B(upS) }, { end: B.A(dnS) }, { cda: e.cdaS, key: t + ':s' });
+          cur = { kind: 'multi', ends: [B.B(dnP), B.B(dnS)], dia: cur.dia, k: K.kAfterCat };
+          turbDone = true;
         }
         if (cur === null) break;
       }
@@ -212,6 +226,12 @@ function esEngine(ES) {
     if ((m === 'x' || m === 'h') && ends.length !== 2) m = 'y';
     if (m === 'none') {
       for (g = 0; g < ends.length; g++) if (ends[g]) chain(E.tail, ends[g], 'ex:t' + g);
+    } else if (m === 'pair') {
+      // 4 parallel turbo groups (bank 0: 0 & 2, bank 1: 1 & 3) merge by bank right after their turbines into 2 rear lines
+      for (g = 0; g < 2; g++) {
+        var pe = [toEnd(ends[g], 'ex:p' + g + 'a').end, toEnd(ends[g + 2], 'ex:p' + g + 'b').end];
+        chain(E.tail, { kind: 'multi', ends: pe, dia: E.hPipe.dia, k: K.kAfterCat }, 'ex:t' + g);
+      }
     } else if (m === 'y') {
       var es = [];
       for (g = 0; g < ends.length; g++) es.push(toEnd(ends[g], 'ex:y' + g).end);
@@ -238,14 +258,32 @@ function esEngine(ES) {
     S.ind = null; S.tauB = 0;
     if (!cfg.boosted) return;
     var IK = ES.IK, ind = ES.createInduction({ units: cfg.induction }, seed, fs), u0 = cfg.induction[0];
-    S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.richMap = K.P0 / 1000 + IK.richKPa;
+    S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.tqEst = 0; S.tqK = IK.tqEff0; S.richMap = K.P0 / 1000 + IK.richKPa;
+    S.isSeq = u0.type === 'turbo' && u0.arrangement === 'sequential';
+    S.stageLo = S.isSeq ? u0.stageLo : 0; S.stageHi = S.isSeq ? u0.stageHi : 0;
+    S.stageU = S.isSeq ? ES.smoothstep(S.stageLo, S.stageHi, rpm0) : 1;
+    S.aStage = 1 - Math.exp(-1 / (IK.stageTau * fs));
+    if (cfg.tqCap > 0 && u0.boost_kPa > 0) {
+      var bmepCap = 4 * Math.PI * cfg.tqCap / cfg.vdTotal, bmepRef = cfg.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef;
+      // no IK.prFactor (the target has it): the feed-forward aims under the cap and the trim lifts it; with the factor
+      // full-throttle pulls overshot more (seed 1: Hellcat 944 -> 973 N.m, WRX 370 -> 390; docs/PHYSIQUE.md §11.1)
+      var ff = (K.P0 * (bmepCap / bmepRef) - K.P0) / (u0.boost_kPa * 1000);
+      S.tqFF0 = ff < IK.tqFFMin ? IK.tqFFMin : ff > 1 ? 1 : ff;
+    } else S.tqFF0 = 1;
     S.pinF = K.P0; S.mPrev = 0; S.bovU = 0; S.bpU = 1; S.tOutF = K.T0; S.Tchg = K.T0;
     S.aPin = ES.onePoleA(IK.pinHz, fs); S.aBov = 1 / (IK.bovTau * fs); S.aBp = 1 / (IK.bpTau * fs); S.aTout = 1 / (IK.tOutTau * fs);
     if (!warm || ind.turbos === 0) return;
     // turbos at 1.1 x the equilibrium speed of the target at this engine speed, wastegate balanced there (§11)
     var PR = 1 + u0.boost_kPa * 1000 / K.P0, Tout = K.T0 * (1 + (Math.pow(PR, IK.expC) - 1) / IK.etaC), Tic = K.T0 + IK.icK * (Tout - K.T0);
-    var mAir = (K.P0 * PR) / (K.R * Tic) * cfg.vdTotal * rpm0 / 120 * IK.fillNom / ind.turbos, Tgas = K.T0 + (S.Tport - K.T0) * K.kCollector;
-    for (var k = 0; k < ind.turbos; k++) { var cda = ind.warm(k, PR, mAir, Tgas); if (S.turbOrf[k] >= 0) S.N.oCda[S.turbOrf[k]] = cda; }
+    var nAct = S.isSeq ? (ind.turbos >> 1) * (1 + S.stageU) : ind.turbos;
+    var mAir = (K.P0 * PR) / (K.R * Tic) * cfg.vdTotal * rpm0 / 120 * IK.fillNom / nAct, Tgas = K.T0 + (S.Tport - K.T0) * K.kCollector;
+    for (var k = 0; k < ind.turbos; k++) {
+      var cda;
+      // 0.05: estimate, below it a secondary starts shut (flap closed)
+      if (S.isSeq && ind.isSecondary(k)) cda = S.stageU > 0.05 ? ind.warm(k, PR, mAir, Tgas) * S.stageU : 0;
+      else cda = ind.warm(k, PR, mAir, Tgas);
+      if (S.turbOrf[k] >= 0) S.N.oCda[S.turbOrf[k]] = cda;
+    }
     S.tOutF = Tout; S.Tchg = Tic; ES.netSetTemps(S.N, K.T0, S.Tport, true, Tic);
   }
 
@@ -291,20 +329,21 @@ function esEngine(ES) {
         S.cPort[3 * ri + fk] = ri;
       }
       S.portMe = new Float64Array(n); S.portMi = new Float64Array(n);
+      S.rMe = new Float64Array(nCh); S.rMi = new Float64Array(nCh);   // last port flow of each face (shared-port coupling, sim.js)
     } else {
       for (i = 0; i < n; i++) { S.fire[i] = cfg.fire[i]; S.cPort[i] = i; }
     }
     S.cm = f64(); S.cT = f64(); S.cmb = f64(); S.cV = f64(); S.cP = f64(); S.cPhi = f64(); S.cH = f64();
-    S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
+    S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.tpB = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
     S.cQ1 = f64(); S.cA1 = f64(); S.cD1 = f64(); S.cX1 = f64(); S.cQ2 = f64(); S.cA2 = f64(); S.cD2 = f64(); S.cX2 = f64();
     S.cFb0 = f64(); S.cOn = new Int32Array(nCh); S.cIvc = new Int32Array(nCh); S.cVe = f64(); S.cXr = f64();
     S.theta = 0; S.omega = rpm0 * Math.PI / 30;
-    var tabN = S.tab.N || ES.TAB_N, ic0 = isRot ? cfg.rotary.ic : cfg.cam.ivc;
+    var tabN = S.tab.N || ES.TAB_N;
     for (i = 0; i < nCh; i++) {
       var ph = -S.fire[i]; ph -= cyc * Math.floor(ph / cyc);
       var V = S.tab.V[Math.round(ph * 4) % tabN];
-      S.cPhi[i] = ph; S.cIvc[i] = ph >= ic0 ? 1 : 0; S.cV[i] = V; S.cT[i] = K.T0; S.cm[i] = initP * V / (K.R * K.T0); S.cmb[i] = 0.05 * S.cm[i];
-      S.cP[i] = initP; S.tpN[i] = 0; S.tpD[i] = 0;
+      S.cPhi[i] = ph; S.cV[i] = V; S.cT[i] = K.T0; S.cm[i] = initP * V / (K.R * K.T0); S.cmb[i] = 0.05 * S.cm[i];
+      S.cP[i] = initP; S.tpN[i] = 0; S.tpD[i] = 0; S.tpB[i] = 0;
     }
     // chunk stems
     S.stTip = new Float64Array(Math.max(1, S.nTips) * CH); S.stIn = new Float64Array(CH); S.stMech = new Float64Array(CH);
@@ -315,10 +354,21 @@ function esEngine(ES) {
     S.jetHp = new Float64Array(N.nop); S.jetLp = new Float64Array(N.nop); S.jetLp2 = new Float64Array(N.nop); S.jetX = new Float64Array(N.nop);
     // controller and crank state (carried by reconfigure)
     S.rpmF = rpm0; S.mapF = (S.plenum >= 0 ? initP : K.P0) / 1000; S.pedalS = 0;
-    // idle throttle guess: choked flow that feeds the displacement at 28 kPa (45 kPa for Wankel rotary), VE 0.75
+    var wIvc0 = cfg.vvt ? Math.max(0, Math.min(1, (S.mapF - 45) / 40)) : 1;
+    var ivc0 = cfg.cam.ivc + (cfg.vvt ? cfg.cam.vvtI * (1 - wIvc0) : 0);
+    for (i = 0; i < n; i++) S.cIvc[i] = S.cPhi[i] >= ivc0 ? 1 : 0;
+    if (isRot) for (i = 0; i < nCh; i++) S.cIvc[i] = S.cPhi[i] >= cfg.rotary.ic ? 1 : 0;   // rotary: latch on intake port closing, all 3 faces
+    // idle throttle guess: choked flow that feeds the displacement at map0 (28 kPa, raised for high-overlap non-boosted/low-idle plenums), VE 0.75
+    // rotary: its cfg.cam is a placeholder (no valves), so no overlap term; map0 40 kPa is an estimate (start point the idle loop corrects)
+    var ovlIdle = isRot ? 0 : cfg.vvt ? Math.max(0, cfg.cam.overlap - cfg.cam.vvtI - cfg.cam.vvtE) : Math.max(0, cfg.cam.overlap);
+    var map0 = isRot ? 40 : K.idleMapI0 + (S.plenum >= 0 && ovlIdle > K.idleOvlStart && (!cfg.boosted || cfg.idle < K.idleFloorIdleMax) ? Math.min(K.idleMapAddMax, K.idleMapPerOvl * (ovlIdle - K.idleOvlStart)) : 0);
+    S.mapFloor = S.plenum >= 0 && ovlIdle > K.idleOvlFloor && cfg.idle < K.idleFloorIdleMax ? Math.min(K.idleFloorMax, K.idleFloorBase + K.idleFloorPerOvl * (ovlIdle - K.idleOvlFloor)) : 12;
+    // speed -> MAP gain at a constant loop rate: 1 / (torque per kPa over crank inertia), against the engine the gains were set
+    // on (idleRefVd, default inertia, 10° overlap). Torque per kPa: ∝ Vd (sim.js ffMap), steeper with overlap (residual dilution)
+    // and x idle/idleRefRpm: the loop delay (one cycle, and the manifold filling time) scales as 1/idle
+    S.kpN = (K.idleRefVd / (K.jBase + K.jPerL * K.idleRefVd)) / (cfg.vdTotal * 1000 / cfg.inertia) / (1 + (S.mapFloor > 12 ? 0 : K.idleKpOvl * Math.max(0, ovlIdle - K.vvtOvl))) * cfg.idle / K.idleRefRpm;
     var thrA = 0, ti; for (ti = 0; ti < S.thrFull.length; ti++) thrA += S.thrFull[ti];
-    var mapI0 = isRot ? 40 : K.idleMapI0;
-    var uIdle = (mapI0 * 1000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
+    var uIdle = (map0 * 1000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
     // idle bounds are fractions of one stock throttle body; no plenum (ITB, individual): rescaled to the summed throttle area
     // counted at the throttle-body law (thrRef), then to the real full area, so the runner law (§9) leaves idle air unchanged
     var sc = S.plenum >= 0 ? 1 : K.curtainMax * Math.PI * cfg.intake.thDia * cfg.intake.thDia / 4 / S.thrRef;
@@ -326,7 +376,7 @@ function esEngine(ES) {
     S.uRef = S.plenum >= 0 ? 1 : S.thrRef / thrA;   // sim.js transfer rescales the carried fractions by it
     if (S.plenum < 0) { S.uMin *= S.uRef; S.uMax *= S.uRef; }
     uIdle = Math.min(S.uMax, Math.max(S.uMin, uIdle));
-    S.lnU = Math.log(uIdle); S.lnD = S.lnU; S.idleU = uIdle; S.mapI = mapI0; S.govI = 0.2; S.gov = 0.2; S.holdI = 0; S.limiter = false; S.decelCut = false; S.cutArmed = true; S.pops = false;
+    S.lnU = Math.log(uIdle); S.lnD = S.lnU; S.idleU = uIdle; S.mapI = map0; S.govI = 0.2; S.gov = 0.2; S.holdI = 0; S.limiter = false; S.decelCut = false; S.cutArmed = true; S.pops = false;
     S.running = true; S.stalled = false; S.starterT = 0; S.engineOnPrev = true;
     S.Tport = K.tPortStart; S.gN = 0; S.gD = 0; S.slow = 0; S.wallCnt = 0;
     // fuelFrac 0.5: diesel start fuel, the cylinders fired at open must carry a stall-speed converter load
