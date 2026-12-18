@@ -162,10 +162,10 @@ var I18N = (function () {
     'run.rollLast': ' · dernier départ lancé à {v} km/h',
     'run.roll': ' · départ lancé à {v} km/h',
     'gas': 'Gaz',
-    'gas.hint': 'maintenir, ou barre d\'espace',
+    'gas.hint': 'maintenir ou Espace (100 %) · Maj+Espace (30 %)',
     'brake': 'Frein',
     'brake.hint': 'maintenir',
-    'pedal.hold': 'Pédale tenue',
+    'pedal.hold': 'Pédale tenue (0–9)',
     'drive.shifting': 'Boîte',
     'drive.down': 'Rétrograder',
     'drive.up': 'Monter',
@@ -289,7 +289,6 @@ var I18N = (function () {
     'o.box.manual': 'Manuelle',
     'o.box.auto': 'Automatique',
     'o.box.dct': 'Double embrayage',
-    'o.box.sequential': 'Séquentielle',
     'o.grip.street': 'Route',
     'o.grip.sport': 'Sport',
     'o.grip.track': 'Piste'
@@ -453,10 +452,10 @@ var I18N = (function () {
     'run.rollLast': ' · last start was a rolling start at {v} km/h',
     'run.roll': ' · rolling start at {v} km/h',
     'gas': 'Throttle',
-    'gas.hint': 'hold, or space bar',
+    'gas.hint': 'hold or Space (100%) · Shift+Space (30%)',
     'brake': 'Brake',
     'brake.hint': 'hold',
-    'pedal.hold': 'Pedal hold',
+    'pedal.hold': 'Pedal hold (0–9)',
     'drive.shifting': 'Shift mode',
     'drive.down': 'Downshift',
     'drive.up': 'Upshift',
@@ -580,7 +579,6 @@ var I18N = (function () {
     'o.box.manual': 'Manual',
     'o.box.auto': 'Automatic',
     'o.box.dct': 'Dual-clutch',
-    'o.box.sequential': 'Sequential',
     'o.grip.street': 'Street',
     'o.grip.sport': 'Sport',
     'o.grip.track': 'Track'
@@ -591,13 +589,13 @@ var I18N = (function () {
   // Units: semantic name -> text per language. Anything else (kPa, mm, km/h, °) is the same in both.
   var UNITS = { fr: { rpm: 'tr/min', hp: 'ch', krpm: 'k tr/min' }, en: { rpm: 'rpm', hp: 'hp', krpm: 'k rpm' } };
 
-  // Known French strings from src/audio/host.js, shown in English when lang === 'en'.
+  // Known English strings from src/audio/host.js, shown in French when lang === 'fr'.
   var HOST = {
-    'Fil principal (tampons programmés)': 'Main thread (scheduled buffers)',
-    'Web Audio indisponible dans ce navigateur.': 'Web Audio is not available in this browser.',
-    'Le moteur audio (worklet) s’est arrêté.': 'The audio engine (worklet) has stopped.',
-    'Aucune configuration moteur.': 'No engine configuration.',
-    'AudioWorklet indisponible': 'AudioWorklet is not available'
+    'Main thread (scheduled buffers)': 'Fil principal (tampons programmés)',
+    'Web Audio is not available in this browser.': 'Web Audio indisponible dans ce navigateur.',
+    'The audio engine (worklet) has stopped.': 'Le moteur audio (worklet) s’est arrêté.',
+    'No engine configuration.': 'Aucune configuration moteur.',
+    'AudioWorklet is not available': 'AudioWorklet indisponible'
   };
 
   var lang = 'en', listeners = [];
@@ -626,7 +624,7 @@ var I18N = (function () {
     if (typeof o === 'string') return o;
     return lang === 'en' ? (o.labelEn || o.label || '') : (o.label || o.labelEn || '');
   }
-  function host(m) { return lang === 'fr' ? m : (HOST[m] || String(m).replace(/ : délai dépassé$/, ': timed out')); }
+  function host(m) { return lang === 'en' ? m : (HOST[m] || String(m).replace(/: timed out$/, ' : délai dépassé')); }
 
   function apply(root) {
     var doc = typeof document !== 'undefined' ? document : null;
