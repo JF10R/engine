@@ -881,7 +881,8 @@
     txtCache = {}; dirty = true; lastKey.spec = null; lastKey.view = null;
   }
   // ---------- responsive DOM order (Tab order matches visual order on both wide and narrow screens) ----------
-  var NARROW_MQ = window.matchMedia ? window.matchMedia('(max-width: 1079px)') : null;
+  // exact complement of the CSS (min-width: 1080px), so a fractional width such as 1079.5 px is narrow
+  var NARROW_MQ = window.matchMedia ? window.matchMedia('not all and (min-width: 1080px)') : null;
   var layoutNarrow = null;
   function syncResponsiveOrder(narrow) {
     var isNarrow = typeof narrow === 'boolean' ? narrow : !!(NARROW_MQ && NARROW_MQ.matches);

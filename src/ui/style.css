@@ -208,9 +208,12 @@ details > .body { padding: 8px 0 6px; }
 .pedal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
 .pedal > .gas { flex: 0 1 200px; min-width: 0; }
 .pedal-hold { flex: 1 1 220px; min-width: 0; }
-@container bench (max-width: 620px) {
-  .pedal { gap: 8px 10px; }
-  .pedal > .gas { flex: 1 1 calc(50% - 5px); }
+/* below 1080 px only: the three-column bench keeps main's 200 px pedals (same query as NARROW_MQ in app.js) */
+@media not all and (min-width: 1080px) {
+  @container bench (max-width: 620px) {
+    .pedal { gap: 8px 10px; }
+    .pedal > .gas { flex: 1 1 calc(50% - 5px); }
+  }
 }
 .gas { min-height: 58px; padding: 8px; background: var(--plate); border: 2px solid var(--steel); border-radius: 2px; cursor: pointer; touch-action: none; user-select: none;
   font: 700 22px/1 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
@@ -308,7 +311,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
   .brand { font-size: 19px; }
   .brand small { display: none; }
   .start { padding: 7px 14px; font-size: 15px; }
-  .col { padding-top: 6px; padding-bottom: 6px; }
+  .col { padding-top: 6px; padding-bottom: 10px; }
   h2 { margin-bottom: 5px; padding-bottom: 4px; font-size: 13px; }
   .setup { margin-bottom: 6px; }
   .setup-row { gap: 0 12px; }
@@ -329,6 +332,6 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
   .cell { padding: 3px 8px 4px; }
   .cell .lbl { font-size: 12px; }
   .cell .val { font-size: 22px; line-height: 1.1; }
-  .panels { margin-bottom: 2px; }
+  .panels { margin-bottom: 8px; }
   .spectrum, .engine-view { min-height: clamp(80px, 13vh, 142px); }
 }

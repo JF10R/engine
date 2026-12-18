@@ -30,7 +30,7 @@
   </header>
 
   <main id="main">
-    <!-- Engine: first in DOM for wide screens (>= 1080 px) so Tab follows left-to-right visual order; on narrow screens (< 1080 px) app.js places #bench before #col-engine and moves #times-panel under #aids. -->
+    <!-- Engine: first in DOM for wide screens (>= 1080 px) so Tab follows left-to-right visual order; on narrow screens (< 1080 px) app.js places #bench before #col-engine and moves #times-panel before #readouts. -->
     <section class="col col-engine" id="col-engine" aria-labelledby="h-engine">
       <h2 id="h-engine" data-i18n="h.engine">Engine</h2>
       <!-- Picker: the button shows the choice; the panel (combobox + listbox) searches. app.js closes it and gives focus back to the button. -->
@@ -134,7 +134,7 @@
       </div>
 
       <!-- Lamps and aids in one band; the drive-only parts hide with #drive-panel / #drive-flags. -->
-      <div class="aids" id="aids">
+      <div class="aids">
         <div class="flags" id="drive-flags">
           <div class="flag amb" id="flag-hold" data-i18n="flag.hold">Hold</div>
           <div class="flag amb" id="flag-shift" data-i18n="flag.shift">Shift</div>

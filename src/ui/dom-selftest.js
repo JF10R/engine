@@ -402,9 +402,12 @@ setTimeout(() => {
 
       // ---- responsive DOM order: wide (>=1080px) has engine before bench; narrow (<1080px) moves bench first and times-panel into bench ----
       {
-        const mq = mqs['(max-width: 1079px)'];
+        const mq = mqs['not all and (min-width: 1080px)'];
         ok(!!mq, 'narrow breakpoint matchMedia registered');
         ok(reg['main'].children[0] === reg['col-engine'] && reg['times-panel'].parentNode === reg['col-engine'], 'wide screen keeps col-engine first and times-panel in col-engine');
+        // the tree above is built by this test; the shipped order (no JS, wide Tab order) is index.html's
+        const cols = Array.from(html.matchAll(/<section class="col (col-[\w-]+)"/g), (m) => m[1]).join(',');
+        ok(cols === 'col-engine,col-bench,col-tune', 'index.html source order is engine column, bench, tune column: ' + cols);
         reg['gas'].focus();
         mq.fire(true);
         ok(reg['main'].children[0] === reg['bench'] && reg['times-panel'].parentNode === reg['bench'] &&
