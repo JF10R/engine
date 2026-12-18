@@ -37,7 +37,7 @@ function esStubCore(ES) {
       var b = num(ind[i].boost_kPa, 0);
       if (b < 0 || b > 400) throw new Error('Boost pressure out of range (0 to 400 kPa).');
       if (b > boost) boost = b;
-      if (ind[i].type === 'turbo') turbos += (ind[i].count === 2 ? 2 : 1);
+      if (ind[i].type === 'turbo') { var tc = ind[i].count | 0; turbos += (tc >= 1 && tc <= 4 ? tc : 1); }
       else blower = ind[i].kind || 'roots';
     }
     var ex = tune.exhaust || {};
@@ -108,7 +108,7 @@ function esStubCore(ES) {
     var fade = 1;
     var v = 0, gear = 1, shiftT = 0, sinceShift = 9, dist = 0, lastReset = 0, tcsAct = false, limAct = false, clutchV = 1, slipV = 0, accG = 0;
     var run = { t_s: 0, t100_s: 0, t200_s: 0, t400m_s: 0, vmax_kmh: 0 };
-    var tel = { rpm: 0, pedal: 0, throttle: 0, map_kPa: 30, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1,
+    var tel = { rpm: 0, crank_deg: 0, pedal: 0, throttle: 0, map_kPa: 30, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1,
       egt_K: 500, ve: 0.8, residual: 0.05, pmax_bar: 0, backpressure_kPa: 0, turbo_rpm: turboRpm, fuelCut: false, limiter: false,
       running: false, stemRms: { exhaust: 0, intake: 0, mech: 0 },
       speed_kmh: 0, gear: 0, gearCount: 0, clutch: 1, slip: 0, accel_g: 0, distance_m: 0, shifting: false, tcsActive: false, speedLimited: false, run: run };
@@ -293,7 +293,7 @@ function esStubCore(ES) {
       var pw = tq * rpm * 2 * Math.PI / 60 / 1000;
       var egtT = 560 + 430 * (thr * (0.4 + 0.6 * rpm / redline)) + (c.variant === 'open' ? -40 : 0) + (c.fuel === 'diesel' ? -100 : 0);
       egt += ((running ? egtT : 300) - egt) * Math.min(1, dt * 0.6);
-      tel.rpm = rpm; tel.pedal = pedal; tel.throttle = thr;
+      tel.rpm = rpm; tel.crank_deg = phase; tel.pedal = pedal; tel.throttle = thr;
       tel.map_kPa = running ? 28 + 73 * thr * (0.8 + 0.2 * rpm / redline) + boost : 101.3;
       tel.boost_kPa = boost; tel.torque_Nm = tq; tel.power_kW = pw;
       tel.airflow_gps = pw * 0.8 + rpm * 0.002; tel.lambda = fuelCut ? 9.99 : (thr > 0.85 && c.boost_kPa > 0 ? 0.86 : 1.0);

@@ -482,7 +482,7 @@ function esSim(ES) {
     for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };
     var pending = null, pendMap = null, fadeMode = 0, settle = 0;   // 0 none, 1 fading out to swap, 3 muted settle, 2 fading in
-    var tel = { rpm: 0, pedal: 0, throttle: 0, map_kPa: 0, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1, egt_K: 0,
+    var tel = { rpm: 0, crank_deg: 0, pedal: 0, throttle: 0, map_kPa: 0, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1, egt_K: 0,
       ve: 0, residual: 0, pmax_bar: 0, backpressure_kPa: 0, spl_dB: 0, turbo_rpm: [], blower_rpm: 0, fuelCut: false, limiter: false, running: true,
       stemRms: { exhaust: 0, intake: 0, mech: 0 } }, noTurbo = tel.turbo_rpm;
     function num(v, lo, hi, d) { return typeof v === 'number' && isFinite(v) ? (v < lo ? lo : v > hi ? hi : v) : d; }
@@ -530,7 +530,7 @@ function esSim(ES) {
     };
     sim.telemetry = function () {
       var cfgs = S.cfg;
-      tel.rpm = S.omega * 30 / Math.PI; tel.pedal = C.pedal; tel.throttle = cfgs.fuel === 'diesel' ? S.fuelFrac || 0 : S.throttle || 0;
+      tel.rpm = S.omega * 30 / Math.PI; tel.crank_deg = S.theta; tel.pedal = C.pedal; tel.throttle = cfgs.fuel === 'diesel' ? S.fuelFrac || 0 : S.throttle || 0;
       tel.map_kPa = S.mapCyc; tel.boost_kPa = Math.max(0, S.mapCyc - K.P0 / 1000);
       tel.torque_Nm = S.tq; tel.power_kW = S.pw; tel.airflow_gps = S.air * 1000;
       tel.lambda = S.fuelOn ? S.lambda : 9.99; tel.egt_K = S.Tport; tel.ve = S.ve; tel.residual = S.xr; tel.pmax_bar = S.pmax;

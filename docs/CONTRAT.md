@@ -127,7 +127,7 @@ Additional telemetry: `spl_dB` (physical level at the mic). Stage 2: `blower_rpm
 `cfg.vehicle` exists if and only if the kernel supports driving: the page uses it to enable Drive mode.
 `ES.features = { induction: bool, drive: bool }`: what this kernel actually simulates. While `induction` is false, the `induction` array is accepted and ignored, and the page states this clearly on the Forced induction group and on boosted engine spec sheets. No silent control without a label.
 `cfg.induction` carries the values resolved by the kernel (`size`, `boost_kPa`): the page displays those.
-Telemetry: `{ rpm, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `torque_Nm` and `power_kW`: averaged over 720°.
+Telemetry: `{ rpm, crank_deg, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `crank_deg`: crank angle in degrees over the 4-stroke cycle (`0..720`). `torque_Nm` and `power_kW`: averaged over 720°.
 
 Loading: `src/core/index.js` defines `var ES_PARTS = [esConst, …]` (load order) and `function esLoad() { const ES = {}; for (const f of ES_PARTS) f(ES); return ES; }`.
 In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.

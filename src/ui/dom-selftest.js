@@ -378,6 +378,58 @@ setTimeout(() => {
         run(2);
         const drawsAfterVisible = (reg['engine-view']._draws || 0) - drawsBefore;
         ok(drawsWhileHidden === 0 && drawsAfterVisible > 0, 'hidden tab skips drawing work and resumes when visible: hidden=' + drawsWhileHidden + ' visible=' + drawsAfterVisible);
+
+        // Crank phase-lock at <=1800 rpm (with mod-720 wrap) + seamless slow-mo switch above 1800 rpm
+        const evLock = w.EngineView.create();
+        const realSim = realES.createSim(realES.buildConfig(fullCat[0], {}, allLayouts), { sampleRate: 48000, seed: 1 });
+        realSim.setControls({ engineOn: true });
+        const oL = new Float32Array(128), oR = new Float32Array(128);
+        for (let i = 0; i < 60; i++) realSim.process(oL, oR);
+        const rTel = realSim.telemetry();
+        ok(typeof rTel.crank_deg === 'number' && rTel.crank_deg >= 0 && rTel.crank_deg < 720, 'real kernel telemetry emits crank_deg in [0, 720): ' + rTel.crank_deg);
+        evLock.setConfig(realES.buildConfig(fullCat[0], {}, allLayouts), fullCat[0], allLayouts);
+        // Simulate 30 Hz telemetry (every 2 frames of 16ms) at 1200 rpm (7200 deg/s -> 115.2 deg/frame) crossing 720->0
+        let simCrank = 650;
+        let maxErr = 0;
+        for (let f = 0; f < 16; f++) {
+          const telCrank = (f % 2 === 0) ? (simCrank % 720) : ((simCrank - 115.2 + 720) % 720);
+          evLock.step(0.016, { rpm: 1200, running: true, crank_deg: telCrank }, false);
+          if (f > 1) {
+            let d = Math.abs(evLock.getState().theta - (simCrank % 720));
+            if (d > 360) d = 720 - d;
+            if (d > maxErr) maxErr = d;
+          }
+          simCrank += 1200 * 6 * 0.016;
+        }
+        ok(evLock.getState().phaseLocked === true && maxErr < 5, 'phase-locks smoothly across 720 deg wrap at 1200 rpm: locked=' + evLock.getState().phaseLocked + ' maxErr=' + maxErr.toFixed(2));
+        // Switch seamlessly above 1800 rpm to slow-mo (no large angle jump)
+        const thBeforeSlow = evLock.getState().theta;
+        evLock.step(0.016, { rpm: 3600, running: true, crank_deg: 200 }, false);
+        const stSlow = evLock.getState();
+        let jumpToSlow = Math.abs(stSlow.theta - thBeforeSlow); if (jumpToSlow > 360) jumpToSlow = 720 - jumpToSlow;
+        ok(stSlow.slowFactor === 10 && stSlow.phaseLocked === false && jumpToSlow < 60, 'switches seamlessly to slow-mo above 1800 rpm: factor=' + stSlow.slowFactor + ' jump=' + jumpToSlow.toFixed(1));
+        // Drop back <= 1650 rpm and verify smooth re-lock
+        for (let f = 0; f < 18; f++) {
+          const tc = (300 + f * 900 * 6 * 0.016) % 720;
+          evLock.step(0.016, { rpm: 900, running: true, crank_deg: tc }, false);
+        }
+        const stRelock = evLock.getState();
+        ok(stRelock.slowFactor === 1 && stRelock.phaseLocked === true, 're-locks smoothly below 1650 rpm: ' + JSON.stringify({ f: stRelock.slowFactor, lock: stRelock.phaseLocked }));
+
+        // 3-turbo and 4-turbo (Bugatti Veyron quad-turbo) preserve count and render cleanly
+        const veyron = fullCat.find((e) => e.id === 'bugatti-veyron-w16');
+        const vCfg = realES.buildConfig(veyron, {}, allLayouts);
+        const evQuad = w.EngineView.create();
+        evQuad.setConfig(vCfg, veyron, allLayouts);
+        evQuad.step(0.016, { rpm: 1200, running: true, crank_deg: 45, turbo_rpm: [60000, 61000, 59000, 60500], boost_kPa: 80, egt_K: 950 }, false);
+        evQuad.draw(evCanvas, { rpm: 1200, running: true, crank_deg: 45, turbo_rpm: [60000, 61000, 59000, 60500], boost_kPa: 80, egt_K: 950 }, { reduced: false });
+        const i6 = fullCat.find((e) => e.layoutKey === 'i6');
+        const triCfg = realES.buildConfig(i6, { induction: [{ type: 'turbo', count: 3, boost_kPa: 110 }] }, allLayouts);
+        const evTri = w.EngineView.create();
+        evTri.setConfig(triCfg, i6, allLayouts);
+        evTri.draw(evCanvas, { rpm: 1200, running: true, crank_deg: 45, turbo_rpm: [70000, 71000, 69000], boost_kPa: 90, egt_K: 950 }, { reduced: false });
+        ok(evQuad.getState().model.ind.turboCount === 4 && evTri.getState().model.ind.turboCount === 3,
+          'engine view preserves 3- and 4-turbo counts: quad=' + evQuad.getState().model.ind.turboCount + ' tri=' + evTri.getState().model.ind.turboCount);
       }
 
       const child = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { SELFTEST_LANG: 'en-US' }), encoding: 'utf8' });
