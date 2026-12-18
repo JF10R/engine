@@ -148,7 +148,7 @@ function esSim(ES) {
       for (var t = 0; t < nthr; t++) oCda[thr[t]] = u * thrFull[t];
       var mapNow;
       if (plen >= 0) { mapNow = 0; for (var qj = 0; qj < nPlJ; qj++) mapNow += jP[plJ[qj]]; mapNow = P0 + mapNow / nPlJ; }
-      else { mapNow = 0; for (var q = 0; q < n; q++) mapNow += P0 + pin[runEnd[q]] + pout[runEnd[q]]; mapNow /= n; }
+      else { mapNow = 0; for (var q = 0; q < n; q++) { ES.endPressureB(N, runEnd[q]); mapNow += ob[3]; } mapNow /= n; }
       S.mapF += aMap * (mapNow / 1000 - S.mapF);
       var w = 1, shI = 0, shE = 0;
       if (cfg.vvt) { w = (S.mapF - 45) / 40; w = w < 0 ? 0 : w > 1 ? 1 : w; shI = cfg.cam.vvtI * (1 - w); shE = -cfg.cam.vvtE * (1 - w); }
@@ -177,31 +177,32 @@ function esSim(ES) {
         var gam = K.gCylFresh - (K.gCylFresh - K.gCylBurned) * fb, cv = R / (gam - 1), cp = cv + R;
         var P = m * R * T / V, Zc = dt * gam * R * T / V;
         var E = 0, dm = 0, dmb = 0;
-        // exhaust valve: cylinder (1) -> primary end (2)
-        var e = priEnd[i], pe = pin[e], me = 0;
+        // exhaust valve: cylinder (1) -> primary end (2), consistent finite-amplitude Riemann boundary (no <100 Pa clamp)
+        var e = priEnd[i], pe = pin[e], me = 0, bpE;
         var tcp = tpD[i] > 1e-9 ? tpN[i] / tpD[i] : S.Tport;
         if (cdaE > 1e-9) {
           var z1 = nzE[i]; z1 += aE * ((rnd() - 0.5) * 2 - z1); nzE[i] = z1;
           var z2 = nzE2[i]; z2 += aE * (z1 - z2); nzE2[i] = z2;
           var zh = nzE3[i]; zh += aH * (z2 - zh); nzE3[i] = zh; var zs = z2 - zh;
-          var a2 = P0 + 2 * pe; if (a2 < 100) a2 = 100;
-          ob[0] = P; ob[1] = Zc; ob[2] = T; ob[3] = a2; ob[4] = Zend[e]; ob[5] = tcp; ob[6] = cdaE * (1 + K.nzEx * zs * nzNorm);
-          orificeB(ob); me = ob[7];
+          ob[0] = P; ob[1] = Zc; ob[2] = T; ob[5] = tcp; ob[6] = cdaE * (1 + K.nzEx * zs * nzNorm);
+          ES.orificeVolPipeB(N, e); me = ob[7]; bpE = ob[3] - P0;
+        } else {
+          pout[e] = pe;
+          ES.endPressureB(N, e); bpE = ob[3] - P0;
         }
-        pout[e] = pe + Zend[e] * me;
-        S.acBp += pe + pout[e];
-        if (pe + pout[e] > S.blowPk) S.blowPk = pe + pout[e];
-        // intake valve: runner end (1) -> cylinder (2)
+        S.acBp += bpE;
+        if (bpE > S.blowPk) S.blowPk = bpE;
+        // intake valve: runner end (1) -> cylinder (2), consistent finite-amplitude Riemann boundary (no <100 Pa clamp)
         var r = runEnd[i], pr = pin[r], mi = 0;
         if (cdaI > 1e-9) {
           var y1 = nzI[i]; y1 += aE * ((rnd() - 0.5) * 2 - y1); nzI[i] = y1;
           var y2 = nzI2[i]; y2 += aE * (y1 - y2); nzI2[i] = y2;
           var yh = nzI3[i]; yh += aH * (y2 - yh); nzI3[i] = yh; var zi = y2 - yh;
-          var a1 = P0 + 2 * pr; if (a1 < 100) a1 = 100;
-          ob[0] = a1; ob[1] = Zend[r]; ob[2] = Tair; ob[3] = P; ob[4] = Zc; ob[5] = T; ob[6] = cdaI * (1 + K.nzIn * zi * nzNorm);
-          orificeB(ob); mi = ob[7];
+          ob[0] = P; ob[1] = Zc; ob[2] = T; ob[5] = Tair; ob[6] = cdaI * (1 + K.nzIn * zi * nzNorm);
+          ES.orificeVolPipeB(N, r); mi = -ob[7];
+        } else {
+          pout[r] = pr;
         }
-        pout[r] = pr - Zend[r] * mi;
         // mass and enthalpy
         if (me > 0) {
           E -= me * R * T * dt; dm -= me * dt; dmb -= me * dt * fb;
@@ -345,15 +346,19 @@ function esSim(ES) {
     S.boostReq = rq * (1 - capW * (1 - S.tqLim));
     var e = S.compIn;
     if (e >= 0) {
-      var cv = S.chargeVol, Z = Zend[e], aIn = P0 + 2 * pin[e], Pv = N.vP[cv];
-      // inlet static pressure, low-passed: the map is steep near PR_max and a one-sample loop through Z would chatter
-      var pf = S.pinF; pf += S.aPin * (aIn - Z * S.mPrev - pf); S.pinF = pf;
+      var cv = S.chargeVol, Pv = N.vP[cv];
+      // inlet static pressure (exact Riemann pipe end at flow -mPrev), low-passed: the map is steep near PR_max
+      ob[7] = -S.mPrev; ES.pipeEndPB(N, e); var pInNow = ob[3];
+      var pf = S.pinF; pf += S.aPin * (pInNow - pf); S.pinF = pf;
       var mc = 0, tw = 0, wh = 0;
       for (var k = 0; k < nt; k++) {
         var o = tOrf[k];
         io[0] = pf; io[1] = Pv; io[24] = S.boostReq;
-        if (o >= 0) { var e1 = oI1[o], e2 = oI2[o]; io[2] = oFlow[o]; io[3] = pT[e1 >> 1]; io[4] = P0 + pin[e1] + pout[e1]; io[5] = P0 + pin[e2] + pout[e2]; }
-        else { io[2] = 0; io[3] = K.T0; io[4] = P0; io[5] = P0; }
+        if (o >= 0) {
+          var e1 = oI1[o];
+          io[2] = oFlow[o]; io[3] = pT[e1 >> 1];
+          io[4] = N.oP1[o]; io[5] = N.oP2[o];
+        } else { io[2] = 0; io[3] = K.T0; io[4] = P0; io[5] = P0; }
         ind.turbo(k);
         if (o >= 0) oCda[o] = io[9];
         mc += io[8]; tw += io[8] * io[13];
@@ -369,30 +374,38 @@ function esSim(ES) {
       var mr = 0, bk = S.bovKind;
       if (bk === 1) {
         if (S.bovU > 1e-6) {
-          ob[0] = Pv; ob[1] = N.vZ[cv]; ob[2] = N.vT[cv]; ob[3] = aIn - Z * mc; ob[4] = Z; ob[5] = pT[e >> 1]; ob[6] = S.bovU * S.bovA;
+          ob[7] = -mc; ES.pipeEndPB(N, e); var pInMc = ob[3];
+          ob[0] = Pv; ob[1] = N.vZ[cv]; ob[2] = N.vT[cv]; ob[3] = pInMc; ob[4] = Zend[e]; ob[5] = pT[e >> 1]; ob[6] = S.bovU * S.bovA;
           ES.orificeB(ob); mr = ob[7];
         }
       } else if (bk === 2) oCda[S.bovOrf] = S.bovU * S.bovA;
       var mn = mc - mr;
-      pout[e] = pin[e] - Z * (mn + wh);
+      ob[7] = -mn; ES.pipeOutWaveB(N, e);
+      pout[e] -= Zend[e] * wh;
       N.vdm[cv] += mn; S.mPrev = mn;
       if (mc > 1e-6) S.tOutF += S.aTout * (tw / mc - S.tOutF);
     }
     var ei = S.blIn;
     if (ei >= 0) {
-      var eo = S.blOut, Zi = Zend[ei], Zo = Zend[eo], ai = P0 + 2 * pin[ei], ao = P0 + 2 * pin[eo], Ti = pT[ei >> 1];
+      var eo = S.blOut, Ti = pT[ei >> 1], pz = S.pz;
+      ES.pipeZeroState(N, ei, pz); var ai = pz[0], Zi = pz[1];
+      ES.pipeZeroState(N, eo, pz); var ao = pz[0], Zo = pz[1];
       io[0] = ai; io[1] = ao; io[22] = Zi; io[23] = Zo; io[6] = omega; io[7] = Ti; io[24] = S.boostReq;
       ind.blower();
       var mp = io[17]; S.tauB = io[18];
       if (mp > 1e-6) S.tOutF += S.aTout * (io[13] - S.tOutF);
-      // bypass, open at low pedal (§11): outlet back to inlet, solved on the port lines the blower flow leaves
+      // bypass, open at low pedal (§11): outlet back to inlet, solved on the Riemann port states left by the blower flow
       var bt = ped <= IK.bpLo ? 1 : ped >= IK.bpHi ? 0 : (IK.bpHi - ped) / (IK.bpHi - IK.bpLo);
       S.bpU += S.aBp * (bt - S.bpU);
-      ob[0] = ao + Zo * mp; ob[1] = Zo; ob[2] = pT[eo >> 1]; ob[3] = ai - Zi * mp; ob[4] = Zi; ob[5] = Ti; ob[6] = S.bpU * S.bpA;
+      ob[7] = mp; ES.pipeEndPB(N, eo); var pEo = ob[3];
+      ob[7] = -mp; ES.pipeEndPB(N, ei); var pEi = ob[3];
+      ob[0] = pEo; ob[1] = Zo; ob[2] = pT[eo >> 1]; ob[3] = pEi; ob[4] = Zi; ob[5] = Ti; ob[6] = S.bpU * S.bpA;
       ES.orificeB(ob);
       var mq = mp - ob[7];
       ind.gearWhine();
-      pout[ei] = pin[ei] - Zi * (mq + io[21]); pout[eo] = pin[eo] + Zo * mq;
+      ob[7] = -mq; ES.pipeOutWaveB(N, ei);
+      pout[ei] -= Zend[ei] * io[21];
+      ob[7] = mq; ES.pipeOutWaveB(N, eo);
     }
     S.Tchg = K.T0 + IK.icK * (S.tOutF - K.T0);   // intercooler; netSetTemps applies it every 64 samples
   }

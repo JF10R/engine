@@ -34,21 +34,25 @@ This is the exact solution to `(ṁ/K)² = P1² − ((P2 − b·P1)/(1−b))²` 
 
 Turbulence noise: where §13 requests it, multiply `CdA` by `(1 + n·noise)` before the call; the hiss then propagates through the pipes like everything else.
 
-## 3. Pipe: bidirectional waveguide
+## 3. Pipe: bidirectional waveguide (finite-amplitude homentropic Riemann waves)
 
-Two delay lines (A to B, B to A) carrying pressure waves relative to `P0`. `c = sqrt(γ·R·T)`, `Z = c/A`, delay `D = L/c·fs` samples, read with linear interpolation, clamped to `[1.5, size−2]`. Buffers sized for `c = 330`.
-Mass flow at a point, A to B: `ṁ = (p⁺ − p⁻)/Z`. Pressure: `p⁺ + p⁻`.
-Read losses: gain `exp(−α·L)`, `α = 0.02 + 0.5·f·M/D` per meter, `f = 0.03` ⚙, `M` = 20 ms moving average of `|v|/c` in the pipe (turbulent friction: a flowing pipe resonates less); one-pole low-pass `fc = 9000/(1+L)` Hz ⚙.
+Two delay lines (A to B, B to A) carrying pressure-scaled homentropic Riemann wave deviations `w` (Benson's method) relative to `P0`: `λ = 1 + w / S_p` with `S_p = γ·P0 / (γ − 1)` (354.6 kPa for air `γ = 1.40`, 408.4 kPa for exhaust `γ = 1.33`). `c0 = sqrt(γ·R·T)`, `Z0 = c0/A`, delay `D = L/c0·fs` samples, read with linear interpolation, clamped to `[1.5, size−2]`. Buffers sized for `c = 330`.
+At any pipe end with incoming `w_in` and outgoing `w_out`:
+- Dimensionless sound speed `A_s = c/c0 = (λ_in + λ_out)/2 = max(0.05, 1 + (w_in + w_out)/(2·S_p))`.
+- Strictly positive static pressure: `P = P0 · A_s^(2γ/(γ−1))` (`A_s^7` for air, `A_s^8.06` for exhaust) — no sub-vacuum pressures or `< 100 Pa` clamps even under strong blowdown reflections at > 10 000 rpm.
+- Mass flow out of the end: `ṁ = A_s^(2/(γ−1)) · (w_in − w_out) / Z0`. At small amplitude (`A_s → 1`), `P → P0 + w_in + w_out` and `ṁ → (w_in − w_out)/Z0`, reducing identically to linear acoustics.
+- Orifice/valve boundaries (`§2`) couple the exact implicit orifice law with the nonlinear pipe curve `ṁ_into(A_s) = (2·S_p/Z0)·A_s^(2/(γ−1))·(A_s − λ_in)` (capped at pipe sonic choking `A_s = 2/(γ+1)·λ_in` on outflow) via warm-started tangent-impedance Newton iteration (`N.eAs`), guaranteeing zero pressure gap and exact cycle mass conservation (`< 1e-9`).
+Read losses: gain `exp(−α·L)`, `α = 0.02 + 0.5·f·M/D` per meter, `f = 0.03` ⚙, `M` = 20 ms moving average of `|v|/c0` in the pipe (turbulent friction: a flowing pipe resonates less); one-pole low-pass `fc = 9000/(1+L)` Hz ⚙.
 Evidence (test at fixed `α = 0.10`, inline-4, straight pipe): off-order energy −9.3 → −24.0 dB with ±1.5% primary spread; largest level jump between adjacent rpms 5.2 → 1.3 dB. Does not cover: the `M` law itself. An absorptive pipe (§10) receives its own values.
 `T` comes from §12; `D` tracks its target at most 0.002 sample per sample.
 Per-sample order: all nodes read incoming waves, compute, and write outgoing waves; then pipes advance.
 
 ## 4. Lossless nodes
 
-N-pipe junction, optional external injection `ṁ_ext`: `p_J = (2·Σ p_in,i/Z_i + ṁ_ext) / Σ(1/Z_i)`, then `p_out,i = p_J − p_in,i`.
+N-pipe constant-pressure homentropic junction, optional external injection `ṁ_ext`: all branches share one static pressure `P_J = P0·A_J^(2γ/(γ−1))` and `w_J = 2·S_p·(A_J − 1)`. With `ṁ_ext = 0` (every engine junction), `A_J^(2/(γ−1))` cancels identically from mass conservation: `w_J = (2·Σ w_in,i/Z0,i) / Σ(1/Z0,i)` and `w_out,i = w_J − w_in,i` (exact closed form, zero `Math.pow`). With `ṁ_ext ≠ 0`, Newton solves `A_J^(2/(γ−1))·(A_J − λ̄) = ṁ_ext / (2·S_p·Σ(1/Z0,i))`.
 Used for the collector, Y, X (4 pipes), H (two 3-pipe junctions joined by a short pipe), and any cross-section change (2 pipes).
 
-Open end of radius `r`: `p_out = −ρ_M·LP1(p_in)` with `fc = c/(2π·r)` and `ρ_M = (1 − M)/(1 + M)`, `M = |ṁ_end|/(ρ·A·c)` smoothed over 20 ms, capped at 0.5: a flowing end reflects less. Outgoing flow `ṁ_end = (p_in − p_out)/Z`. Radiated source: `S = d(ṁ_end)/dt`.
+Open end of radius `r`: `w_out = −ρ_M·LP1(w_in)` with `fc = c0/(2π·r)` and `ρ_M = (1 − M)/(1 + M)`, `M = |w_in − w_out|/(γ·P0)` smoothed over 20 ms, capped at 0.5: a flowing end reflects less while keeping `A_s = 1` (`P = P0`) on average. Outgoing flow `ṁ_end = A_s^(2/(γ−1))·(w_in − w_out)/Z0`. Radiated source: `S = d(ṁ_end)/dt`.
 
 ## 5. Isothermal volume
 
