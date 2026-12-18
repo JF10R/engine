@@ -114,6 +114,12 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   key('keyup', ' ', 'Space'); run(20);
   key('keydown', '3', 'Digit3'); run(12);
   ok(reg['pedal-hold'].value === '30' && Math.abs(lastSent('pedal') - 0.3) < 0.02, 'digit 3 sets pedal hold to 30 %: ' + reg['pedal-hold'].value + ' / ' + lastSent('pedal'));
+  ok(reg['pedal-hold-out'].textContent === '30\u202f%', 'digit 3 updates the readout as a slider move does: ' + reg['pedal-hold-out'].textContent);
+  I.focus(); key('keydown', '9', 'Digit9'); key('keydown', '1', 'Numpad1'); I.blur();
+  ok(reg['pedal-hold'].value === '30', 'digits typed in the search box ("91") leave the pedal hold: ' + reg['pedal-hold'].value);
+  key('keydown', '7', 'Digit7', { target: { tagName: 'DIV', isContentEditable: true } }); key('keydown', '7', 'Digit7', { target: { tagName: 'INPUT', type: 'range' } });
+  key('keydown', '7', 'Digit7', { ctrlKey: true }); key('keydown', '7', 'Digit7', { altKey: true }); key('keydown', '7', 'Digit7', { metaKey: true });
+  ok(reg['pedal-hold'].value === '30', 'no digit hold in a contenteditable element, a slider, or with Ctrl / Alt / Meta: ' + reg['pedal-hold'].value);
   key('keydown', '0', 'Digit0'); run(20);
   ok(reg['pedal-hold'].value === '0' && lastSent('pedal') === 0, 'digit 0 resets pedal hold to 0 %: ' + reg['pedal-hold'].value + ' / ' + lastSent('pedal'));
   key('keydown', 'k', 'KeyK', { ctrlKey: true });

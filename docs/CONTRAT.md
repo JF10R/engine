@@ -137,6 +137,7 @@ In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.
 No sound, no dependency on the rest of the kernel: tested standalone with a fake engine (a torque curve).
 ```js
 vcfg = ES.buildVehicle(spec, tune)   // pure, plain JSON-able; spec.vehicle or the generic sedan; applies tune.vehicle; throws a clear Error
+rpm = ES.upshiftRpm(vcfg, pedal)     // pure: the automatic upshift speed decide() uses (PHYSIQUE.md §16)
 veh = ES.createVehicle(vcfg)
 veh.setControls(partial)             // { pedal, brake, shiftMode, gearReq, tcs, runReset, launch }
 out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s); T_net = indicated − friction torque (N·m)

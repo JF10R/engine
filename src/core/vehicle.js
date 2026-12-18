@@ -13,14 +13,15 @@ function esVehicle(ES) {
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
   var KCAL = 1 / Math.pow(2400 * RPM, 2);      // converter: 1 / omega_cal^2
   var MOTO_KG = 500;                           // catalogue mass under which the vehicle is a motorcycle
-  // Automatic upshift / coast-downshift profiles (docs/PHYSIQUE.md §16).
-  // Economy calibrated to Toyota Camry 2.5 (A25A-FKS / UB80E 8-speed, U.S. EPA / SAE 2020-01-1286):
-  // ~2000–2500 rpm upshifts at 20–30 % pedal, ~1500 rpm light-load cruise. All profiles meet at redline - 150 at 100 % pedal.
+  // Upshift law lo + (1 - lo)·pedal^exp (docs/PHYSIQUE.md §16): every profile gives redline - 150 at 100 % pedal.
   var SHIFT_PROFILES = {
-    economy: { lo: 0.14, exp: 1.45, down: 0.16 },
-    sport:   { lo: 0.35, exp: 0.70, down: 0.22 },
-    race:    { lo: 0.45, exp: 0.55, down: 0.28 }
+    // lo, exp solved for the Camry 2.5 (idle 650, redline 6800): 2050 rpm at 20 % pedal, 2450 at 30 %, inside 2000–2500 rpm
+    // (estimate; SAE 2020-01-1286, https://www.epa.gov/sites/default/files/2020-05/documents/sae-2020-01-1286-benchmark-2018-toyota-camry-ub80e-eight-speed-auto-trans.pdf, text and figures read: no upshift speed by pedal)
+    economy: { lo: 0.15, exp: 1.44, down: 0.16 },   // down: estimate
+    sport:   { lo: 0.35, exp: 0.70, down: 0.22 },   // main's law before profiles
+    race:    { lo: 0.45, exp: 0.55, down: 0.28 }    // estimate
   };
+  function shiftLaw(idle, red, s, p) { return idle + (red - 150 - idle) * (s.lo + (1 - s.lo) * Math.pow(p, s.exp)); }
   var DECIM = 16;                              // gearbox decisions every 16 samples
   var GENERIC = { mass_kg: 1500, drive: 'fwd', weightFront: 0.60, wheelbase_m: 2.70, cgHeight_m: 0.55,
     gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 },
@@ -124,9 +125,12 @@ function esVehicle(ES) {
     };
   };
 
+  // Upshift rpm of the automatic law for a buildVehicle() result: the function decide() uses.
+  ES.upshiftRpm = function (vc, pedal) { return shiftLaw(vc.idle, vc.redline, SHIFT_PROFILES[vc.shiftProfile] || SHIFT_PROFILES.sport, pedal); };
+
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProfLo, shProfExp, shProfDown;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProf, shProfDown;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0, kw = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, sRev: 1, weF: 0, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -147,7 +151,7 @@ function esVehicle(ES) {
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; wRev = (redR - REV_BELOW) * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
       auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
       var shp = SHIFT_PROFILES[cf.shiftProfile] || SHIFT_PROFILES.sport;
-      shProfLo = shp.lo; shProfExp = shp.exp; shProfDown = shp.down;
+      shProf = shp; shProfDown = shp.down;
       Je = cf.Je; Kp = Je / 0.03; Ki = Kp / 0.1; cr = cf.curveRpm.slice(); ct = cf.curveNm.slice(); tRev = Math.max.apply(null, ct);
       S.lcW = cf.launchControl ? cf.launchControl.rpm * RPM : 0;
       qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown';
@@ -185,7 +189,7 @@ function esVehicle(ES) {
       S.nD = S.t18 === 0 ? 201.168 : S.t14 === 0 ? 402.336 : S.t12 === 0 ? 804.672 : S.t1m === 0 ? 1609.344 : 1e12;
     }
 
-    function upRpm(p) { return idleR + (redR - 150 - idleR) * (shProfLo + (1 - shProfLo) * Math.pow(p, shProfExp)); }
+    function upRpm(p) { return shiftLaw(idleR, redR, shProf, p); }
     // Full-throttle thrust in gear k at road speed s, from the three-point rated curve.
     function thrustEst(k, s) {
       var rpm = s / R * ratios[k] * fin / RPM;
@@ -246,7 +250,7 @@ function esVehicle(ES) {
       }
       var low = g > 1 ? Math.max(1.4 * idleR, shProfDown * redR) : 1.4 * idleR;   // coasting: come down before the engine lugs; first gear only near idle
       if (g > 0 && rpm < low + brake * (0.4 * redR - low) && w * ratios[g - 1] < 0.85 * redR) { shiftTo(g - 1); return; }
-      if (brake < 0.02 && pedal >= 0.02 && g < n - 1 && rpmUp >= up) {   // every gearbox holds its gear on lift-off (pedal < 2 %)
+      if (brake < 0.02 && pedal >= 0.05 && g < n - 1 && rpmUp >= up) {   // every gearbox holds its gear on lift-off (pedal < 5 %)
         var s = pG > 0.8 && rpmUp > 0 ? v * redR / rpmUp : v;   // full throttle: the next gear must hold the speed this gear reaches at redline
         if (thrustEst(g + 1, s) > kAero * s * s + Froll) shiftTo(g + 1);
       }
