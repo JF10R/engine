@@ -74,6 +74,26 @@ test('idle holds, telemetry object is reused', () => {
   assert.ok(lo > 600 && hi < 950 && t.running, `idle ${lo.toFixed(0)}-${hi.toFixed(0)} rpm`);
 });
 
+test('light-crank individual-throttle idle holds, survives tip-in and returns after a blip', () => {
+  const bike = Object.assign({}, F.I4, {
+    id: 'k-bike', layoutKey: 'i4-cross', bore: 79, stroke: 50.9, compression: 13, displacement_cc: 998, vvt: false,
+    throttles: 'individual', idle: 1300, redline: 13750, position: 'mid', inertia_kgm2: 0.025,
+    exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
+    rated: { power_kW: 148, power_rpm: 13500, torque_Nm: 112, torque_rpm: 11500 }
+  });
+  const sim = make(bike);
+  render(sim, 5);
+  let sum = 0; const t = sim.telemetry();
+  for (let i = 0; i < 20; i++) { render(sim, 0.1); sim.telemetry(); assert.ok(t.running); sum += t.rpm; }
+  assert.ok(Math.abs(sum / 20 / bike.idle - 1) < 0.05, `idle mean ${(sum / 20).toFixed(0)} for ${bike.idle}`);
+  sim.setControls({ pedal: 1 }); render(sim, 0.5); sim.telemetry();
+  assert.ok(t.running && t.rpm > 4000, `tip-in: running=${t.running}, rpm=${t.rpm.toFixed(0)}`);
+  sim.setControls({ pedal: 0 }); render(sim, 4.5);
+  let sum2 = 0;
+  for (let i = 0; i < 15; i++) { render(sim, 0.1); sim.telemetry(); assert.ok(t.running); sum2 += t.rpm; }
+  assert.ok(Math.abs(sum2 / 15 / bike.idle - 1) < 0.05, `post-blip mean ${(sum2 / 15).toFixed(0)} for ${bike.idle}`);
+});
+
 test('reconfigure keeps speed and has no click (identical and changed configs)', () => {
   const straight = { exhaust: { variant: 'straight' } };
   for (const [from, tune] of [[{}, {}], [{}, { exhaust: { crossover: 'x' } }], [{}, straight], [straight, {}]]) {

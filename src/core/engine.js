@@ -290,7 +290,7 @@ function esEngine(ES) {
     var f64 = function () { return new Float64Array(n); };
     S.fire = new Float64Array(cfg.fire);
     S.cm = f64(); S.cT = f64(); S.cmb = f64(); S.cV = f64(); S.cP = f64(); S.cPhi = f64(); S.cH = f64();
-    S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
+    S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.tpB = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
     S.cQ1 = f64(); S.cA1 = f64(); S.cD1 = f64(); S.cX1 = f64(); S.cQ2 = f64(); S.cA2 = f64(); S.cD2 = f64(); S.cX2 = f64();
     S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cIvc = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
     S.theta = 0; S.omega = rpm0 * Math.PI / 30;
@@ -298,7 +298,7 @@ function esEngine(ES) {
       var ph = -cfg.fire[i]; ph -= 720 * Math.floor(ph / 720);
       var V = S.tab.V[Math.round(ph * 4) % ES.TAB_N];
       S.cPhi[i] = ph; S.cV[i] = V; S.cT[i] = K.T0; S.cm[i] = initP * V / (K.R * K.T0); S.cmb[i] = 0.05 * S.cm[i];
-      S.cP[i] = initP; S.tpN[i] = 0; S.tpD[i] = 0;
+      S.cP[i] = initP; S.tpN[i] = 0; S.tpD[i] = 0; S.tpB[i] = 0;
     }
     // chunk stems
     S.stTip = new Float64Array(Math.max(1, S.nTips) * CH); S.stIn = new Float64Array(CH); S.stMech = new Float64Array(CH);
@@ -312,9 +312,16 @@ function esEngine(ES) {
     var wIvc0 = cfg.vvt ? Math.max(0, Math.min(1, (S.mapF - 45) / 40)) : 1;
     var ivc0 = cfg.cam.ivc + (cfg.vvt ? cfg.cam.vvtI * (1 - wIvc0) : 0);
     for (i = 0; i < n; i++) S.cIvc[i] = S.cPhi[i] >= ivc0 ? 1 : 0;
-    // idle throttle guess: choked flow that feeds the displacement at 28 kPa, VE 0.75
+    // idle throttle guess: choked flow that feeds the displacement at map0 (28 kPa, raised for high-overlap non-boosted/low-idle plenums), VE 0.75
+    var ovlIdle = cfg.vvt ? Math.max(0, cfg.cam.overlap - cfg.cam.vvtI - cfg.cam.vvtE) : Math.max(0, cfg.cam.overlap);
+    var map0 = K.idleMapI0 + (S.plenum >= 0 && ovlIdle > K.idleOvlStart && (!cfg.boosted || cfg.idle < K.idleFloorIdleMax) ? Math.min(K.idleMapAddMax, K.idleMapPerOvl * (ovlIdle - K.idleOvlStart)) : 0);
+    S.mapFloor = S.plenum >= 0 && ovlIdle > K.idleOvlFloor && cfg.idle < K.idleFloorIdleMax ? Math.min(K.idleFloorMax, K.idleFloorBase + K.idleFloorPerOvl * (ovlIdle - K.idleOvlFloor)) : 12;
+    // speed -> MAP gain at a constant loop rate: 1 / (torque per kPa over crank inertia), against the engine the gains were set
+    // on (idleRefVd, default inertia, 10° overlap). Torque per kPa: ∝ Vd (sim.js ffMap), steeper with overlap (residual dilution)
+    // and x idle/idleRefRpm: the loop delay (one cycle, and the manifold filling time) scales as 1/idle
+    S.kpN = (K.idleRefVd / (K.jBase + K.jPerL * K.idleRefVd)) / (cfg.vdTotal * 1000 / cfg.inertia) / (1 + (S.mapFloor > 12 ? 0 : K.idleKpOvl * Math.max(0, ovlIdle - K.vvtOvl))) * cfg.idle / K.idleRefRpm;
     var thrA = 0, ti; for (ti = 0; ti < S.thrFull.length; ti++) thrA += S.thrFull[ti];
-    var uIdle = (28000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
+    var uIdle = (map0 * 1000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
     // idle bounds are fractions of one stock throttle body; no plenum (ITB, individual): rescaled to the summed throttle area
     // counted at the throttle-body law (thrRef), then to the real full area, so the runner law (§9) leaves idle air unchanged
     var sc = S.plenum >= 0 ? 1 : K.curtainMax * Math.PI * cfg.intake.thDia * cfg.intake.thDia / 4 / S.thrRef;
@@ -322,7 +329,7 @@ function esEngine(ES) {
     S.uRef = S.plenum >= 0 ? 1 : S.thrRef / thrA;   // sim.js transfer rescales the carried fractions by it
     if (S.plenum < 0) { S.uMin *= S.uRef; S.uMax *= S.uRef; }
     uIdle = Math.min(S.uMax, Math.max(S.uMin, uIdle));
-    S.lnU = Math.log(uIdle); S.lnD = S.lnU; S.idleU = uIdle; S.mapI = K.idleMapI0; S.govI = 0.2; S.gov = 0.2; S.holdI = 0; S.limiter = false; S.decelCut = false; S.cutArmed = true; S.pops = false;
+    S.lnU = Math.log(uIdle); S.lnD = S.lnU; S.idleU = uIdle; S.mapI = map0; S.govI = 0.2; S.gov = 0.2; S.holdI = 0; S.limiter = false; S.decelCut = false; S.cutArmed = true; S.pops = false;
     S.running = true; S.stalled = false; S.starterT = 0; S.engineOnPrev = true;
     S.Tport = K.tPortStart; S.gN = 0; S.gD = 0; S.slow = 0; S.wallCnt = 0;
     // fuelFrac 0.5: diesel start fuel, the cylinders fired at open must carry a stall-speed converter load

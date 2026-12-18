@@ -38,6 +38,7 @@ node --test "test/core/*.test.js"                 # kernel unit tests
 node --test test/acceptance/gates.test.js         # sound: spectrum, level, stability, real-time cost
 node --test test/acceptance/induction.test.js     # turbochargers and superchargers
 node --test test/acceptance/drive.test.js         # vehicle, gearboxes, launch, gear-change sound
+node --test test/acceptance/idle.test.js          # every engine: idle, blip return, tip-in (issue #9)
 node --test test/acceptance/instruments.test.js   # readouts
 node test/acceptance/data.test.js                 # catalogue schema and consistency
 node test/acceptance/catalogue.test.js            # every engine against its rated figures

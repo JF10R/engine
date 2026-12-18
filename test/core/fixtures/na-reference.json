@@ -3,15 +3,15 @@
   "engines": {
     "test-i4": {
       "samples": 96000,
-      "L": "ecbd6bd5465f92fc72174d622e9b5d86965a8c567ae336cd289fa14f9ba11a53",
-      "R": "67825f1648f2b6448bda52718001a98c2cb28059c16f4e7f9a3eb23ec480a9e1",
-      "peak": 0.1086495891213417
+      "L": "6cbc7b564ed4044e9806fec0afdeb965de0b071594f5eb056c321445766c2319",
+      "R": "cc273dde8200a21e79fb403bd08b818c3a7b1b1075fd008ae557ae6532b0291f",
+      "peak": 0.1603945940732956
     },
     "test-v8": {
       "samples": 96000,
-      "L": "4f6ff22c86421a2b827caae4f75f3a416f7aa59a030cfabf4b21fdb7e5b91e0e",
-      "R": "2c478ace802e086f8a21598e633d9c2f51d6910dc892bf412c5314e86264d138",
-      "peak": 0.06745301187038422
+      "L": "81b42e6264fc4f2faea8b48aad76ad4ade7408ff97fc13bb2a58a797c5924994",
+      "R": "546769bce31de5c35d1c1281aaaa1a1848693478aebf9c7882d4a76a6ca4a68e",
+      "peak": 0.07090633362531662
     },
     "test-i4:lift-swap": {
       "samples": 96128,

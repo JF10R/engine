@@ -18,7 +18,7 @@ function derive(spec) {
   const k = mu * v.cgHeight_m / v.wheelbase_m, a = v.weightFront;
   let Fmax = v.drive === 'awd' ? mu * m * G : v.drive === 'rwd' ? mu * m * G * (1 - a) / (1 - k) : mu * m * G * a / (1 + k);
   if (v.drive === 'rwd') Fmax = Math.min(Fmax, m * G * a * v.wheelbase_m / v.cgHeight_m);
-  const Je = 0.06 + 0.04 * spec.displacement_cc / 1000;
+  const Je = spec.inertia_kgm2 !== undefined ? spec.inertia_kgm2 : 0.06 + 0.04 * spec.displacement_cc / 1000;
   return { m, R, mu, eta, Fmax, Je, ratios: v.gearbox.ratios, final: v.gearbox.final, type: v.gearbox.type, CdA: v.cd * v.frontalArea_m2, limiter: v.limiter_kmh || Infinity };
 }
 
