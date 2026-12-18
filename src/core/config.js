@@ -56,6 +56,7 @@ function esConfig(ES) {
     var advance = numIn(pick(ign.advance, 0), -10, 10, 'ignition.advance');
     var intakeVariant = oneOf(pick(tune.intake, 'stock'), ['stock', 'open', 'itb'], 'intake');
     var variant = oneOf(pick(tex.variant, 'stock'), ['stock', 'sport', 'straight', 'open'], 'exhaust.variant');
+    var exTmpl = variant === 'stock' && sex.variant ? oneOf(sex.variant, ['stock', 'sport', 'straight', 'open'], 'spec.exhaust.variant') : variant;
     var dScale = numIn(pick(tex.diameterScale, 1), 0.5, 2, 'exhaust.diameterScale');
     var exLayout = oneOf(pick(tex.layout, sex.layout || 'single'), ['single', 'dual'], 'exhaust.layout');
     var crossover = oneOf(pick(tex.crossover, sex.crossover || 'none'), ['none', 'h', 'x'], 'exhaust.crossover');
@@ -88,9 +89,10 @@ function esConfig(ES) {
     function turbine(k) { return { t: 'turbine', unit: k, cda: shafts[k] }; }
 
     // ---- valves and cam (§14)
-    var nvi = valves <= 2 ? 1 : valves === 5 ? 3 : 2, nve = valves <= 3 ? 1 : 2;
-    var dvi = (valves <= 2 ? 0.45 : 0.37) * bore, dve = (valves <= 2 ? 0.38 : 0.31) * bore;
     var sc = diesel ? 0 : clamp((npp - 5200) / 3800, 0, 1) * (boosted ? 0.6 : 1);
+    var scHi = diesel || boosted ? 0 : clamp((npp - 9000) / 10000, 0, 1);   // high-rpm bike & pneumatic-valve race valve sizing above 9000 rpm
+    var nvi = valves <= 2 ? 1 : valves === 5 ? 3 : 2, nve = valves <= 3 ? 1 : 2;
+    var dvi = (valves <= 2 ? 0.45 : 0.37 + 0.045 * scHi) * bore, dve = (valves <= 2 ? 0.38 : 0.31 + 0.035 * scHi) * bore;
     var durI0 = 236 + 60 * sc - (diesel ? 14 : 0), durE0 = 232 + 56 * sc - (diesel ? 14 : 0), axI0 = 112 - 8 * sc, axE0 = 112 - 6 * sc;
     var durI = durI0 + camDur, durE = durE0 + camDur, axI = axI0 - camOvl / 2, axE = axE0 - camOvl / 2;
     // §6 phasers: at light load the overlap comes back to 10 deg, 4/7 by intake retard, 3/7 by exhaust advance
@@ -98,8 +100,8 @@ function esConfig(ES) {
     var ivo = 360 + axI - durI / 2, evo = 360 - axE - durE / 2;
 
     // ---- intake (§9, §14)
-    var thDia = clamp(0.060 * Math.sqrt(pEst / 150), 0.034, 0.105);
-    var runnerLen = clamp(0.30 * 6000 / npp, 0.18, 0.50), runnerDia = 0.80 * Math.sqrt(nvi) * dvi;
+    var thDia = clamp(0.060 * Math.sqrt(pEst / 150), 0.034, 0.125);
+    var runnerLen = clamp(0.30 * 6000 / npp, 0.115, 0.50), runnerDia = 0.80 * Math.sqrt(nvi) * dvi;
     // spec.throttles 'individual': one throttle per runner on the stock and open intakes (§9); absent = one throttle body
     var throttles = spec.throttles === undefined ? 'single' : oneOf(spec.throttles, ['individual'], 'spec.throttles');
     var intake = {
@@ -139,11 +141,12 @@ function esConfig(ES) {
     if (headers === 'unequal' && nG !== 2) headers = 'equal';
 
     var lineLen = { front: 3.4, mid: 1.3, rear: 0.9 }[position];
-    var aTot = 0.17e-4 * pLine * (variant === 'sport' || variant === 'straight' ? 1.2 : 1) * dScale * dScale;
+    var aTot = 0.17e-4 * pLine * (exTmpl === 'sport' || exTmpl === 'straight' ? 1.2 : 1) * dScale * dScale;
     function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.095); }
 
     var priDia = clamp(0.038 * Math.pow(vdCyl / 0.0005, 0.4), 0.024, 0.056);
-    var eqLen = clamp(0.62 * 6500 / npp, 0.30, 0.95);
+    var eqLen = clamp(0.62 * 6500 / npp, 0.18, 0.95);
+    var uScale = npp > 7500 ? Math.max(0.45, 7500 / npp) : 1;
     var primaries = [];
     for (i = 0; i < n; i++) primaries.push({ len: 0, dia: priDia });
     for (var g = 0; g < nG; g++) {
@@ -152,7 +155,7 @@ function esConfig(ES) {
         var c = grp[j], len;
         if (headers === 'log') len = (0.12 + 0.09 * (grp.length - 1 - j)) * (turbo ? 0.8 : 1);   // outlet at the group's last cylinder
         else if (headers === 'equal') len = eqLen * (1 + 0.015 * Math.sin(2.39996 * (c + 1)));
-        else if (headers === 'unequal') len = 0.30;
+        else if (headers === 'unequal') len = 0.30 * uScale;
         else len = 0.38;
         primaries[c].len = len;
       }
@@ -160,8 +163,8 @@ function esConfig(ES) {
 
     // merge decision
     var merge = 'none', mergeAt = 0, headerBranch = null, collLen = headers === 'tri-y' ? 0.30 : K.collectorLen;
-    if (variant === 'open' || nG === 1) merge = 'none';
-    else if (headers === 'unequal') { merge = 'y'; headerBranch = [0.05, 0.60]; }
+    if (exTmpl === 'open' || nG === 1) merge = 'none';
+    else if (headers === 'unequal') { merge = 'y'; headerBranch = [0.05 * uScale, 0.60 * uScale]; }
     else if (headers === 'tri-y') merge = 'y';
     else if (!twoBanks && n === 6 && nG === 2 && exLayout === 'single') { merge = 'y'; headerBranch = [0.3, 0.3]; }
     else if (exLayout === 'single') { merge = 'y'; mergeAt = 0.15 * lineLen; }
@@ -177,15 +180,15 @@ function esConfig(ES) {
     var collectors = [], branches = [], tail = [], tips;
     for (g = 0; g < nG; g++) collectors.push({ len: collLen, dia: dBranch });
 
-    if (variant === 'open' && turbineFirst) {
+    if (exTmpl === 'open' && turbineFirst) {
       for (g = 0; g < nG; g++) branches.push([]);
       tail = [turbine(0), { t: 'tip', dia: dTail }];
       tips = 1;
-    } else if (variant === 'open') {
+    } else if (exTmpl === 'open') {
       for (g = 0; g < nG; g++) branches.push(nShaft > 0 ? [turbine(g < nShaft ? g : 0), { t: 'tip', dia: dBranch }] : [{ t: 'tip', dia: dBranch }]);
       tips = nG;
     } else {
-      var tmpl = template(variant);
+      var tmpl = template(exTmpl);
       var split = splitAt(tmpl, lineLen, mergeAt);
       for (g = 0; g < nG; g++) {
         var br = nShaft > 0 && !turbineFirst ? [turbine(g < nShaft ? g : 0)] : [];   // §11 turbine right after the collector
@@ -250,7 +253,7 @@ function esConfig(ES) {
       tqCap: boosted && !Array.isArray(tune.induction) && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
       inertia: spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : K.jBase + K.jPerL * vdL,   // crank+flywheel+clutch at the crank
       cam: { sc: sc, durI: durI, durE: durE, ivo: ivo, ivc: ivo + durI, evo: evo, evc: evo + durE, overlap: overlap, vvtI: vvtShift * 4 / 7, vvtE: vvtShift * 3 / 7,
-        nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc) * dve * (1 + 0.5 * camDur / 240) },
+        nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc + 0.06 * scHi) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc + 0.06 * scHi) * dve * (1 + 0.5 * camDur / 240) },
       ignition: { advance: advance, pops: !!ign.pops },
       intake: intake,
       exhaust: { variant: variant, layout: exLayout, headers: headers, crossover: crossover, length: lineLen, diameterScale: dScale,

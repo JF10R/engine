@@ -76,10 +76,15 @@ function esEngine(ES) {
         var bxIn = pre ? { vol: compressor(B.B(sn)) } : { end: B.B(sn) };
         var box = B.pipe({ len: bx.len, dia: bx.dia, side: ps, gain: bx.gain, fc: bx.fc, key: keyOf('in:box', bx) });
         B.orifice(bxIn, { end: B.A(box) }, { cda: I.filterCda, key: 'in:filter' });
-        var du = B.pipe({ len: I.duct.len, dia: I.duct.dia, side: ps, key: keyOf('in:duct', I.duct) });
-        B.junction([B.B(box), B.A(du)]);
-        up = B.B(du);
-        if (warmPre) S.plenLines.push(box, du);
+        if (ind && !pre) {
+          // NA individual throttles draw directly from the airbox (no single-throttle car duct in series with the stacks)
+          up = B.B(box);
+        } else {
+          var du = B.pipe({ len: I.duct.len, dia: I.duct.dia, side: ps, key: keyOf('in:duct', I.duct) });
+          B.junction([B.B(box), B.A(du)]);
+          up = B.B(du);
+          if (warmPre) S.plenLines.push(box, du);
+        }
       } else {
         var op = B.pipe({ len: I.openPipe.len, dia: I.openPipe.dia, side: 0, key: keyOf('in:open', I.openPipe) });
         B.openEnd({ end: B.A(op), radius: I.openPipe.dia / 2, stem: 0 });

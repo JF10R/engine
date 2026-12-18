@@ -39,7 +39,9 @@ function esSim(ES) {
       ca50 = (S.pedalS < 0.02 ? K.ca50Idle : K.ca50Base) - cfg.ignition.advance + K.ca50PerKPa * Math.max(0, S.mapF - 110) + C.retard;
     }
     S.lambda = lam;
-    var dth = K.burnBase * (1 + K.burnXr * xr) * (0.8 + 0.2 * rpm / 3000) * (1 + K.burnLoad * (1 - Math.min(load, 1)));
+    // turbulent flame speed scales with piston speed at high rpm (Heywood Ch. 9): crank-angle burn duration plateaus above 7000 rpm
+    var rpmB = rpm <= 7000 ? rpm : 7000;
+    var dth = K.burnBase * (1 + K.burnXr * xr) * (0.8 + 0.2 * rpmB / 3000) * (1 + K.burnLoad * (1 - Math.min(load, 1)));
     dth = dth < K.burnMin ? K.burnMin : dth > K.burnMax ? K.burnMax : dth;
     ca50 += K.ca50Spread * v * g1; dth *= 1 + K.burnSpread * v * g2;
     S.cQ1[i] = eta * mair * K.qAir * Math.min(1, 1 / lam);
@@ -269,7 +271,9 @@ function esSim(ES) {
       ES.netJunctions(N); ES.netOpenEnds(N); ES.netVolumes(N); ES.netWrite(N);
 
       // ---------- crank and load (§7)
-      var sp = cfg.stroke * rpm / 30, fmep = (K.fmepA + K.fmepB * sp + K.fmepC * sp * sp) * 1e5;   // §7: mean piston speed, m/s
+      // §7: mean piston speed (m/s); modern high-speed low-friction DOHC/race pistons taper quadratic hydrodynamic drag above 18 m/s
+      var sp = cfg.stroke * rpm / 30, spQ = sp <= 18 ? sp : 18 + 0.25 * (sp - 18);
+      var fmep = (K.fmepA + K.fmepB * sp + K.fmepC * spQ * spQ) * 1e5;
       var tauF = fmep * vdTot / (4 * Math.PI) * (omega < 5 ? omega / 5 : 1);
       var tauL = 0, J = Jeng;
       if (loadMode === 1) {

@@ -41,7 +41,7 @@ if (require.main === module) {
   // Refuse to fit while the kernel ignores spec.breath: every engine would land on a bound.
   const probe = B.specById('test-v8'), p10 = powerAt(probe, 1, 6000), p13 = powerAt(probe, 1.3, 6000);
   if (!(p13 / p10 > 1.01)) { console.error(`spec.breath has no effect (test-v8 at 6000: ${p10.toFixed(1)} kW at 1.0 and ${p13.toFixed(1)} kW at 1.3): nothing written`); process.exit(2); }
-  const all = [...Object.keys(B.FALLBACK), ...B.CATALOG.map(e => e.id)].filter((id, i, a) => a.indexOf(id) === i);
+  const all = B.CATALOG.map(e => e.id);
   const ids = ARGS.length ? ARGS : all;
   const out = { ...B.BREATH };
   for (const id of ids) {
