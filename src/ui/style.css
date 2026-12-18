@@ -180,7 +180,6 @@ details > .body { padding: 8px 0 6px; }
   .gauge:first-child { grid-column: 1; grid-row: 1; }
   .gauge:last-child { grid-column: 2; grid-row: 1; }
   .gauges > .console { grid-column: 1 / -1; grid-row: 2; }
-  .pedal > .gas { flex: 1 1 calc(50% - 8px); }
   .gauges .drive-top { grid-auto-flow: column; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto; height: auto; }
   .gauges .big { padding: 4px 10px; }
   .gauges .big-val { font-size: 30px; }
@@ -209,6 +208,10 @@ details > .body { padding: 8px 0 6px; }
 .pedal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
 .pedal > .gas { flex: 0 1 200px; min-width: 0; }
 .pedal-hold { flex: 1 1 220px; min-width: 0; }
+@container bench (max-width: 620px) {
+  .pedal { gap: 8px 10px; }
+  .pedal > .gas { flex: 1 1 calc(50% - 5px); }
+}
 .gas { min-height: 58px; padding: 8px; background: var(--plate); border: 2px solid var(--steel); border-radius: 2px; cursor: pointer; touch-action: none; user-select: none;
   font: 700 22px/1 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
 .gas small { display: block; margin-top: 4px; font: 400 12px var(--font-body); letter-spacing: 0; color: var(--steel); text-transform: none; }
@@ -254,6 +257,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
 .btnrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 8px; }
 .chk { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .times-panel { margin: 14px 0 0; }
+.col-bench > .times-panel { margin: 0 0 10px; }
 .times-panel .note { margin: 6px 0 0; font-size: 12px; }
 .times { width: 100%; border-collapse: collapse; font-size: 13px; }
 .times th, .times td { padding: 3px 4px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
@@ -295,6 +299,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
   .cell .val { font-size: 20px; }
   .spectrum { height: 72px; }
   .times-panel { margin-top: 8px; }
+  .col-bench > .times-panel { margin: 0 0 8px; }
 }
 
 /* short viewports (laptops): tighter vertical rhythm so the whole bench stays in view */
@@ -303,7 +308,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
   .brand { font-size: 19px; }
   .brand small { display: none; }
   .start { padding: 7px 14px; font-size: 15px; }
-  .col { padding-top: 6px; padding-bottom: 10px; }
+  .col { padding-top: 6px; padding-bottom: 6px; }
   h2 { margin-bottom: 5px; padding-bottom: 4px; font-size: 13px; }
   .setup { margin-bottom: 6px; }
   .setup-row { gap: 0 12px; }
@@ -324,6 +329,6 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 2px 5px; border: 1px solid cur
   .cell { padding: 3px 8px 4px; }
   .cell .lbl { font-size: 12px; }
   .cell .val { font-size: 22px; line-height: 1.1; }
-  .panels { margin-bottom: 8px; }
+  .panels { margin-bottom: 2px; }
   .spectrum, .engine-view { min-height: clamp(80px, 13vh, 142px); }
 }
