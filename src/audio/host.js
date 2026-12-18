@@ -69,7 +69,7 @@
 
   function withTimeout(p, ms, what) {
     return new Promise(function (resolve, reject) {
-      var t = setTimeout(function () { reject(new Error(what + ' : délai dépassé')); }, ms);
+      var t = setTimeout(function () { reject(new Error(what + ': timed out')); }, ms);
       p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
     });
   }
@@ -87,7 +87,7 @@
 
     function buildGraph() {
       var AC = global.AudioContext || global.webkitAudioContext;
-      if (!AC) throw new Error('Web Audio indisponible dans ce navigateur.');
+      if (!AC) throw new Error('Web Audio is not available in this browser.');
       ctx = new AC({ latencyHint: 'interactive' });
       master = ctx.createGain();
       master.gain.value = volume * volume;
@@ -119,7 +119,7 @@
           if (m.type === 'telemetry') { if (opts.onTelemetry) opts.onTelemetry(m); }
           else if (m.type === 'error') fail(m.message);
         };
-        n.onprocessorerror = function () { fail('Le moteur audio (worklet) s’est arrêté.'); };
+        n.onprocessorerror = function () { fail('The audio engine (worklet) has stopped.'); };
         n.connect(master);
         node = n;
         n.port.postMessage({ type: 'config', cfg: cfg });
@@ -155,20 +155,20 @@
         for (var k in t) m[k] = t[k];
         opts.onTelemetry(m);
       }, 33));
-      setPath('Fil principal (tampons programmés)');
+      setPath('Main thread (scheduled buffers)');
     }
 
     // Must be called from a click handler: the AudioContext is created synchronously here.
     function start() {
       if (starting) return starting;
-      if (!cfg) return Promise.reject(new Error('Aucune configuration moteur.'));
+      if (!cfg) return Promise.reject(new Error('No engine configuration.'));
       var resumed;
       try {
         if (!ctx) buildGraph();
         resumed = ctx.resume();
       } catch (e) { return Promise.reject(e); }
       starting = Promise.resolve(resumed).then(function () {
-        if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet indisponible');
+        if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet is not available');
         return tryWorklet('blob').catch(function () { return tryWorklet('data'); });
       }).catch(function () {
         startMain();
