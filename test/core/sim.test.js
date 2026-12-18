@@ -74,6 +74,26 @@ test('idle holds, telemetry object is reused', () => {
   assert.ok(lo > 600 && hi < 950 && t.running, `idle ${lo.toFixed(0)}-${hi.toFixed(0)} rpm`);
 });
 
+test('light-crank individual-throttle idle holds, survives tip-in and returns after a blip', () => {
+  const bike = Object.assign({}, F.I4, {
+    id: 'k-bike', layoutKey: 'i4-cross', bore: 79, stroke: 50.9, compression: 13, displacement_cc: 998, vvt: false,
+    throttles: 'individual', idle: 1300, redline: 13750, position: 'mid', inertia_kgm2: 0.025,
+    exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
+    rated: { power_kW: 148, power_rpm: 13500, torque_Nm: 112, torque_rpm: 11500 }
+  });
+  const sim = make(bike);
+  render(sim, 5);
+  let sum = 0; const t = sim.telemetry();
+  for (let i = 0; i < 20; i++) { render(sim, 0.1); sim.telemetry(); assert.ok(t.running); sum += t.rpm; }
+  assert.ok(Math.abs(sum / 20 / bike.idle - 1) < 0.05, `idle mean ${(sum / 20).toFixed(0)} for ${bike.idle}`);
+  sim.setControls({ pedal: 1 }); render(sim, 0.5); sim.telemetry();
+  assert.ok(t.running && t.rpm > 4000, `tip-in: running=${t.running}, rpm=${t.rpm.toFixed(0)}`);
+  sim.setControls({ pedal: 0 }); render(sim, 4.5);
+  let sum2 = 0;
+  for (let i = 0; i < 15; i++) { render(sim, 0.1); sim.telemetry(); assert.ok(t.running); sum2 += t.rpm; }
+  assert.ok(Math.abs(sum2 / 15 / bike.idle - 1) < 0.05, `post-blip mean ${(sum2 / 15).toFixed(0)} for ${bike.idle}`);
+});
+
 test('reconfigure keeps speed and has no click (identical and changed configs)', () => {
   const straight = { exhaust: { variant: 'straight' } };
   for (const [from, tune] of [[{}, {}], [{}, { exhaust: { crossover: 'x' } }], [{}, straight], [straight, {}]]) {
@@ -85,4 +105,58 @@ test('reconfigure keeps speed and has no click (identical and changed configs)',
     assert.ok(swap <= 2 * Math.max(before, after), `${JSON.stringify(tune)}: swap ${swap.toFixed(4)}, steady ${before.toFixed(4)}/${after.toFixed(4)}`);
     assert.ok(Math.abs(sim.telemetry().rpm - 3500) < 150, `rpm ${sim.telemetry().rpm.toFixed(0)}`);
   }
+});
+
+test('C63 governed at 280 km/h: VVT latch prevents skipped firings, level bursts, and torque dips', () => {
+  const B = require('../../tools/lib/bench.js');
+  const spec = B.specById('mercedes-c63-amg-edition-507');
+  const b = B.open(spec, {}, { seed: 1, controls: { loadMode: 'drive', pedal: 1, shiftMode: 'auto', mic: 'rear', room: 'open' } });
+  b.run(28, { pedal: 1 });
+  const r = b.run(6, { pedal: 1 });
+  const win = 512, dbs = [];
+  for (let i = 0; i < r.trace.length; i++) {
+    let e = 0;
+    for (let k = 0; k < win && i * win + k < r.L.length; k++) {
+      const m = 0.5 * (r.L[i * win + k] + r.R[i * win + k]);
+      e += m * m;
+    }
+    dbs.push(10 * Math.log10(Math.max(e / win, 1e-12)));
+  }
+  const medDb = [...dbs].sort((a, b2) => a - b2)[Math.floor(dbs.length / 2)];
+  const maxBurst = Math.max(...dbs) - medDb;
+  let maxTqDrop = 0;
+  for (let i = 1; i < r.trace.length; i++) {
+    const drop = r.trace[i - 1].torque_Nm - r.trace[i].torque_Nm;
+    if (drop > maxTqDrop) maxTqDrop = drop;
+  }
+  // Basis (seed 1): with the IVC latch 2.40 dB and 9.2 N.m; without it (main 457109a) 15.79 dB and 145.7 N.m.
+  // 3.5 dB stays under gate 8o's own 4 dB burst limit; 25 N.m is an estimate between the two torque figures.
+  assert.ok(maxBurst <= 3.5, `governed 280 km/h burst ${maxBurst.toFixed(2)} dB above median (${medDb.toFixed(2)} dBFS)`);
+  assert.ok(maxTqDrop <= 25, `governed 280 km/h step torque drop ${maxTqDrop.toFixed(1)} N.m`);
+});
+
+test('VVT IVC latch: rising MAP across the VVT band never skips combustion', () => {
+  // #5: when MAP rises through 45..85 kPa, VVT shifts ivcE downward; a naive phOld < ivcE && ph >= ivcE
+  // crossing check skipped decide() for a cylinder, causing a single-cycle misfire and ~14 dB exhaust spike.
+  const cfg = ES.buildConfig(F.I4, {}, LAYOUTS);
+  const bl = new Float32Array(512), br = new Float32Array(512);
+  let worst = 0;
+  for (let d = 0; d < 12; d++) {
+    const sim = ES.createSim(cfg, { sampleRate: 48000, seed: 1, rpm: 3500 });
+    sim.setControls({ dynamics: 0, mic: 'rear', loadMode: 'hold', holdRpm: 3500, pedal: 0.15 });
+    for (let k = 0; k < 30; k++) sim.process(bl, br);
+    if (d) { const pad = new Float32Array(d * 64); sim.process(pad, pad); }
+    sim.setControls({ pedal: 0.45 });
+    const lev = [];
+    for (let k = 0; k < 25; k++) {
+      sim.process(bl, br);
+      let e = 0; for (let i = 0; i < 512; i++) { const m = 0.5 * (bl[i] + br[i]); e += m * m; }
+      lev.push(10 * Math.log10(Math.max(e / 512, 1e-24)));
+    }
+    for (let i = 4; i < lev.length - 4; i++) {
+      const w = lev.slice(i - 4, i + 5).sort((a, b) => a - b);
+      worst = Math.max(worst, lev[i] - w[4]);
+    }
+  }
+  assert.ok(worst < 6, `single-cycle misfire spike during VVT MAP ramp: +${worst.toFixed(1)} dB`);
 });

@@ -26,7 +26,6 @@ function esMix(ES) {
     M.fBuf = new Float64Array(tot); M.fA = 1; M.fWet = 0; M.room = 0;
     M.hpA = 1 / (1 + 6.283185307179586 * K.outHp / fs); M.hpX = new Float64Array(2); M.hpY = new Float64Array(2);
     M.fade = 0; M.env2 = 0; M.gain = 0; M.msEx = 0; M.msIn = 0; M.msMech = 0; M.aRms = 1 / (K.rmsTau * fs);
-    M.ePh = 0; M.ePh2 = 0; M.eAmp = 0;
     M.calOn = false; M.calSum = 0; M.calN = 0;
     M.ms2 = 0; M.aMs2 = 1 / (0.03 * fs); M.aAtt = 1 / (K.envAtt * fs); M.aRel = 1 / (K.envRel * fs); M.aGain = 1 / (K.gainSmooth * fs);
     M.refGain = 0.009; M.refLevel = 20; M.direct = false; M.dyn = 0.3; M.volume = 1;
@@ -90,9 +89,6 @@ function esMix(ES) {
     var settleMode = fadeMode === 3, aFast = 1 / (0.01 * M.fs);
     if (settleMode) fadeMode = 1;
     var envOn = fadeMode !== 1 || settleMode;
-    // subtle electric motor / inverter whine when hybrid electric drive is delivering torque (zero-cost no-op for non-hybrids)
-    var eTarget = (S.eLoad > 1e-4 && S.eSpeed > 0.5) ? 0.22 * S.eLoad * (S.eSpeed < 4 ? (S.eSpeed - 0.5) / 3.5 : 1) : 0;
-    var eOn = eTarget > 0 || M.eAmp > 1e-6, eInc = 6.283185307179586 * (180 + 3.5 * (S.eSpeed || 0)) / M.fs;
     for (var s = 0; s < len; s++) {
       var exL = 0, exR = 0, exSum = 0;
       for (var k = 0; k < nt; k++) {
@@ -115,12 +111,6 @@ function esMix(ES) {
       var ysl = lp[2]; ysl += micA[3] * (ysh * K.sheetGain - ysl); lp[2] = ysl;
       M.msEx += aR * (exSum * exSum - M.msEx); M.msIn += aR * (xin * xin - M.msIn); M.msMech += aR * (ym * ym - M.msMech);
       var center = 0.7071067811865476 * (mic[2] * yi + mic[4] * yml + mic[6] * ysl);
-      if (eOn) {
-        M.eAmp += 0.001 * (eTarget - M.eAmp);
-        M.ePh += eInc; if (M.ePh > 6.283185307179586) M.ePh -= 6.283185307179586;
-        M.ePh2 += 2.0 * eInc; if (M.ePh2 > 6.283185307179586) M.ePh2 -= 6.283185307179586;
-        center += M.eAmp * (Math.sin(M.ePh) + 0.35 * Math.sin(M.ePh2));
-      }
       var dW = M.dW, dN1 = M.dN - 1;
       M.dC[dW] = center; M.dEL[dW] = exL; M.dER[dW] = exR; M.dW = (dW + 1) & dN1;
       center = M.dC[(dW - M.dCd) & dN1]; var exLd = M.dEL[(dW - M.dEd) & dN1], exRd = M.dER[(dW - M.dEd) & dN1];

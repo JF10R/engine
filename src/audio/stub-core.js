@@ -32,12 +32,18 @@ function esStubCore(ES) {
     if (!(idle >= 300 && idle <= 6000)) throw new Error('Idle out of range (300 to 6000 rpm).');
     if (!(redline >= idle + 1000)) throw new Error('Redline must exceed idle by at least 1000 rpm.');
     var ind = tune.induction === null || tune.induction === undefined ? (spec.induction || []) : tune.induction;
-    var boost = 0, turbos = 0, blower = null;
+    var boost = 0, turbos = 0, blower = null, turboArr = 'single';
+    // same rules as the kernel: one entry (config.js), count 2/3/4 else 1, parallel from 2 turbos (induction.js)
+    if (ind.length > 1) throw new Error('induction: one entry only is simulated (got ' + ind.length + ')');
     for (var i = 0; i < ind.length; i++) {
       var b = num(ind[i].boost_kPa, 0);
       if (b < 0 || b > 400) throw new Error('Boost pressure out of range (0 to 400 kPa).');
       if (b > boost) boost = b;
-      if (ind[i].type === 'turbo') turbos += (ind[i].count === 2 ? 2 : 1);
+      if (ind[i].type === 'turbo') {
+        var tc = ind[i].count;
+        turbos = tc === 2 || tc === 3 || tc === 4 ? tc : 1;
+        turboArr = ind[i].arrangement === 'parallel' || ind[i].arrangement === 'sequential' || turbos >= 2 ? 'parallel' : 'single';
+      }
       else blower = ind[i].kind || 'roots';
     }
     var ex = tune.exhaust || {};
@@ -75,7 +81,7 @@ function esStubCore(ES) {
       fire: L.fire.slice(), bank: L.bank.slice(),
       fuel: spec.fuel || 'gasoline',
       idle: idle, redline: redline,
-      boost_kPa: boost, turbos: turbos, blower: blower, turboSize: num(ind[0] && ind[0].size, 0.5),
+      boost_kPa: boost, turbos: turbos, turboArrangement: turboArr, blower: blower, turboSize: num(ind[0] && ind[0].size, 0.5),
       variant: variant, diameterScale: dscale,
       headers: pick(ex.headers, spec.exhaust && spec.exhaust.headers),
       overlap: num(cam.overlap, 0), duration: num(cam.duration, 0),
@@ -108,7 +114,7 @@ function esStubCore(ES) {
     var fade = 1;
     var v = 0, gear = 1, shiftT = 0, sinceShift = 9, dist = 0, lastReset = 0, tcsAct = false, limAct = false, clutchV = 1, slipV = 0, accG = 0;
     var run = { t_s: 0, t100_s: 0, t200_s: 0, t400m_s: 0, vmax_kmh: 0 };
-    var tel = { rpm: 0, pedal: 0, throttle: 0, map_kPa: 30, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1,
+    var tel = { rpm: 0, crank_deg: 0, pedal: 0, throttle: 0, map_kPa: 30, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1,
       egt_K: 500, ve: 0.8, residual: 0.05, pmax_bar: 0, backpressure_kPa: 0, turbo_rpm: turboRpm, fuelCut: false, limiter: false,
       running: false, stemRms: { exhaust: 0, intake: 0, mech: 0 },
       speed_kmh: 0, gear: 0, gearCount: 0, clutch: 1, slip: 0, accel_g: 0, distance_m: 0, shifting: false, tcsActive: false, speedLimited: false, run: run };
@@ -145,7 +151,7 @@ function esStubCore(ES) {
         else if (gear > 1 && rn < 1.3 * idle && sinceShift > 0.6) want = gear - 1;
       }
       if (want !== gear && want > 0 && wheelRpm * V.ratios[want - 1] * V.final > redline) want = gear; // refused: would over-rev
-      if (want !== gear) { gear = want; shiftT = V.gearboxType === 'dct' ? 0.09 : V.gearboxType === 'auto' ? 0.25 : 0.35; sinceShift = 0; }
+      if (want !== gear) { gear = want; shiftT = V.gearboxType === 'dct' ? 0.09 : V.gearboxType === 'sequential' ? 0.07 : V.gearboxType === 'auto' ? 0.25 : 0.35; sinceShift = 0; }   // sequential: the kernel's measured mean (tools/lib/quasistatic.js GAP)
       var ratio = gear > 0 ? V.ratios[gear - 1] * V.final : 0;
       var locked = ratio * wheelRpm, NL = idle + 300 + pedal * pedal * (0.45 * redline - idle), target;
       var brake = Math.max(0, Math.min(1, ctl.brake || 0));
@@ -293,7 +299,7 @@ function esStubCore(ES) {
       var pw = tq * rpm * 2 * Math.PI / 60 / 1000;
       var egtT = 560 + 430 * (thr * (0.4 + 0.6 * rpm / redline)) + (c.variant === 'open' ? -40 : 0) + (c.fuel === 'diesel' ? -100 : 0);
       egt += ((running ? egtT : 300) - egt) * Math.min(1, dt * 0.6);
-      tel.rpm = rpm; tel.pedal = pedal; tel.throttle = thr;
+      tel.rpm = rpm; tel.crank_deg = phase; tel.pedal = pedal; tel.throttle = thr;
       tel.map_kPa = running ? 28 + 73 * thr * (0.8 + 0.2 * rpm / redline) + boost : 101.3;
       tel.boost_kPa = boost; tel.torque_Nm = tq; tel.power_kW = pw;
       tel.airflow_gps = pw * 0.8 + rpm * 0.002; tel.lambda = fuelCut ? 9.99 : (thr > 0.85 && c.boost_kPa > 0 ? 0.86 : 1.0);

@@ -83,7 +83,8 @@ var I18N = (function () {
     'ind.parallel': 'Biturbo parallèle',
     'ind.triturbo': 'Triturbo parallèle',
     'ind.quadturbo': 'Quadriturbo parallèle',
-    'ind.sequential': 'Biturbo séquentiel (simulé en parallèle)',
+    'ind.sequential': 'Biturbo séquentiel',
+    'ind.quadSequential': 'Quadriturbo séquentiel',
     'ind.sc': 'Compresseur {k}',
     'ind.kind.roots': 'Roots',
     'ind.kind.twinscrew': 'à vis',
@@ -164,10 +165,10 @@ var I18N = (function () {
     'run.rollLast': ' · dernier départ lancé à {v} km/h',
     'run.roll': ' · départ lancé à {v} km/h',
     'gas': 'Gaz',
-    'gas.hint': 'maintenir, ou barre d\'espace',
+    'gas.hint': 'maintenir ou Espace (100 %) · Maj+Espace (30 %)',
     'brake': 'Frein',
     'brake.hint': 'maintenir',
-    'pedal.hold': 'Pédale tenue',
+    'pedal.hold': 'Pédale tenue (0–9)',
     'drive.shifting': 'Boîte',
     'drive.down': 'Rétrograder',
     'drive.up': 'Monter',
@@ -265,8 +266,10 @@ var I18N = (function () {
     'o.ind.atmo': 'Atmosphérique',
     'o.ind.turbo': 'Turbo',
     'o.ind.biturbo': 'Biturbo',
+    'o.ind.biturboSeq': 'Biturbo séquentiel',
     'o.ind.triturbo': 'Triturbo',
     'o.ind.quadturbo': 'Quadriturbo',
+    'o.ind.quadturboSeq': 'Quadriturbo séquentiel',
     'o.ind.roots': 'Compresseur Roots',
     'o.ind.twinscrew': 'Compresseur à vis',
     'o.ind.centrifugal': 'Compresseur centrifuge',
@@ -291,10 +294,13 @@ var I18N = (function () {
     'o.box.manual': 'Manuelle',
     'o.box.auto': 'Automatique',
     'o.box.dct': 'Double embrayage',
+    'o.box.sequential': 'Séquentielle',
     'o.box.direct': 'Prise directe',
     'o.grip.street': 'Route',
     'o.grip.sport': 'Sport',
-    'o.grip.track': 'Piste'
+    'o.grip.track': 'Piste',
+    'err.turboSplit': '{t} turbos exigent de répartir les {c} cylindres en groupes égaux.',
+    'err.turboSplitBanks': '{t} turbos exigent de répartir chaque banc en groupes égaux ({c} cylindres sur deux bancs).'
   };
 
   var en = {
@@ -376,7 +382,8 @@ var I18N = (function () {
     'ind.parallel': 'Parallel twin-turbo',
     'ind.triturbo': 'Parallel triple-turbo',
     'ind.quadturbo': 'Parallel quad-turbo',
-    'ind.sequential': 'Sequential twin-turbo (simulated as parallel)',
+    'ind.sequential': 'Sequential twin-turbo',
+    'ind.quadSequential': 'Sequential quad-turbo',
     'ind.sc': '{k} supercharger',
     'ind.kind.roots': 'Roots',
     'ind.kind.twinscrew': 'twin-screw',
@@ -457,10 +464,10 @@ var I18N = (function () {
     'run.rollLast': ' · last start was a rolling start at {v} km/h',
     'run.roll': ' · rolling start at {v} km/h',
     'gas': 'Throttle',
-    'gas.hint': 'hold, or space bar',
+    'gas.hint': 'hold or Space (100%) · Shift+Space (30%)',
     'brake': 'Brake',
     'brake.hint': 'hold',
-    'pedal.hold': 'Pedal hold',
+    'pedal.hold': 'Pedal hold (0–9)',
     'drive.shifting': 'Shift mode',
     'drive.down': 'Downshift',
     'drive.up': 'Upshift',
@@ -558,8 +565,10 @@ var I18N = (function () {
     'o.ind.atmo': 'Naturally aspirated',
     'o.ind.turbo': 'Turbo',
     'o.ind.biturbo': 'Twin-turbo',
+    'o.ind.biturboSeq': 'Sequential twin-turbo',
     'o.ind.triturbo': 'Triple-turbo',
     'o.ind.quadturbo': 'Quad-turbo',
+    'o.ind.quadturboSeq': 'Sequential quad-turbo',
     'o.ind.roots': 'Roots supercharger',
     'o.ind.twinscrew': 'Twin-screw supercharger',
     'o.ind.centrifugal': 'Centrifugal supercharger',
@@ -584,10 +593,13 @@ var I18N = (function () {
     'o.box.manual': 'Manual',
     'o.box.auto': 'Automatic',
     'o.box.dct': 'Dual-clutch',
+    'o.box.sequential': 'Sequential',
     'o.box.direct': 'Direct drive',
     'o.grip.street': 'Street',
     'o.grip.sport': 'Sport',
-    'o.grip.track': 'Track'
+    'o.grip.track': 'Track',
+    'err.turboSplit': '{t} turbos require splitting the {c} cylinders into equal groups.',
+    'err.turboSplitBanks': '{t} turbos require splitting each bank into equal groups ({c} cylinders on two banks).'
   };
 
   var DICT = { fr: fr, en: en };
@@ -595,13 +607,13 @@ var I18N = (function () {
   // Units: semantic name -> text per language. Anything else (kPa, mm, km/h, °) is the same in both.
   var UNITS = { fr: { rpm: 'tr/min', hp: 'ch', krpm: 'k tr/min' }, en: { rpm: 'rpm', hp: 'hp', krpm: 'k rpm' } };
 
-  // Known French strings from src/audio/host.js, shown in English when lang === 'en'.
+  // Known English strings from src/audio/host.js, shown in French when lang === 'fr'.
   var HOST = {
-    'Fil principal (tampons programmés)': 'Main thread (scheduled buffers)',
-    'Web Audio indisponible dans ce navigateur.': 'Web Audio is not available in this browser.',
-    'Le moteur audio (worklet) s’est arrêté.': 'The audio engine (worklet) has stopped.',
-    'Aucune configuration moteur.': 'No engine configuration.',
-    'AudioWorklet indisponible': 'AudioWorklet is not available'
+    'Main thread (scheduled buffers)': 'Fil principal (tampons programmés)',
+    'Web Audio is not available in this browser.': 'Web Audio indisponible dans ce navigateur.',
+    'The audio engine (worklet) has stopped.': 'Le moteur audio (worklet) s’est arrêté.',
+    'No engine configuration.': 'Aucune configuration moteur.',
+    'AudioWorklet is not available': 'AudioWorklet indisponible'
   };
 
   var lang = 'en', listeners = [];
@@ -630,7 +642,7 @@ var I18N = (function () {
     if (typeof o === 'string') return o;
     return lang === 'en' ? (o.labelEn || o.label || '') : (o.label || o.labelEn || '');
   }
-  function host(m) { return lang === 'fr' ? m : (HOST[m] || String(m).replace(/ : délai dépassé$/, ': timed out')); }
+  function host(m) { return lang === 'en' ? m : (HOST[m] || String(m).replace(/: timed out$/, ' : délai dépassé')); }
 
   function apply(root) {
     var doc = typeof document !== 'undefined' ? document : null;

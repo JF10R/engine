@@ -352,39 +352,81 @@ test('8o. traction control, shifts and the speed governor leave no chop in the s
 
 // The user, 2026-12-16: « les changements de vitesse sur les motos font des gros bruits étranges ». Baseline that day (ef614d7):
 // the cut is 6.0 to 6.7 dB louder than the pull, braking downshifts stray 6.4 to 7.6 dB, overrun exhaust is 12.5 dB over full throttle.
-const BIKE = B.specById('kawasaki-ninja-h2');   // the bike of the complaint: quickshifter, 14 000 rpm, supercharged
+const BIKES = [
+  B.specById('kawasaki-ninja-h2'),        // supercharged, 14 000 rpm, quickshifter
+  B.specById('yamaha-yzf-r1-crossplane')  // naturally aspirated superbike, 13 750 rpm, quickshifter
+];
 test('8p. a quickshift bike: the cut is never louder than the pull, downshifts leave no hole, overrun stays under full throttle', opt, () => {
-  const ck = checks(), c = car(BIKE, {}, { mic: 'rear' }), tr = [], lev = [], dB = x => 20 * Math.log10(Math.max(x, 1e-9)); c.reset();
-  const go = (seconds, ctl) => { for (let t = 0; t < seconds; t += 0.5, ctl = undefined) { const r = c.run(0.5, ctl), per = r.L.length / r.trace.length;
-    r.trace.forEach((x, k) => { let e = 0; const i0 = Math.round(k * per), i1 = Math.round((k + 1) * per); for (let i = i0; i < i1; i++) { const m = 0.5 * (r.L[i] + r.R[i]); e += m * m; } lev.push(10 * Math.log10(Math.max(e / (i1 - i0), 1e-24))); });
-    tr.push(...r.trace); } };
-  go(9, { pedal: 1, brake: 0 }); go(1.5, { pedal: 0 }); go(6, { brake: 0.6 });   // pull through the gears, lift, brake
-  const shifts = []; tr.forEach((t, i) => { if (i && t.shifting && !tr[i - 1].shifting) { let j = i; while (tr[j] && tr[j].shifting) j++; if (j + rows(0.6) < tr.length) shifts.push([i, j]); } });
-  const ups = shifts.filter(([i, j]) => tr[j].gear > tr[i - 1].gear), downs = shifts.filter(([i, j]) => tr[j].gear < tr[i - 1].gear);
-  ck.ok(ups.length >= 2 && downs.length >= 2, `${ups.length} upshift(s) at full throttle, ${downs.length} downshift(s) on the brake`);
-  for (const [i, j] of ups) {
-    const tag = `${tr[i - 1].gear} -> ${tr[j].gear} at ${tr[i].speed_kmh.toFixed(0)} km/h`, pull = avg(lev.slice(i - rows(0.1), i));
-    // an ignition cut removes energy: whatever the line, the cut cannot sound louder than the pull it interrupts
-    ck.ok(Math.max(...lev.slice(i, j)) - pull <= 1.5, `${tag}: the cut is ${(Math.max(...lev.slice(i, j)) - pull).toFixed(1)} dB louder than the pull before it (${((j - i) * DT * 1000).toFixed(0)} ms)`);
-    const burst = Math.max(...lev.slice(j, j + rows(0.3))) - Math.max(pull, avg(lev.slice(j + rows(0.4), j + rows(0.6))));
-    ck.ok(burst <= 4, `${tag}: the sound comes back ${burst.toFixed(1)} dB above the level before and after`);
+  const ck = checks(), dB = x => 20 * Math.log10(Math.max(x, 1e-9));
+  for (const spec of BIKES) {
+    const c = car(spec, {}, { mic: 'rear' }), tr = [], lev = []; c.reset();
+    const go = (seconds, ctl) => { for (let t = 0; t < seconds; t += 0.5, ctl = undefined) { const r = c.run(0.5, ctl), per = r.L.length / r.trace.length;
+      r.trace.forEach((x, k) => { let e = 0; const i0 = Math.round(k * per), i1 = Math.round((k + 1) * per); for (let i = i0; i < i1; i++) { const m = 0.5 * (r.L[i] + r.R[i]); e += m * m; } lev.push(10 * Math.log10(Math.max(e / (i1 - i0), 1e-24))); });
+      tr.push(...r.trace); } };
+    go(9, { pedal: 1, brake: 0 }); go(1.5, { pedal: 0 }); go(6, { brake: 0.6 });   // pull through the gears, lift, brake
+    const shifts = []; tr.forEach((t, i) => { if (i && t.shifting && !tr[i - 1].shifting) { let j = i; while (tr[j] && tr[j].shifting) j++; if (j + rows(0.6) < tr.length) shifts.push([i, j]); } });
+    const ups = shifts.filter(([i, j]) => tr[j].gear > tr[i - 1].gear), downs = shifts.filter(([i, j]) => tr[j].gear < tr[i - 1].gear);
+    ck.ok(ups.length >= 2 && downs.length >= 2, `${spec.id}: ${ups.length} upshift(s) at full throttle, ${downs.length} downshift(s) on the brake`);
+    for (const [i, j] of ups) {
+      const tag = `${spec.id} ${tr[i - 1].gear} -> ${tr[j].gear} at ${tr[i].speed_kmh.toFixed(0)} km/h`, pull = avg(lev.slice(i - rows(0.1), i));
+      // an ignition cut removes energy: whatever the line, the cut cannot sound louder than the pull it interrupts
+      ck.ok(Math.max(...lev.slice(i, j)) - pull <= 1.5, `${tag}: the cut is ${(Math.max(...lev.slice(i, j)) - pull).toFixed(1)} dB louder than the pull before it (${((j - i) * DT * 1000).toFixed(0)} ms)`);
+      const burst = Math.max(...lev.slice(j, j + rows(0.3))) - Math.max(pull, avg(lev.slice(j + rows(0.4), j + rows(0.6))));
+      ck.ok(burst <= 4, `${tag}: the sound comes back ${burst.toFixed(1)} dB above the level before and after`);
+    }
+    for (const [i, j] of downs) {
+      const hole = chop(lev.slice(i - 6, j + rows(0.2) + 6));
+      ck.ok(hole <= 5, `${spec.id} ${tr[i - 1].gear} -> ${tr[j].gear} on the brake: level strays ${hole.toFixed(1)} dB from its 140 ms median`);
+    }
+    // overrun with the fuel cut moves a fraction of the air of full throttle (closed throttle, a third of the speed): its exhaust is well under
+    const wot = avg(tr.slice(ups[0][0] - rows(0.1), ups[0][0]).map(t => t.stemRms.exhaust));
+    const coast = tr.filter(t => t.pedal < 0.02 && t.fuelCut && !t.shifting && t.clutch >= 0.99), loud = coast.reduce((a, t) => t.stemRms.exhaust > a.stemRms.exhaust ? t : a, coast[0]);
+    ck.ok(coast.length > rows(1), `${spec.id}: ${coast.length} row(s) of fuel-cut overrun in gear`);
+    if (loud) ck.ok(dB(loud.stemRms.exhaust / wot) <= -6, `${spec.id} overrun at ${Math.round(loud.rpm)} rpm: exhaust ${dB(loud.stemRms.exhaust / wot).toFixed(1)} dB against full throttle at ${Math.round(tr[ups[0][0] - 1].rpm)} rpm (at least 6 dB under)`);
   }
-  for (const [i, j] of downs) {
-    const hole = chop(lev.slice(i - 6, j + rows(0.2) + 6));
-    ck.ok(hole <= 5, `${tr[i - 1].gear} -> ${tr[j].gear} on the brake: level strays ${hole.toFixed(1)} dB from its 140 ms median`);
-  }
-  // overrun with the fuel cut moves a fraction of the air of full throttle (closed throttle, a third of the speed): its exhaust is well under
-  const wot = avg(tr.slice(ups[0][0] - rows(0.1), ups[0][0]).map(t => t.stemRms.exhaust));
-  const coast = tr.filter(t => t.pedal < 0.02 && t.fuelCut && !t.shifting && t.clutch >= 0.99), loud = coast.reduce((a, t) => t.stemRms.exhaust > a.stemRms.exhaust ? t : a, coast[0]);
-  ck.ok(coast.length > rows(1), `${coast.length} row(s) of fuel-cut overrun in gear`);
-  if (loud) ck.ok(dB(loud.stemRms.exhaust / wot) <= -6, `overrun at ${Math.round(loud.rpm)} rpm: exhaust ${dB(loud.stemRms.exhaust / wot).toFixed(1)} dB against full throttle at ${Math.round(tr[ups[0][0] - 1].rpm)} rpm (at least 6 dB under)`);
   ck.done();
 });
 
 // #22: the full cut of the rev limiter banged about 12 times a second on a car at its redline in top gear (GT-R, 307 km/h).
 test('8q. at its redline in top gear the throttle holds the engine: no fuel cut, a steady speed and level', opt, () => {
-  const spec = B.specById('nissan-gtr-r35'), run = listen(spec, 40), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4)), n = tr.map(t => t.rpm);
-  assert.ok(tr.every(t => t.gear === t.gearCount && t.limiter && !t.fuelCut), `top gear, limiter lamp on, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut`);
-  assert.ok(Math.min(...n) > spec.redline - 80 && Math.max(...n) < spec.redline, `held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm under ${spec.redline}`);
-  assert.ok(chop(lev) <= 3, `level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+  const ck = checks();
+  for (const [id, sec] of [
+    ['nissan-gtr-r35', 40],
+    ['ferrari-458-italia-f136fb', 42],
+    ['ducati-panigale-1199-superquadro', 34],
+    ['porsche-911-gt3-r-992', 32],
+    ['oreca-07-gk428', 32]
+  ]) {
+    const spec = B.specById(id), run = listen(spec, sec), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4)), n = tr.map(t => t.rpm);
+    ck.ok(tr.every(t => t.gear === t.gearCount && t.limiter && !t.fuelCut), `${id}: top gear, limiter lamp on, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut`);
+    // band: main's 80 rpm on the GT-R (7100 rpm) as a share of the redline, since the speed ripple of a held engine scales with its speed
+    ck.ok(Math.min(...n) > spec.redline * (1 - 80 / 7100) && Math.max(...n) < spec.redline, `${id}: held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm under ${spec.redline}`);
+    ck.ok(chop(lev) <= 3, `${id}: level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+  }
+  // #35 follow-up: a turbo-diesel drag-limited at the hold (redline - 60) hunted once the boosted gains were dropped: 8.3 dB for 2.3
+  {
+    const run = listen(B.specById('ram-2500-cummins-67'), 55), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4));
+    ck.ok(tr.every(t => t.gear === t.gearCount && !t.fuelCut) && chop(lev) <= 3, `ram-2500-cummins-67: top gear, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut, level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+  }
+  // manual lower-gear holds: wide throttle band still settles with zero fuel cuts and <= 3 dB level stray
+  for (const [id, gear, maxSec] of [['nissan-gtr-r35', 5, 35], ['toyota-camry-a25a', 4, 45], ['lamborghini-aventador-l539', 6, 35]]) {
+    const spec = B.specById(id), c = car(spec, {}, { mic: 'rear' }), tr = [], lev = []; c.reset();
+    let locked = false, held = 0;
+    for (let t = 0, ctl = { pedal: 1, brake: 0 }; t < maxSec; t += 0.5, ctl = undefined) {
+      const r = c.run(0.5, ctl), per = r.L.length / r.trace.length;
+      if (!locked && r.trace[r.trace.length - 1].gear >= gear) { c.sim.setControls({ shiftMode: 'manual', gearReq: gear }); locked = true; }
+      r.trace.forEach((x, k) => { let e = 0; const i0 = Math.round(k * per), i1 = Math.round((k + 1) * per); for (let i = i0; i < i1; i++) { const m = 0.5 * (r.L[i] + r.R[i]); e += m * m; } lev.push(10 * Math.log10(Math.max(e / (i1 - i0), 1e-24))); });
+      tr.push(...r.trace);
+      if (locked && r.trace[r.trace.length - 1].rpm > spec.redline - 150 && ++held >= 12) break;
+    }
+    const tail = tr.slice(-rows(4)), tailLev = lev.slice(-rows(4));
+    ck.ok(tail.every(t => t.gear === gear && t.limiter && !t.fuelCut), `${id} manual ${gear}: limiter lamp on, ${tail.filter(t => t.fuelCut).length} row(s) of fuel cut`);
+    ck.ok(chop(tailLev) <= 3, `${id} manual ${gear}: level strays ${chop(tailLev).toFixed(1)} dB from its 140 ms median`);
+  }
+  // per-engine hardCut: true keeps the classic fuel-cut rev limiter
+  const hardSpec = { ...B.specById('nissan-gtr-r35'), hardCut: true };
+  const hRun = listen(hardSpec, 12, { shiftMode: 'manual', gearReq: 1 });
+  const hTail = hRun.tr.slice(-rows(3));
+  ck.ok(hTail.some(t => t.fuelCut && t.limiter), 'hardCut: true takes fuel cuts at redline');
+  ck.done();
 });
