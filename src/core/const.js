@@ -19,6 +19,13 @@ function esConst(ES) {
     eta: 0.93, wiebeA: 5, burnBase: 42, burnXr: 2.2, burnLoad: 0.3, burnMin: 30, burnMax: 110,
     cycVar: 0.08, ca50Spread: 5, burnSpread: 0.12, etaSpread: 0.03,
     dieselPreDur: 6, dieselDiffDur: 45, dieselSoc: -4,
+    // §6b rotary (Wankel), all estimates, none sourced; each serves the rated-power check of the rotaries (RX-8 in the catalogue, 787B and RX-7 parked)
+    rotaryCdIn: 0.78, rotaryCdEx: 0.80,   // port discharge coefficients: estimate, sharp-edged port next to cdIn/cdEx of valves
+    rotaryLeakH: 1.8e-5,                  // apex-seal gap (m): estimate; costs the 787B 78 kW at 9000 rpm, breath 1 (A/B vs gap 0)
+    rotaryLeakCd: 0.65,                   // apex-seal gap discharge coefficient: estimate
+    rotaryBurnScale: 1.25,                // burn duration x1.25 for the long, thin chamber: estimate (shaft degrees)
+    rotaryCa50: 10,                       // CA50 at load (deg after TDC): estimate, the piston ca50Base role
+    rotaryWallK: 0.65,                    // Woschni factor on the chamber: estimate
     // §7 crank and load
     fmepA: 1.0, fmepB: 0.0244, fmepC: 0.00243, jBase: 0.06, jPerL: 0.04,
     gearJ: [0, 0, 2.5, 5, 9], starterT: 90, starterFade: 400, starterOff: 500, starterTime: 3, stallRpm: 150,

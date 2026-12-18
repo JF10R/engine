@@ -8,7 +8,7 @@ A combustion-engine simulator that runs in the browser and **computes** its soun
 
 - **Sound from a physical model.** Each cylinder is simulated through its cycle (compression, combustion, valve flow). The intake and exhaust are a network of pipes, junctions, chambers and orifices in which pressure waves travel. What comes out of the tailpipe, the intake and the engine block is picked up by a virtual microphone (behind the car, in front, in the cabin) in a room. Nothing is sampled: change the engine and the sound changes because the gas dynamics change.
 - **Configuration you can hear.** Cylinder layout and firing order (inline, V, flat, W16, cross-plane or flat-plane crank), bore and stroke, compression, cam, intake (stock airbox, open, individual throttles), exhaust (stock, sport, straight pipe, open headers), turbochargers and superchargers.
-- **A catalogue of 69 real engines** with the vehicle they sit in: road cars, race cars and motorcycles, from a Toyota Camry 2.5 to a Bugatti Veyron, a Porsche 963 or a Kawasaki Ninja H2. Each entry lists its sources, and every figure without a source is flagged as estimated.
+- **A catalogue of 70 real engines** with the vehicle they sit in: road cars, race cars and motorcycles, from a Toyota Camry 2.5 to a Bugatti Veyron, a Porsche 963, a Mazda RX-8 rotary or a Kawasaki Ninja H2. Each entry lists its sources, and every figure without a source is flagged as estimated.
 - **Driving.** A vehicle model (mass, manual, automatic, dual-clutch, sequential or single-ratio gearbox, electric motors of a hybrid, motorcycle quickshifter, tyres, drag and downforce, launch control, traction control) takes the car from rest to top speed, with timers for 0-60 mph, 0-100 km/h, the 1/8, 1/4, 1/2 and full mile.
 - **Instruments.** Tachometer, manifold pressure, torque and power, and the usual readouts of a test bench.
 
@@ -102,15 +102,18 @@ Inside the kernel, one audio sample goes through these steps:
 
 ## Known limitations
 
-- **Realism is not validated.** No test compares the output with a recording of a real engine yet ([#16](https://github.com/JF10R/engine/issues/16)).
-- **Motorcycle gear changes** make noises they should not: the quickshift cut is louder than the pull before it, and downshifts make the level jump ([#1](https://github.com/JF10R/engine/issues/1), [#2](https://github.com/JF10R/engine/issues/2)). Car gear changes also leave a burst ([#5](https://github.com/JF10R/engine/issues/5)).
-- **The stock exhaust is too quiet and hissy**, and every car gets the same one, so an economy saloon is as loud as a sports car. A rework exists but is not merged ([#3](https://github.com/JF10R/engine/issues/3), [#4](https://github.com/JF10R/engine/issues/4)).
-- **High rpm.** The pipe model adds pressure waves linearly, which stops being valid for the strong pulses of an engine above about 10 000 rpm or under boost. High-revving engines also fall short of their rated power; two Formula 1 engines are parked outside the catalogue for that reason ([#6](https://github.com/JF10R/engine/issues/6), [#7](https://github.com/JF10R/engine/issues/7)).
-- **Boosted engines** make too much mid-range torque ([#8](https://github.com/JF10R/engine/issues/8)).
-- **Idle** is too low against the brake on a few automatics, and some race engines only hold a raised idle ([#9](https://github.com/JF10R/engine/issues/9)).
-- **Race gearboxes:** sequential boxes are entered as dual-clutch ([#12](https://github.com/JF10R/engine/issues/12)).
+- **Realism is not validated.** No test compares the output with a recording of a real engine yet ([#16](https://github.com/JF10R/engine/issues/16)). Most recent changes have not been judged by ear.
+- **Motorcycle gear changes.** Downshifts on the brake still make the level jump, by up to 8 dB on the Ninja H2 and the R1 (gate `8p` fails) ([#1](https://github.com/JF10R/engine/issues/1), [#2](https://github.com/JF10R/engine/issues/2)).
+- **The stock exhaust is too quiet and hissy**, and every car gets the same one, so an economy saloon is as loud as a sports car (gates `3d` and `3e` fail). A rework exists but is not merged: with it the gear-change gates fail ([#3](https://github.com/JF10R/engine/issues/3), [#4](https://github.com/JF10R/engine/issues/4), [#5](https://github.com/JF10R/engine/issues/5)).
+- **High rpm.** The pipe model adds pressure waves linearly, which stops being valid for the strong pulses of an engine above about 10 000 rpm or under boost. High-revving engines also fall short of their rated power: two superbikes miss it by 11 and 17 %, and two Formula 1 engines are parked outside the catalogue for that reason ([#6](https://github.com/JF10R/engine/issues/6), [#7](https://github.com/JF10R/engine/issues/7)).
+- **Boosted engines.** A torque ceiling holds a stock boosted engine to its rated torque; how its boost varies with engine speed is not checked against any source ([#8](https://github.com/JF10R/engine/issues/8)). On a gear change with the pedal lifted the turbos lose most of their speed (Huayra: 112 000 to 41 000 rpm in 0.35 s) and the boost takes about 0.4 s to return; this is not checked against a real car.
+- **Sequential and four-turbo engines** (Chiron, Veyron, Supra): staging speeds, shaft-speed spread and whistle are estimates ([#10](https://github.com/JF10R/engine/issues/10)).
+- **Idle** is held on every engine, the Agera RS on a raised one; motorcycles use a default crank inertia ([#9](https://github.com/JF10R/engine/issues/9)).
+- **Rotary engines.** Only the RX-8 is in the catalogue. The 787B and the RX-7 are parked: the first is 12 % short of its power, the second does not hold its idle. The rotary constants are estimates ([#23](https://github.com/JF10R/engine/issues/23)).
+- **Hybrid.** The Regera tops out at 384 km/h for 400 and its electric figures are estimates; the Gemera is not entered ([#24](https://github.com/JF10R/engine/issues/24)).
+- **Gearboxes.** Motorcycle ratios and every car's shift speeds are estimates ([#12](https://github.com/JF10R/engine/issues/12), [#21](https://github.com/JF10R/engine/issues/21)). On a fast arrival at the rev limiter the engine speed still dips by 100 to 200 rpm ([#22](https://github.com/JF10R/engine/issues/22)).
 
-Also open: the character of the Ninja H2 ([#11](https://github.com/JF10R/engine/issues/11)), aftermarket tuning ([#13](https://github.com/JF10R/engine/issues/13)), catalogue gaps ([#14](https://github.com/JF10R/engine/issues/14)), English everywhere ([#15](https://github.com/JF10R/engine/issues/15)), real-time cost on the largest engines ([#17](https://github.com/JF10R/engine/issues/17)) and three more red gates ([#18](https://github.com/JF10R/engine/issues/18)).
+Also open: the character of the Ninja H2 ([#11](https://github.com/JF10R/engine/issues/11)), aftermarket tuning ([#13](https://github.com/JF10R/engine/issues/13)) and catalogue gaps ([#14](https://github.com/JF10R/engine/issues/14)).
 
 ## Data and accuracy
 

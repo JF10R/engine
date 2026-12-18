@@ -19,12 +19,13 @@ const DRIVE =['alfa-giulia-quadrifoglio-690t', 'chevrolet-corvette-c6-z06-ls7', 
 // Crank-angle tracker: times at which each 720-degree cycle ends; running flag over every block.
 function track(b) {
   const k = { sim: b.sim, th: b.sim._state().theta, ang: 0, t: 0, ends: [], stalled: false, bl: new Float32Array(B.BLOCK), br: new Float32Array(B.BLOCK) };
+  const wrap = b.sim._state().isRotary ? 1080 : 720;   // the kernel's theta wraps once per chamber cycle: 1080° of shaft on a Wankel
   k.run = (seconds, c) => {
     if (c) k.sim.setControls(c);
     const n = Math.round(seconds * B.FS / B.BLOCK), dt = B.BLOCK / B.FS;
     for (let i = 0; i < n; i++) {
       k.sim.process(k.bl, k.br);
-      const th = k.sim._state().theta; let d = th - k.th; if (d < 0) d += 720; k.th = th;
+      const th = k.sim._state().theta; let d = th - k.th; if (d < 0) d += wrap; k.th = th;
       const a0 = k.ang; k.ang += d; k.t += dt;
       const c0 = Math.floor(a0 / 720), c1 = Math.floor(k.ang / 720);
       if (c1 > c0) k.ends.push(k.t - dt + (c1 * 720 - a0) / d * dt);

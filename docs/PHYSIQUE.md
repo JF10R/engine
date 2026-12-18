@@ -86,6 +86,30 @@ Combustion, decided at intake valve closing for the upcoming cycle:
 
 Cylinder indicated torque: `(P − P0)·dV/dθ` per radian.
 
+## 6b. Wankel rotary (`layout: 'R'`, `r2` / `r3` / `r4`)
+
+Dedicated rotary path inside the same 1D wave-guide network (`src/core/geometry.js`, `config.js`, `engine.js`, `sim.js`); piston engines bypass it completely and stay bit-identical.
+
+- **Kinematics and cycle**: Each rotor turns at `1/3` eccentric-shaft speed inside a 2-lobe epitrochoid housing of generating radius `R`, eccentricity `e`, and housing width `b`. One working chamber completes a full 4-phase cycle every `1080°` of eccentric-shaft rotation (`4320` lookup entries at `0.25°` step). Three chambers ride on each rotor at `360°` spacing (`nChambers = 3·N_rotors`), so each rotor fires once per `360°` shaft revolution (`f_fire = N_rotors·N/60`, twice a 4-stroke piston cylinder of the same count).
+- **Epitrochoid volume law**: Swept volume per chamber `Vd = 3·√3·e·R·b`, clearance `Vc = Vd/(ε − 1)`:
+  ```
+  V(θ) = Vc + (Vd/2)·(1 − cos(2θ/3))
+  dV/dθ = (Vd/3)·sin(2θ/3)     [m³/rad of eccentric shaft]
+  ```
+  `θ = 0°` firing TDC, `270°` power BDC, `540°` scavenging TDC, `810°` intake BDC. Nominal displacement is `N_rotors·Vd`; air consumed per `720°` shaft turn is `2·N_rotors·Vd` (used for plenum, throttle, friction, and induction sizing).
+- **Port area laws** (no poppet valves): raised-cosine `CdA(θ)` on `0..1080°` (`Cd_in = 0.78`, `Cd_ex = 0.80` ⚙). One port set per car:
+  - a **peripheral** port sits on the housing; the three apexes pass it once per `1080°` each, `360°` apart, so it is open to one face for `360° + w` (`w` = port width in shaft degrees, ramps = `w`) and never closed to all three: the closing ramp of one face is the opening ramp of the next, their areas sum to the full port.
+  - a **side** port can be shorter than `360°` and serves one face at a time.
+  - `peripheral` (787B, parked): exhaust `192.5°–587.5°`, intake `482.5°–877.5°` (`w = 35°` ⚙, centres `390°` and `680°` ⚙, no R26B timing found).
+  - `side-peripheral` (RX-7 13B-REW, parked): peripheral exhaust `195°–588°` (75° BBDC to 48° ATDC, so `w = 33°`), side primary intake `585°–860°` (45° ATDC to 50° ABDC), from a 13B-REW build article (motoiq.com); the secondary intake port is not modelled.
+  - `side` (RX-8 Renesis, high power): intake `543°–875°` (primary, 3° ATDC to 65° ABDC), exhaust `220°–537°` (50° BBDC to 3° BTDC), Mazda's service manual table.
+  Port areas and side-port ramps stay estimates ⚙ (`rotary.ports` is in each entry's `estimated`).
+  All 3 faces of rotor `r` share the runner end `runEnd[r]` and the primary end `priEnd[r]`; their flows sum there. While two faces are open to one peripheral port, each face's orifice sees the pipe end raised (exhaust) or lowered (intake) by `Z·ṁ` of the other face, taken from the same sample if already solved, else from the previous one (Gauss-Seidel over samples; exact with one face open).
+- **Apex-seal inter-chamber gas leakage**: Three apex seals per rotor connect adjacent chambers `(k, (k+1)%3)` via compressible orifice flow (`orificeB`, `CdA_leak = 0.65·b·h_gap`, `h_gap = 18 µm` ⚙), strictly conserving total mass `m` and burned mass `mb` between neighbors.
+- **Heat transfer, combustion, friction**: Effective surface area `0.55·A_chamber + 2·b·x_eff` with rotary Woschni factor `0.65` ⚙; elongated combustion chamber uses `Δθ × 1.25` and `CA50 = 10°` ⚙; mean rubbing speed `Sp = 6·e·N/30` (m/s) in the §7 friction law.
+- **Not modelled**: sourced port timings for the 787B, variable intake runners, the apex seal bridging a peripheral port (the leak and the port are separate paths), seal friction (the §7 piston law runs on `6·e·N/30` ⚙), rotor oil cooling, an idle term for a rotary.
+- **Catalogue**: the RX-8 only (breath 0.65, 169 of 170 kW). Parked in `data/parked/rotary.js`, with their measured figures: the 787B makes 445 of 515 kW at 9000 rpm and 328 of 608 N·m at 6500 (at most 447 kW at any breath, so no fit; its apex leak costs 15 % with peripheral ports against 6 % with side ports, not explained); the RX-7 makes its 206 kW at breath 0.81 but its idle hunts between about 500 and 2000 rpm (residual fraction 0.41, in the misfire band, from the peripheral exhaust closing 48° ATDC).
+
 ## 7. Crankshaft and load
 
 `J·dω/dt = Σ indicated torque − friction torque − load torque + starter`.

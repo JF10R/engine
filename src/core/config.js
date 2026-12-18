@@ -26,20 +26,51 @@ function esConfig(ES) {
     if (!(spec.cylinders >= 1)) fail('spec.cylinders is missing');
     if (lay.cylinders !== spec.cylinders) fail("layoutKey '" + key + "' has " + lay.cylinders + ' cylinders, the engine has ' + spec.cylinders);
     var n = spec.cylinders;
+    var isRotary = lay.layout === 'R';
+    var fireMax = isRotary ? 360 : 720;
     if (!Array.isArray(lay.fire) || lay.fire.length !== n || !Array.isArray(lay.bank) || lay.bank.length !== n) fail("layout '" + key + "' fire/bank arrays do not match its cylinder count");
     for (var i = 0; i < n; i++) {
-      numIn(lay.fire[i], 0, 720, "layout '" + key + "' fire[" + i + ']');
+      numIn(lay.fire[i], 0, fireMax, "layout '" + key + "' fire[" + i + ']');
       if (lay.bank[i] !== 0 && lay.bank[i] !== 1) fail("layout '" + key + "' bank[" + i + '] must be 0 or 1');
     }
     var fuel = oneOf(spec.fuel || 'gasoline', ['gasoline', 'diesel'], 'fuel');
     var diesel = fuel === 'diesel';
-    var bore = numIn(pick(tune.bore, spec.bore), 40, 200, 'bore (mm)') / 1000;
-    var stroke = numIn(pick(tune.stroke, spec.stroke), 30, 200, 'stroke (mm)') / 1000;
+    var bore, stroke, rot = null;
+    if (isRotary) {
+      var sr = spec.rotary;
+      if (!sr || typeof sr !== 'object') fail('rotary layout requires spec.rotary { rotors, R_mm, e_mm, width_mm, ports }');
+      var rR = numIn(sr.R_mm, 50, 200, 'rotary.R_mm') / 1000;
+      var rE = numIn(sr.e_mm, 5, 40, 'rotary.e_mm') / 1000;
+      if (rR / rE < 4 || rR / rE > 12) fail('rotary R/e ratio (' + (rR / rE).toFixed(2) + ') is outside [4, 12]');
+      var rB = numIn(sr.width_mm, 30, 150, 'rotary.width_mm') / 1000;
+      var rPorts = oneOf(sr.ports || 'side-peripheral', ['peripheral', 'side-peripheral', 'side'], 'rotary.ports');
+      // Port sets on the 1080° shaft cycle (0 firing TDC, 270 BDC, 540 overlap TDC, 810 intake BDC), one per car; areas are
+      // fractions of R·b and all ramps of side ports are estimates. A peripheral port (centre c, width w in shaft degrees) is
+      // passed by the trailing apex 360° after the leading one: open c − (360 + w)/2, close c + (360 + w)/2, ramps = w
+      var periph = function (c, w) { return [c - (360 + w) / 2, c + (360 + w) / 2, w]; };
+      var pE, pI, pm;
+      // 787B: centres 390/680 and w 35 are estimates (no R26B timing found)
+      if (rPorts === 'peripheral') { pE = periph(390, 35); pI = periph(680, 35); pm = { aI: 0.36, aE: 0.30 }; }
+      // RX-8 high power: IN primary 3° ATDC..65° ABDC, EX 50° BBDC..3° BTDC (Mazda manual, foxed.ca BHE010002000T04)
+      else if (rPorts === 'side') { pE = [220, 537, 38]; pI = [543, 875, 40]; pm = { aI: 0.20, aE: 0.18 }; }
+      // RX-7 13B-REW: EX 75° BBDC..48° ATDC (393° = 360 + w, w 33), IN primary 45° ATDC..50° ABDC (motoiq.com
+      // project FD part 13); the secondary port (32° ATDC, shut at low load on the car) is not modelled
+      else { pE = periph(391.5, 33); pI = [585, 860, 38]; pm = { aI: 0.14, aE: 0.14 }; }
+      pm.eo = pE[0]; pm.ec = pE[1]; pm.rampE = pE[2]; pm.io = pI[0]; pm.ic = pI[1]; pm.rampI = pI[2];
+      rot = { rotors: n, R: rR, e: rE, width: rB, ports: rPorts,
+        eo: pm.eo, ec: pm.ec, rampE: pm.rampE, io: pm.io, ic: pm.ic, rampI: pm.rampI,
+        areaI: pm.aI * rR * rB, areaE: pm.aE * rR * rB,
+        leakCda: K.rotaryLeakCd * rB * K.rotaryLeakH };
+      bore = rB; stroke = 6 * rE;   // characteristic housing width (m) for acoustics/wall/plenum spacing
+    } else {
+      bore = numIn(pick(tune.bore, spec.bore), 40, 200, 'bore (mm)') / 1000;
+      stroke = numIn(pick(tune.stroke, spec.stroke), 30, 200, 'stroke (mm)') / 1000;
+    }
     var cr = numIn(pick(tune.compression, spec.compression), 6, 25, 'compression ratio');
     var idle = numIn(pick(tune.idle, spec.idle), 300, 6000, 'idle (rpm)');
     var redline = numIn(pick(tune.redline, spec.redline), 1500, 20000, 'redline (rpm)');
     if (redline < idle + 1000) fail('redline (' + redline + ') must exceed idle (' + idle + ') by at least 1000 rpm');
-    var valves = spec.valvesPerCyl === undefined ? 4 : numIn(spec.valvesPerCyl, 2, 5, 'valvesPerCyl');
+    var valves = isRotary ? 0 : (spec.valvesPerCyl === undefined ? 4 : numIn(spec.valvesPerCyl, 2, 5, 'valvesPerCyl'));
     var injection = oneOf(spec.injection || 'port', ['port', 'direct', 'dual'], 'injection');
     var position = oneOf(spec.position || 'front', ['front', 'mid', 'rear'], 'position');
     var induction = pick(tune.induction, spec.induction || []);
@@ -64,7 +95,9 @@ function esConfig(ES) {
     var headers = oneOf(pick(tex.headers, headerDefault), ['log', 'equal', 'unequal', 'tri-y'], 'exhaust.headers');
 
     // ---- displacement, ratings (§14)
-    var vdCyl = Math.PI * bore * bore / 4 * stroke, vdTotal = vdCyl * n, vdL = vdTotal * 1000;
+    // Rotary: one face displaces 3√3·e·R·b per 1080°, firing once per 360° per rotor -> air swept per 720° is 2·n·vdCyl.
+    var vdCyl = isRotary ? 3 * Math.sqrt(3) * rot.e * rot.R * rot.width : Math.PI * bore * bore / 4 * stroke;
+    var vdNominal = vdCyl * n, vdTotal = isRotary ? 2 * vdNominal : vdNominal, vdL = vdTotal * 1000;
     var rated = spec.rated || {};
     var pEst = rated.power_kW > 0 ? rated.power_kW : (boosted ? 95 : 55) * vdL;
     var npp = rated.power_rpm > 0 ? rated.power_rpm : 0.85 * redline;
@@ -103,7 +136,9 @@ function esConfig(ES) {
 
     // ---- intake (§9, §14)
     var thDia = clamp(0.060 * Math.sqrt(pEst / 150), 0.034, 0.105);
-    var runnerLen = clamp(0.30 * 6000 / npp, 0.18, 0.50), runnerDia = 0.80 * Math.sqrt(nvi) * dvi;
+    // rotary runner 0.65 m at 6000 rpm (0.38..0.60) and port-area diameter x1.05: estimates for the rated-power check, no page
+    var runnerLen = isRotary ? clamp(0.65 * 6000 / npp, 0.38, 0.60) : clamp(0.30 * 6000 / npp, 0.18, 0.50);
+    var runnerDia = isRotary ? clamp(Math.sqrt(4 * rot.areaI / Math.PI) * 1.05, 0.032, 0.065) : 0.80 * Math.sqrt(nvi) * dvi;
     // spec.throttles 'individual': one throttle per runner on the stock and open intakes (§9); absent = one throttle body
     var throttles = spec.throttles === undefined ? 'single' : oneOf(spec.throttles, ['individual'], 'spec.throttles');
     var intake = {
@@ -156,8 +191,10 @@ function esConfig(ES) {
     var aTot = 0.17e-4 * pLine * (variant === 'sport' || variant === 'straight' ? 1.2 : 1) * dScale * dScale;
     function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.095); }
 
-    var priDia = clamp(0.038 * Math.pow(vdCyl / 0.0005, 0.4), 0.024, 0.056);
-    var eqLen = clamp(0.62 * 6500 / npp, 0.30, 0.95);
+    // rotary: one housing port carries 2·vdCyl per 720° (two firings per rotor per cycle), 55.9 mm for 654 cc faces
+    var priDia = clamp(0.038 * Math.pow((isRotary ? 2 * vdCyl : vdCyl) / 0.0005, 0.4), 0.024, 0.056);
+    // rotary primary 0.80 m at 6500 rpm (0.42..1.05): estimate for the rated-power check, no page
+    var eqLen = isRotary ? clamp(0.80 * 6500 / npp, 0.42, 1.05) : clamp(0.62 * 6500 / npp, 0.30, 0.95);
     var primaries = [];
     for (i = 0; i < n; i++) primaries.push({ len: 0, dia: priDia });
     for (var g = 0; g < nG; g++) {
@@ -264,9 +301,10 @@ function esConfig(ES) {
     return {
       kind: 'es-config', version: 1,
       id: spec.id || '', label: spec.label || '', layoutKey: key, layout: lay.layout || 'I',
-      fuel: fuel, injection: injection, position: position, vvt: !!spec.vvt,
+      isRotary: isRotary, cycleDeg: isRotary ? 1080 : 720, rotors: isRotary ? n : 0, nChambers: isRotary ? 3 * n : n, rotary: rot,
+      fuel: fuel, injection: injection, position: position, vvt: !isRotary && !!spec.vvt,
       breath: numIn(pick(spec.breath, 1), 0.5, 1.6, 'spec.breath'),   // §14 valve-flow coefficient, fitted per engine; tune never sets it
-      n: n, bore: bore, stroke: stroke, rod: 1.65 * stroke, cr: cr, vdCyl: vdCyl, vdTotal: vdTotal,
+      n: n, bore: bore, stroke: stroke, rod: 1.65 * stroke, cr: cr, vdCyl: vdCyl, vdNominal: vdNominal, vdTotal: vdTotal,
       fire: lay.fire.slice(), bank: lay.bank.slice(),
       idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
       // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)

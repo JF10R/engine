@@ -12,23 +12,24 @@ const vehiclesFile = path.join(__dirname, '..', '..', 'data', 'vehicles.js');
 const VEHICLES = fs.existsSync(vehiclesFile) ? require(vehiclesFile) : null;
 const Q = require('../../tools/lib/quasistatic.js');
 
-// Firing intervals over 720°, for the whole engine or for one bank.
-function intervals(fire, keep = () => true) {
+// Firing intervals over one revolution/cycle (720° 4-stroke piston, 360° per shaft rev for Wankel rotary).
+function intervals(fire, keep = () => true, span = 720) {
   const a = fire.filter((_, i) => keep(i)).slice().sort((x, y) => x - y);
-  return a.map((x, i) => (i + 1 < a.length ? a[i + 1] : a[0] + 720) - x);
+  return a.map((x, i) => (i + 1 < a.length ? a[i + 1] : a[0] + span) - x);
 }
 
 test('layouts: every row is well formed', () => {
   for (const [key, row] of Object.entries(LAYOUTS)) {
+    const isRot = row.layout === 'R', span = isRot ? 360 : 720;
     assert.ok(typeof row.label === 'string' && row.label.length > 0, `${key}: label`);
     assert.ok(typeof row.labelEn === 'string' && row.labelEn.length > 0, `${key}: labelEn`);
     assert.strictEqual(row.fire.length, row.cylinders, `${key}: fire length`);
     assert.strictEqual(row.bank.length, row.cylinders, `${key}: bank length`);
-    assert.ok(row.fire.every(a => a >= 0 && a < 720), `${key}: angles in [0, 720)`);
+    assert.ok(row.fire.every(a => a >= 0 && a < span), `${key}: angles in [0, ${span})`);
     assert.strictEqual(new Set(row.fire).size, row.cylinders, `${key}: two cylinders fire at the same angle`);
     assert.ok(row.bank.every(b => b === 0 || b === 1), `${key}: bank values`);
-    assert.ok(['I', 'V', 'F', 'VR'].includes(row.layout), `${key}: layout letter`);
-    assert.strictEqual(intervals(row.fire).reduce((s, x) => s + x, 0), 720, `${key}: intervals sum`);
+    assert.ok(['I', 'V', 'F', 'VR', 'R'].includes(row.layout), `${key}: layout letter`);
+    assert.strictEqual(intervals(row.fire, () => true, span).reduce((s, x) => s + x, 0), span, `${key}: intervals sum`);
     const order = row.order.split('-').map(Number), byAngle = row.fire.map((a, i) => [a, i + 1]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
     assert.deepStrictEqual(byAngle, order, `${key}: 'order' does not match 'fire'`);
   }
@@ -61,9 +62,19 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
     const row = LAYOUTS[e.layoutKey];
     assert.ok(row, `${at} unknown layoutKey ${e.layoutKey}`);
     assert.strictEqual(row.cylinders, e.cylinders, `${at} cylinders vs layout`);
-    for (const k of ['bore', 'stroke', 'compression', 'displacement_cc', 'valvesPerCyl', 'idle', 'redline']) assert.ok(Number.isFinite(e[k]) && e[k] > 0, `${at} ${k}`);
-    const cc = e.cylinders * Math.PI / 4 * (e.bore / 10) ** 2 * (e.stroke / 10);
-    assert.ok(Math.abs(cc / e.displacement_cc - 1) < 0.01, `${at} bore × stroke gives ${cc.toFixed(0)} cc, entry says ${e.displacement_cc}`);
+    if (row.layout === 'R') {
+      assert.ok(e.rotary && typeof e.rotary === 'object', `${at} rotary object required`);
+      for (const k of ['rotors', 'R_mm', 'e_mm', 'width_mm']) assert.ok(Number.isFinite(e.rotary[k]) && e.rotary[k] > 0, `${at} rotary.${k}`);
+      assert.strictEqual(e.rotary.rotors, e.cylinders, `${at} rotary.rotors vs cylinders`);
+      assert.ok(['peripheral', 'side-peripheral', 'side'].includes(e.rotary.ports), `${at} rotary.ports`);
+      for (const k of ['compression', 'displacement_cc', 'idle', 'redline']) assert.ok(Number.isFinite(e[k]) && e[k] > 0, `${at} ${k}`);
+      const cc = e.rotary.rotors * 3 * Math.sqrt(3) * (e.rotary.e_mm / 10) * (e.rotary.R_mm / 10) * (e.rotary.width_mm / 10);
+      assert.ok(Math.abs(cc / e.displacement_cc - 1) < 0.01, `${at} epitrochoid gives ${cc.toFixed(0)} cc, entry says ${e.displacement_cc}`);
+    } else {
+      for (const k of ['bore', 'stroke', 'compression', 'displacement_cc', 'valvesPerCyl', 'idle', 'redline']) assert.ok(Number.isFinite(e[k]) && e[k] > 0, `${at} ${k}`);
+      const cc = e.cylinders * Math.PI / 4 * (e.bore / 10) ** 2 * (e.stroke / 10);
+      assert.ok(Math.abs(cc / e.displacement_cc - 1) < 0.01, `${at} bore × stroke gives ${cc.toFixed(0)} cc, entry says ${e.displacement_cc}`);
+    }
     assert.ok(['gasoline', 'diesel'].includes(e.fuel) && ['port', 'direct', 'dual'].includes(e.injection) && ['front', 'mid', 'rear'].includes(e.position), `${at} enums`);
     assert.ok(Array.isArray(e.induction), `${at} induction is a list`);
     for (const x of e.induction) {
@@ -82,7 +93,8 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
     } else {
       for (const k of ['power_kW', 'power_rpm', 'torque_Nm', 'torque_rpm']) assert.ok(e.rated[k] > 0, `${at} rated.${k}`);
       assert.ok(e.rated.power_rpm <= e.redline + 300 && e.idle < e.rated.torque_rpm, `${at} rated rpm vs idle and redline`);
-      const bmep = 4 * Math.PI * e.rated.torque_Nm / (e.displacement_cc * 1e-6) / 1e5;
+      // a rotary fires once per rotor per shaft turn: twice per 720° per rotor, so 2π, not 4π
+      const bmep = (row.layout === 'R' ? 2 : 4) * Math.PI * e.rated.torque_Nm / (e.displacement_cc * 1e-6) / 1e5;
       assert.ok(bmep > 7 && bmep < 32, `${at} rated torque gives a mean effective pressure of ${bmep.toFixed(1)} bar`);
     }
     assert.ok(Array.isArray(e.sources) && e.sources.length > 0 && e.sources.every(u => /^https?:\/\//.test(u)), `${at} sources`);

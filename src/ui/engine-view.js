@@ -30,9 +30,17 @@ var EngineView = (function () {
   function tr(k, vars) { return (typeof I18N !== 'undefined' && I18N.t) ? I18N.t(k, vars) : k; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function mod720(a) { a %= 720; return a < 0 ? a + 720 : a; }
+  function mod1080(a) { a %= 1080; return a < 0 ? a + 1080 : a; }
+  // one cycle of the model: 720 for a piston engine, 1080 (eccentric shaft) for a Wankel
+  function modCyc(a, cyc) { return cyc === 1080 ? mod1080(a) : mod720(a); }
+  function portOpen(ph, open, close) {
+    var d = mod1080(ph - open), dur = close - open;
+    if (!(dur > 0) || d >= dur) return 0;
+    return Math.sin(Math.PI * d / dur);
+  }
   // Telemetry comes every ~33 ms (host.js, 30 Hz): 0.25 s is about 7 missed samples (estimate) before the anchor counts as stale.
   var ANCHOR_STALE_S = 0.25;
-  function diff720(target, current) { var d = mod720(target - current); return d > 360 ? d - 720 : d; }
+  function diffCyc(target, current, cyc) { var d = modCyc(target - current, cyc); return d > cyc / 2 ? d - cyc : d; }
 
   // Valve lift normalized 0..1 over [open, close] on the 720 deg cycle (same curve as src/core/geometry.js).
   function valveLift(ph, open, close) {
@@ -106,10 +114,33 @@ var EngineView = (function () {
     var lay = layouts[key] || null;
     var n = cfg.n || cfg.cylinders || (cfg.fire && cfg.fire.length) || spec.cylinders || (lay && lay.cylinders) || 4;
     var rawLayout = cfg.layout || (lay && lay.layout) || 'I';
-    var isW = key === 'w16' || rawLayout === 'W';
-    var layout = isW ? 'W' : rawLayout;
+    var isRotary = rawLayout === 'R' || !!(cfg.isRotary || spec.rotary);
+    var isW = !isRotary && (key === 'w16' || rawLayout === 'W');
+    var layout = isRotary ? 'R' : isW ? 'W' : rawLayout;
     var bankAngle = (lay && typeof lay.bankAngle === 'number') ? lay.bankAngle
       : layout === 'F' ? 180 : layout === 'VR' ? 15 : (layout === 'V' || layout === 'W') ? 90 : 0;
+
+    // Rotary parameters (Wankel epitrochoid R, eccentricity e, housing width, porting)
+    var rotary = null;
+    if (isRotary) {
+      var cr = cfg.rotary || {}, sr = spec.rotary || {};
+      var pKind = cr.ports || sr.ports || 'side-peripheral';
+      // fallback only when cfg.rotary is absent: the same estimates as src/core/config.js
+      var pDef = pKind === 'peripheral' ? { inOpen: 482.5, inClose: 877.5, exOpen: 192.5, exClose: 587.5 }
+        : pKind === 'side' ? { inOpen: 543, inClose: 875, exOpen: 220, exClose: 537 }
+        : { inOpen: 585, inClose: 860, exOpen: 195, exClose: 588 };
+      rotary = {
+        rotors: cfg.rotors || sr.rotors || n,
+        R_mm: (typeof cr.R === 'number' && cr.R > 0) ? cr.R * 1000 : (sr.R_mm || 105),
+        e_mm: (typeof cr.e === 'number' && cr.e > 0) ? cr.e * 1000 : (sr.e_mm || 15),
+        width_mm: (typeof cr.width === 'number' && cr.width > 0) ? cr.width * 1000 : (sr.width_mm || 80),
+        ports: pKind,
+        inOpen: typeof cr.io === 'number' ? cr.io : pDef.inOpen,
+        inClose: typeof cr.ic === 'number' ? cr.ic : pDef.inClose,
+        exOpen: typeof cr.eo === 'number' ? cr.eo : pDef.exOpen,
+        exClose: typeof cr.ec === 'number' ? cr.ec : pDef.exClose
+      };
+    }
 
     // Bore, stroke, rod in meters
     var bore = (typeof cfg.bore === 'number' && cfg.bore > 0 && cfg.bore < 1) ? cfg.bore : (spec.bore || 86) / 1000;
@@ -120,7 +151,8 @@ var EngineView = (function () {
       : (lay && Array.isArray(lay.fire) ? lay.fire.slice() : []);
     var bank = Array.isArray(cfg.bank) && cfg.bank.length === n ? cfg.bank.slice()
       : (lay && Array.isArray(lay.bank) ? lay.bank.slice() : []);
-    while (fire.length < n) fire.push((720 / n) * fire.length);
+    var fireSpan = isRotary ? 360 : 720;
+    while (fire.length < n) fire.push((fireSpan / n) * fire.length);
     while (bank.length < n) bank.push(0);
 
     // Cam timing
@@ -238,7 +270,8 @@ var EngineView = (function () {
     }
 
     return {
-      key: key, layout: layout, bankAngle: bankAngle, n: n,
+      key: key, layout: layout, isRotary: isRotary, cycleDeg: isRotary ? 1080 : 720, rotary: rotary,
+      bankAngle: bankAngle, n: n,
       bore: bore, stroke: stroke, rod: rod,
       fire: fire, bank: bank, b0: b0, b1: b1, twoBanks: twoBanks,
       cam: cam,
@@ -311,15 +344,16 @@ var EngineView = (function () {
       }
       var prevSlow = slowFactor;
       slowFactor = slowFactorFor(rpm, slowFactor);
-
+      // one shaft cycle: 0..1080 for a Wankel (eccentric shaft, telemetry crank_deg too), 0..720 for a 4-stroke piston
+      var cyc = model.isRotary ? 1080 : 720;
       // Update the crank anchor whenever a new 30 Hz sample arrives. The anchor is the angle HEARD at that
       // frame: the sample minus the crank travel during its lead (latched here; anchorAge then counts on).
       var justAnchored = false;
       if (hasCrank) {
-        var rawCrank = mod720(t.crank_deg);
+        var rawCrank = modCyc(t.crank_deg, cyc);
         var isNew = rawCrank !== lastTelCrank || (stamp !== null && stamp !== lastTelStamp);
         if (!hasCrankAnchor || isNew) {
-          anchorCrank = mod720(rawCrank - rpm * 6 * leadS);
+          anchorCrank = modCyc(rawCrank - rpm * 6 * leadS, cyc);
           lastTelCrank = rawCrank;
           lastTelStamp = stamp;
           anchorAge = 0;
@@ -341,16 +375,16 @@ var EngineView = (function () {
         if (justAnchored) {
           theta = anchorCrank;
         } else {
-          var pred = mod720(theta + rpm * 6 * dt);
-          var target = mod720(anchorCrank + rpm * 6 * anchorAge);
-          var err = diff720(target, pred);
+          var pred = modCyc(theta + rpm * 6 * dt, cyc);
+          var target = modCyc(anchorCrank + rpm * 6 * anchorAge, cyc);
+          var err = diffCyc(target, pred, cyc);
           var rate = prevSlow > 1 ? 10 : 14;
           var k = 1 - Math.exp(-dt * rate);
-          theta = mod720(pred + err * k);
+          theta = modCyc(pred + err * k, cyc);
         }
         phaseLocked = true;
       } else {
-        theta = mod720(theta + (rpm * 6 / slowFactor) * dt);
+        theta = modCyc(theta + (rpm * 6 / slowFactor) * dt, cyc);
         phaseLocked = false;
       }
 
@@ -391,8 +425,214 @@ var EngineView = (function () {
       return { factor: 1, mode: 'realtime', text: tr('view.realtime') };
     }
 
-    // ---- Zone 1: End-view cross-section (crank, rods, pistons, valves, combustion) ----
+    // ---- Wankel Rotary unit helper (epitrochoid housing + spinning Reuleaux triangular rotor + 3-chamber gas fills) ----
+    function drawWankelUnit(g, cx, cy, scale, phDeg, rot, t, live, c, detailed) {
+      var R = rot.R_mm, e = rot.e_mm;
+      var throttle = typeof t.throttle === 'number' ? t.throttle : (t.pedal || 0);
+      var boost = typeof t.boost_kPa === 'number' ? t.boost_kPa : 0;
+      var fuelCut = !!t.fuelCut, limiter = !!t.limiter;
+
+      // Exact epitrochoid transform: math (mx, my) -> canvas (cx + my*scale, cy - mx*scale)
+      // Orientations: right pinch = Firing TDC (dual spark plugs), bottom lobe = Power, left pinch = Ports, top lobe = Intake.
+      function epiPt(a) {
+        var mx = R * Math.cos(a) + e * Math.cos(3 * a);
+        var my = R * Math.sin(a) + e * Math.sin(3 * a);
+        return [cx + my * scale, cy - mx * scale];
+      }
+
+      // Eccentric shaft angle phiS = (phDeg + 90) deg; rotor angle phiR = phiS / 3
+      var phiS = (phDeg + 90) * DEG;
+      var phiR = phiS / 3;
+      var rcx = cx + (e * Math.sin(phiS)) * scale;
+      var rcy = cy - (e * Math.cos(phiS)) * scale;
+
+      // 3 apexes on the epitrochoid wall
+      var alphas = [phiR, phiR + TWO_PI / 3, phiR + 2 * TWO_PI / 3];
+      var apex = [epiPt(alphas[0]), epiPt(alphas[1]), epiPt(alphas[2])];
+
+      // 1. Epitrochoid housing interior backdrop
+      var nSeg = detailed ? 64 : 36;
+      g.beginPath();
+      for (var s = 0; s <= nSeg; s++) {
+        var pt = epiPt((s / nSeg) * TWO_PI);
+        if (s === 0) g.moveTo(pt[0], pt[1]); else g.lineTo(pt[0], pt[1]);
+      }
+      g.closePath();
+      g.fillStyle = c.inset;
+      g.fill();
+
+      // 2. Three working chambers between consecutive apexes (each spaced 360 deg on the 1080 deg shaft cycle)
+      var maxFlame = 0, inGlow = 0, exGlow = 0;
+      var bowFrac = 0.16;
+      for (var k = 0; k < 3; k++) {
+        var cph = mod1080(phDeg + k * 360);
+        var fl = (live && !fuelCut) ? flameIntensity(cph) * (0.45 + 0.55 * clamp(throttle + boost / 160, 0, 1)) : 0;
+        if (limiter && (Math.floor(theta / 45) % 2 === 0)) fl *= 0.15;
+        if (fl > maxFlame) maxFlame = fl;
+        var pIn = portOpen(cph, rot.inOpen, rot.inClose);
+        var pEx = portOpen(cph, rot.exOpen, rot.exClose);
+        if (pIn > inGlow) inGlow = pIn;
+        if (pEx > exGlow) exGlow = pEx;
+
+        var fillCol = null;
+        if (fl > 0.03) {
+          fillCol = 'rgba(255,155,48,' + (0.82 * fl).toFixed(2) + ')';
+        } else if (live && cph >= 540 && cph <= 840) {
+          var aIn = 0.14 + 0.18 * clamp((t.map_kPa || 55) / 160, 0.1, 1);
+          fillCol = 'rgba(94,176,240,' + aIn.toFixed(2) + ')';
+        } else if (live && cph >= 240 && cph <= 540) {
+          fillCol = 'rgba(255,143,38,0.16)';
+        }
+        if (fillCol) {
+          var a0 = alphas[k], a1 = alphas[(k + 1) % 3];
+          if (a1 < a0) a1 += TWO_PI;
+          var p0 = apex[k], p1 = apex[(k + 1) % 3];
+          var midX = 0.5 * (p0[0] + p1[0]), midY = 0.5 * (p0[1] + p1[1]);
+          var outX = midX - rcx, outY = midY - rcy;
+          var outL = Math.hypot(outX, outY) || 1;
+          var ctrlX = midX + (outX / outL) * (R * scale * bowFrac);
+          var ctrlY = midY + (outY / outL) * (R * scale * bowFrac);
+          var arcSteps = detailed ? 12 : 8;
+          g.beginPath();
+          for (var j = 0; j <= arcSteps; j++) {
+            var ap = epiPt(a0 + (a1 - a0) * (j / arcSteps));
+            if (j === 0) g.moveTo(ap[0], ap[1]); else g.lineTo(ap[0], ap[1]);
+          }
+          g.quadraticCurveTo(ctrlX, ctrlY, p0[0], p0[1]);
+          g.closePath();
+          g.fillStyle = fillCol;
+          g.fill();
+        }
+      }
+
+      // 3. Epitrochoid housing wall outline
+      g.beginPath();
+      for (var s2 = 0; s2 <= nSeg; s2++) {
+        var pt2 = epiPt((s2 / nSeg) * TWO_PI);
+        if (s2 === 0) g.moveTo(pt2[0], pt2[1]); else g.lineTo(pt2[0], pt2[1]);
+      }
+      g.closePath();
+      g.strokeStyle = maxFlame > 0.4 ? c.exhaust : c.steel;
+      g.lineWidth = detailed ? 1.6 : 1.1;
+      g.stroke();
+
+      // 4. Intake (upper-left) & Exhaust (lower-left) ports + dual spark plugs (right waist)
+      var pinchR = (R - e) * scale;
+      if (detailed) {
+        var isSideIn = rot.ports === 'side' || rot.ports === 'side-peripheral';
+        var isSideEx = rot.ports === 'side';
+        // Intake port (upper-left)
+        // the rotor turns clockwise here (apex angle grows with the shaft): a face passes the exhaust port (lower left,
+        // after the power lobe) before the overlap pinch, then the intake port (upper left)
+        var inPt = epiPt(1.78 * Math.PI);
+        var exPt = epiPt(1.22 * Math.PI);
+        g.strokeStyle = (live && inGlow > 0.08) ? c.intake : 'rgba(94,176,240,0.45)';
+        g.fillStyle = (live && inGlow > 0.08) ? 'rgba(94,176,240,0.55)' : 'rgba(94,176,240,0.16)';
+        g.lineWidth = (live && inGlow > 0.08) ? 2.0 : 1.2;
+        if (isSideIn) {
+          g.beginPath(); g.ellipse ? g.ellipse(inPt[0] + 6, inPt[1] - 2, 3.6, 2.2, 0.4, 0, TWO_PI) : g.arc(inPt[0] + 6, inPt[1] - 2, 2.8, 0, TWO_PI);
+          g.fill(); g.stroke();
+        } else {
+          g.beginPath(); g.moveTo(inPt[0] - 8, inPt[1] + 3); g.lineTo(inPt[0] + 1, inPt[1] - 1); g.stroke();
+        }
+        // Exhaust port (lower-left)
+        g.strokeStyle = (live && exGlow > 0.08) ? c.exhaust : 'rgba(255,143,38,0.45)';
+        g.fillStyle = (live && exGlow > 0.08) ? 'rgba(255,143,38,0.55)' : 'rgba(255,143,38,0.16)';
+        g.lineWidth = (live && exGlow > 0.08) ? 2.0 : 1.2;
+        if (isSideEx) {
+          g.beginPath(); g.ellipse ? g.ellipse(exPt[0] + 6, exPt[1] + 2, 3.6, 2.2, -0.4, 0, TWO_PI) : g.arc(exPt[0] + 6, exPt[1] + 2, 2.8, 0, TWO_PI);
+          g.fill(); g.stroke();
+        } else {
+          g.beginPath(); g.moveTo(exPt[0] - 8, exPt[1] - 3); g.lineTo(exPt[0] + 1, exPt[1] + 1); g.stroke();
+        }
+        // Dual spark plugs on right pinch (leading & trailing)
+        var spCol = maxFlame > 0.25 ? '#fff7dc' : c.steel;
+        g.strokeStyle = spCol;
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(cx + pinchR - 2, cy - 6); g.lineTo(cx + pinchR + 6, cy - 6);
+        g.moveTo(cx + pinchR - 2, cy + 6); g.lineTo(cx + pinchR + 6, cy + 6);
+        g.stroke();
+      }
+
+      // 5. Reuleaux triangular rotor body (curved flanks)
+      g.beginPath();
+      g.moveTo(apex[0][0], apex[0][1]);
+      for (var rk = 0; rk < 3; rk++) {
+        var rp0 = apex[rk], rp1 = apex[(rk + 1) % 3];
+        var rmx = 0.5 * (rp0[0] + rp1[0]), rmy = 0.5 * (rp0[1] + rp1[1]);
+        var rox = rmx - rcx, roy = rmy - rcy;
+        var rol = Math.hypot(rox, roy) || 1;
+        g.quadraticCurveTo(rmx + (rox / rol) * (R * scale * bowFrac), rmy + (roy / rol) * (R * scale * bowFrac), rp1[0], rp1[1]);
+      }
+      g.closePath();
+      g.fillStyle = c.plate;
+      g.fill();
+      g.strokeStyle = c.ink;
+      g.lineWidth = detailed ? 1.3 : 1.0;
+      g.stroke();
+
+      // 6. Apex seals (3 glowing tips)
+      var sealR = detailed ? 1.8 : 1.1;
+      g.fillStyle = c.exhaust;
+      for (var ak = 0; ak < 3; ak++) {
+        g.beginPath();
+        g.arc(apex[ak][0], apex[ak][1], sealR, 0, TWO_PI);
+        g.fill();
+      }
+
+      // 7. Rotor internal gear ring + eccentric journal & shaft center
+      var gearR = Math.max(3, R * scale * 0.28);
+      g.beginPath();
+      g.arc(rcx, rcy, gearR, 0, TWO_PI);
+      g.fillStyle = c.inset;
+      g.fill();
+      g.strokeStyle = c.steel;
+      g.lineWidth = detailed ? 1.0 : 0.8;
+      g.stroke();
+
+      g.beginPath();
+      g.arc(cx, cy, Math.max(1.8, e * scale * 0.45), 0, TWO_PI);
+      g.fillStyle = c.ink;
+      g.fill();
+
+      return { maxFlame: maxFlame, inGlow: inGlow, exGlow: exGlow };
+    }
+
+    function drawRotarySection(g, x, y, w, h, t, live, c) {
+      var m = model, rot = m.rotary;
+      var fuelCut = !!t.fuelCut, limiter = !!t.limiter;
+      var cx = x + w * 0.5, cy = y + h * 0.52;
+      var maxSpanY = rot.R_mm + rot.e_mm;
+      var maxSpanX = rot.R_mm - rot.e_mm + 16;
+      var scale = Math.min((h * 0.41) / maxSpanY, (w * 0.40) / maxSpanX);
+      var ph0 = mod1080(theta - m.fire[0]);
+
+      drawWankelUnit(g, cx, cy, scale, ph0, rot, t, live, c, true);
+
+      // Layout badge (top-left of zone 1)
+      g.fillStyle = c.ink;
+      g.font = '600 11px ' + FL;
+      g.textAlign = 'left';
+      g.textBaseline = 'top';
+      g.fillText('R' + m.n, x + 5, y + 3);
+      // R x e x width micro-caption
+      g.fillStyle = c.steel;
+      g.font = '9px ' + FM;
+      g.fillText(Math.round(rot.R_mm) + '×' + Math.round(rot.e_mm) + '×' + Math.round(rot.width_mm), x + 5, y + h - 12);
+
+      if (limiter || fuelCut) {
+        g.fillStyle = limiter ? c.redline : c.exhaust;
+        g.font = '600 9px ' + FL;
+        g.textAlign = 'right';
+        g.textBaseline = 'top';
+        g.fillText(limiter ? tr('view.lim') : tr('view.cut'), x + w - 4, y + 4);
+      }
+    }
+
+    // ---- Zone 1: End-view cross-section (crank, rods, pistons, valves, combustion; or Wankel rotary) ----
     function drawSection(g, x, y, w, h, t, live, c, reduced) {
+      if (model.isRotary) { drawRotarySection(g, x, y, w, h, t, live, c); return; }
       var m = model, cyls = m.sectionCyls;
       var B = m.bore, S = m.stroke, L = m.rod, R = S * 0.5;
       var maxReach = R + L + B * 0.58; // wrist pin at TDC + crown + chamber + head
@@ -667,6 +907,36 @@ var EngineView = (function () {
       var bankH = Math.max(36, y + h - bankY - 4);
 
       drawIntakeHeader(g, x + 4, inY, w - 8, inH, throttle, map, boost, live, c);
+
+      if (m.isRotary) {
+        var rot = m.rotary;
+        var padX = 6, gap = n > 3 ? 4 : 8;
+        var availW = w - padX * 2;
+        var cellW = Math.min(58, (availW - gap * (n - 1)) / n);
+        var totalW = n * cellW + (n - 1) * gap;
+        var startX = x + (w - totalW) * 0.5;
+        var unitH = Math.max(24, bankH - 18);
+        var uScale = Math.min((unitH * 0.44) / (rot.R_mm + rot.e_mm), (cellW * 0.44) / (rot.R_mm + rot.e_mm));
+        var uCy = bankY + 6 + unitH * 0.5;
+        for (var ri = 0; ri < n; ri++) {
+          var uCx = startX + ri * (cellW + gap) + cellW * 0.5;
+          var rph = mod1080(theta - m.fire[ri]);
+          var st = drawWankelUnit(g, uCx, uCy, uScale, rph, rot, t, live, c, false);
+          // Port status bars above each rotor (left = intake blue, right = exhaust amber)
+          var barW = Math.max(4, cellW * 0.26);
+          g.fillStyle = (live && st.inGlow > 0.08) ? c.intake : 'rgba(94,176,240,0.22)';
+          g.fillRect(uCx - barW - 1.5, bankY + 1, barW, 3);
+          g.fillStyle = (live && st.exGlow > 0.08) ? c.exhaust : 'rgba(255,143,38,0.22)';
+          g.fillRect(uCx + 1.5, bankY + 1, barW, 3);
+          // Rotor index (1-based)
+          g.fillStyle = st.maxFlame > 0.35 ? c.exhaust : c.steel;
+          g.font = '9px ' + FM;
+          g.textAlign = 'center';
+          g.textBaseline = 'top';
+          g.fillText('R' + (ri + 1), uCx, bankY + unitH + 6);
+        }
+        return;
+      }
 
       // Cylinder rows: 1 row for I / VR, 2 rows for V / F / W
       var rows = [];

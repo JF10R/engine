@@ -189,7 +189,11 @@
     var dl = $('sheet'); dl.textContent = '';
     sheetRow(dl, tr('sheet.layout'), L ? layoutName(spec.layoutKey) : String(spec.layoutKey), ['layoutKey', 'layout']);
     sheetRow(dl, tr('sheet.displacement'), nz(spec.displacement_cc, null) === null ? '—' : tr('sheet.displacementVal', { l: fmt(spec.displacement_cc / 1000, 1), cc: fmt(spec.displacement_cc) }), ['displacement_cc', 'displacement']);
-    sheetRow(dl, tr('sheet.boreStroke'), fmt(spec.bore, 1) + ' × ' + fmt(spec.stroke, 1) + ' mm', ['bore', 'stroke']);
+    if (spec.rotary) {
+      sheetRow(dl, tr('sheet.rotaryGeom'), fmt(spec.rotary.R_mm, 0) + ' × ' + fmt(spec.rotary.e_mm, 0) + ' × ' + fmt(spec.rotary.width_mm, 0) + ' mm', ['rotary']);
+    } else {
+      sheetRow(dl, tr('sheet.boreStroke'), fmt(spec.bore, 1) + ' × ' + fmt(spec.stroke, 1) + ' mm', ['bore', 'stroke']);
+    }
     sheetRow(dl, tr('sheet.compression'), tr('sheet.compressionVal', { v: fmt(spec.compression, 1) }), ['compression']);
     var ddInd = sheetRow(dl, tr('sheet.induction'), describeInduction(), ['induction', 'boost_kPa']);
     if (!FEAT.induction && spec.induction && spec.induction.length) ddInd.appendChild(el('span', { class: 'est', text: tr('est.nosim'), title: tr('est.nosimTip') }));
@@ -198,7 +202,12 @@
       (HEADERS.filter(function (h) { return h.v === ex.headers; })[0] ? tr(HEADERS.filter(function (h) { return h.v === ex.headers; })[0].k) : (ex.headers || '—')).toLowerCase() +
       (ex.crossover && ex.crossover !== 'none' ? tr('sheet.exCross', { x: ex.crossover.toUpperCase() }) : ''), ['exhaust']);
     sheetRow(dl, tr('sheet.firing'), spec.firingOrder || (L && L.order) || '—', ['firingOrder']);
-    sheetRow(dl, tr('sheet.valvetrain'), tr('sheet.valves', { n: nz(spec.valvesPerCyl, '—') }) + (spec.vvt ? tr('sheet.vvt') : ''), ['valvesPerCyl', 'vvt']);
+    if (spec.rotary) {
+      var pk = 'ports.' + (spec.rotary.ports || 'side-peripheral');
+      sheetRow(dl, tr('sheet.ports'), tr(pk), ['rotary']);
+    } else {
+      sheetRow(dl, tr('sheet.valvetrain'), tr('sheet.valves', { n: nz(spec.valvesPerCyl, '—') }) + (spec.vvt ? tr('sheet.vvt') : ''), ['valvesPerCyl', 'vvt']);
+    }
     var INJ = { port: 1, direct: 1, dual: 1 };
     sheetRow(dl, tr('sheet.fuel'), (spec.fuel === 'diesel' ? tr('fuel.diesel') : tr('fuel.gasoline')) + (spec.injection ? tr('sheet.injection', { x: INJ[spec.injection] ? tr('inj.' + spec.injection) : spec.injection }) : ''), ['fuel', 'injection']);
     var ddPow = sheetRow(dl, tr('sheet.power'), tr('sheet.powerVal', { kw: fmt(r.power_kW), hp: fmt(r.power_kW * 1.35962), rpm: fmt(r.power_rpm) }), ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
@@ -315,7 +324,7 @@
   function factsOf(s, withPower) {
     var L = LAYOUTS[s.layoutKey], l = s.induction || [], r = s.rated || {};
     var asp = l.length ? l.map(function (i) { return i.type === 'turbo' ? tr(i.count === 2 ? 'facts.biturbo' : i.count === 3 ? 'facts.triturbo' : i.count === 4 ? 'facts.quadturbo' : 'facts.turbo') : tr('facts.sc'); }).join(' + ') : tr('facts.na');
-    var f = [L ? layoutName(s.layoutKey) : (s.cylinders ? tr('facts.cyl', { n: s.cylinders }) : null), s.displacement_cc ? fmt(s.displacement_cc / 1000, 1) + '\u202fL' : null, asp];
+    var f = [L ? layoutName(s.layoutKey) : (s.rotary ? tr('facts.rotors', { n: s.rotary.rotors }) : (s.cylinders ? tr('facts.cyl', { n: s.cylinders }) : null)), s.displacement_cc ? fmt(s.displacement_cc / 1000, 1) + '\u202fL' : null, asp];
     if (withPower && r.power_kW) f.push(fmt(r.power_kW * 1.35962) + '\u202f' + U('hp'));
     return f.filter(Boolean).join(' · ');
   }
@@ -502,7 +511,8 @@
     // Architecture
     b = group(root, 'g.layout', true);
     sel(b, 'tune-layout', 'f.layout', function () {
-      return Object.keys(LAYOUTS).filter(function (k) { return LAYOUTS[k].cylinders === spec.cylinders; }).map(function (k) { return { v: k, t: layoutName(k) }; });
+      var isR = !!spec.rotary;
+      return Object.keys(LAYOUTS).filter(function (k) { return (LAYOUTS[k].layout === 'R') === isR && LAYOUTS[k].cylinders === spec.cylinders; }).map(function (k) { return { v: k, t: layoutName(k) }; });
     }, function () { return nz(tune.layoutKey, spec.layoutKey); }, function (v) { tune.layoutKey = v === spec.layoutKey ? null : v; });
     sel(b, 'tune-headers', 'f.headers', HEADERS, function () { return nz(tune.exhaust.headers, nz(spec.exhaust && spec.exhaust.headers, 'log')); }, function (v) { tune.exhaust.headers = v; });
     sel(b, 'tune-crossover', 'f.crossover', CROSSOVERS, function () { return nz(tune.exhaust.crossover, nz(spec.exhaust && spec.exhaust.crossover, 'none')); }, function (v) { tune.exhaust.crossover = v; });
@@ -529,12 +539,16 @@
       { visible: function () { return TURBOS[ind.type] > 0; } });
     // Distribution
     b = group(root, 'g.valvetrain', false);
-    rng(b, 'tune-cam-duration', 'f.camDuration', -20, 60, 1, '°', 0, function () { return tune.cam.duration; }, function (v) { tune.cam.duration = v; });
-    rng(b, 'tune-cam-overlap', 'f.camOverlap', -20, 40, 1, '°', 0, function () { return tune.cam.overlap; }, function (v) { tune.cam.overlap = v; });
+    rng(b, 'tune-cam-duration', 'f.camDuration', -20, 60, 1, '°', 0, function () { return tune.cam.duration; }, function (v) { tune.cam.duration = v; },
+      { visible: function () { return !spec.rotary; } });
+    rng(b, 'tune-cam-overlap', 'f.camOverlap', -20, 40, 1, '°', 0, function () { return tune.cam.overlap; }, function (v) { tune.cam.overlap = v; },
+      { visible: function () { return !spec.rotary; } });
     // Moteur
     b = group(root, 'g.engine', false);
-    rng(b, 'tune-bore', 'f.bore', 50, 120, 0.5, 'mm', 1, function () { return nz(tune.bore, spec.bore); }, function (v) { tune.bore = v; });
-    rng(b, 'tune-stroke', 'f.stroke', 40, 120, 0.5, 'mm', 1, function () { return nz(tune.stroke, spec.stroke); }, function (v) { tune.stroke = v; });
+    rng(b, 'tune-bore', 'f.bore', 50, 120, 0.5, 'mm', 1, function () { return nz(tune.bore, nz(spec.bore, 86)); }, function (v) { tune.bore = v; },
+      { visible: function () { return !spec.rotary; } });
+    rng(b, 'tune-stroke', 'f.stroke', 40, 120, 0.5, 'mm', 1, function () { return nz(tune.stroke, nz(spec.stroke, 86)); }, function (v) { tune.stroke = v; },
+      { visible: function () { return !spec.rotary; } });
     rng(b, 'tune-compression', 'f.compression', 6, 22, 0.1, ': 1', 1, function () { return nz(tune.compression, spec.compression); }, function (v) { tune.compression = v; });
     // Maxima follow the loaded car (H2 at 14 000, race idles of 2500+), so the slider never clamps the car's own value.
     rng(b, 'tune-redline', 'f.redline', 3000, 12000, 100, 'rpm', 0, function () { return nz(tune.redline, spec.redline); }, function (v) { tune.redline = v; },
@@ -851,7 +865,7 @@
     if (started || dirty || lastKey.spec !== 'idle') {
       lastKey.spec = started ? 'live' : 'idle';
       Gauges.spectrum($('spectrum'), { analyser: started ? host.getAnalyser() : null, sampleRate: host.getSampleRate(),
-        fireHz: live ? t.rpm / 60 * cyl / 2 : 0, idleText: tr('spectrum.idle'), fireLabel: tr('spectrum.fire') });
+        fireHz: live ? t.rpm / 60 * (spec.rotary ? spec.rotary.rotors : cyl / 2) : 0, idleText: tr('spectrum.idle'), fireLabel: tr('spectrum.fire') });
     }
     // animated engine view (page-side only; static on prefers-reduced-motion; paused when document.hidden)
     if (engineView) {

@@ -36,7 +36,7 @@ Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership,
         bank: [0, 1, 0, 1],         // bank of cylinder 1..n (0 or 1)
         order: '1-3-2-4', note: '…', source: 'https://…' }
 ```
-`layout`: `I` inline, `V`, `F` flat, `VR`. v1 keys: `i2-360 i2-180 i2-270 v2-90 v2-45 f2 i3 i4 i4-cross f4 i5 i6 v6-60 v6-90-even v6-90-odd vr6 f6 v8-cross v8-flat v10-72 v10-90-odd v12-60 f12`.
+`layout`: `I` inline, `V`, `F` flat, `VR`, `W`, `R` Wankel rotary (`cycleDeg: 1080`, `fire` on `0..360`). Keys include `i2-360 i2-180 i2-270 v2-90 v2-45 f2 i3 i4 i4-cross f4 i5 i6 v6-60 v6-90-even v6-90-odd vr6 f6 v8-cross v8-flat v10-72 v10-90-odd v12-60 f12 w16 r2 r3 r4`.
 
 ### 3.2 `data/engines.js` — `var ENGINE_CATALOG = [spec, …]`
 
@@ -46,6 +46,10 @@ Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership,
   labelEn: 'Kia Stinger GT 3.3T · V6 twin-turbo',
   layoutKey: 'v6-60', cylinders: 6, bore: 92.0, stroke: 83.8, compression: 10.0, displacement_cc: 3342,
   valvesPerCyl: 4, vvt: true, fuel: 'gasoline',            // or 'diesel'
+  // For Wankel rotary layouts ('r2' | 'r3' | 'r4'), omit bore/stroke/valvesPerCyl and provide:
+  // rotary: { rotors: 2|3|4, R_mm: 105, e_mm: 15, width_mm: 80, ports: 'peripheral'|'side-peripheral'|'side' }
+  // `ports` picks one estimated port set (list 'rotary.ports' in `estimated`). Catalogue: the RX-8 (`side`) only; the 787B (`peripheral`)
+  // and RX-7 (`side-peripheral`) are parked in data/parked/rotary.js. Modelled and not: PHYSIQUE.md §6b
   breath: 1,                                               // optional, 0.5 to 1.6: valve-flow coefficient fitted to the rated power (data/breath.js)
   throttles: 'individual',                                 // optional: one throttle per cylinder as stock (sport bikes, S54, S85, LFA, RB26); absent = single throttle
   inertia_kgm2: 0.025,                                     // optional, 0.005 to 2: crank, flywheel and clutch inertia at the crank; absent = estimated from the displacement

@@ -40,6 +40,7 @@ var ENGINE_BREATH = {
   'lexus-lc500-2ur-gse': 1.12,
   'lexus-lfa-1lr-gue': 1.26,
   'mazda-mx5-nd-20': 1.06,
+  'mazda-rx8-13b-msp': 0.65,
   'mclaren-720s-m840t': 0.88,
   'mecachrome-v634-f3': 1.19,
   'mecachrome-v634t-f2': 0.88,

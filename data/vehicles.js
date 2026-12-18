@@ -510,6 +510,13 @@ var VEHICLE_CATALOG = {
   shiftProfile: 'sport',   // one ratio, never shifts: the class it derives anyway (grip track, under 2 m² of downforce)
   limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 400 },   // Wikipedia: Koenigsegg states 0-100 in 2.8 s and 400 km/h in 20 s; no top speed stated
   sources: ['https://www.koenigsegg.com/technical-specifications-regera', 'https://en.wikipedia.org/wiki/Koenigsegg_Regera'],
-  estimated: ['weightFront', 'wheelbase_m', 'cgHeight_m', 'downforce_m2', 'frontalArea_m2', 'rated.topSpeed_kmh', 'aeroFront', 'cd', 'electric.maxPower_kW', 'electric.maxTorque_Nm', 'electric.maxSpeed_kmh'] }
+  estimated: ['weightFront', 'wheelbase_m', 'cgHeight_m', 'downforce_m2', 'frontalArea_m2', 'rated.topSpeed_kmh', 'aeroFront', 'cd', 'electric.maxPower_kW', 'electric.maxTorque_Nm', 'electric.maxSpeed_kmh'] },
+'mazda-rx8-13b-msp': {
+  mass_kg: 1340, drive: 'rwd', weightFront: 0.50, wheelbase_m: 2.700, cgHeight_m: 0.47,
+  gearbox: { type: 'manual', ratios: [3.815, 2.260, 1.536, 1.177, 1.000, 0.787], final: 4.444 },
+  tire: '225/45R18', grip: 'sport', cd: 0.31, frontalArea_m2: 2.05,
+  limiter_kmh: null, rated: { zeroTo100_s: 6.4, topSpeed_kmh: 235 },
+  sources: ['https://en.wikipedia.org/wiki/Mazda_RX-8'],
+  estimated: ['cgHeight_m', 'frontalArea_m2'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;

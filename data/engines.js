@@ -829,6 +829,19 @@ var ENGINE_CATALOG = [
   firingOrder: '1-8-4-3-6-5-7-2',
   rated: { power_kW: 820, power_rpm: 7800, torque_Nm: 1280, torque_rpm: 4100 },
   sources: ['https://www.koenigsegg.com/technical-specifications-regera', 'https://en.wikipedia.org/wiki/Koenigsegg_Regera'],
-  estimated: ['layoutKey', 'vvt', 'injection', 'idle', 'exhaust', 'firingOrder'] }
+  estimated: ['layoutKey', 'vvt', 'injection', 'idle', 'exhaust', 'firingOrder'] },
+{ id: 'mazda-rx8-13b-msp', make: 'Mazda', model: 'RX-8 (SE3P)', years: '2003-2012', code: '13B-MSP Renesis',
+  label: 'Mazda RX-8 · Wankel bi-rotor 1,3 L Renesis (13B-MSP)',
+  labelEn: 'Mazda RX-8 · 1.3 L 2-rotor Wankel Renesis (13B-MSP)',
+  layoutKey: 'r2', cylinders: 2, rotary: { rotors: 2, R_mm: 105, e_mm: 15, width_mm: 80, ports: 'side' },
+  compression: 10.0, displacement_cc: 1309,
+  vvt: false, fuel: 'gasoline', injection: 'port',
+  idle: 850, redline: 9000, position: 'front',
+  induction: [],
+  exhaust: { layout: 'dual', headers: 'equal', crossover: 'none' },
+  firingOrder: '1-2',
+  rated: { power_kW: 170, power_rpm: 8200, torque_Nm: 211, torque_rpm: 5500 },
+  sources: ['https://en.wikipedia.org/wiki/Mazda_RX-8', 'https://en.wikipedia.org/wiki/Mazda_Wankel_engine', 'https://www.foxed.ca/rx7manual/2003mazdarx8/esicont/en/srvc/html/BHE010002000T04.html'],
+  estimated: ['idle', 'exhaust', 'rotary.ports'] }
 ];
 if (typeof module !== 'undefined') module.exports = ENGINE_CATALOG;

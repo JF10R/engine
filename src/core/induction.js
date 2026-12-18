@@ -124,6 +124,7 @@ function esInduction(ES) {
     var vd = spec.displacement_cc > 0 ? spec.displacement_cc * 1e-6
       : spec.bore > 0 && spec.stroke > 0 && spec.cylinders > 0 ? Math.PI / 4 * spec.bore * spec.bore * spec.stroke * spec.cylinders * 1e-9 : 0;
     if (!(vd > 0)) fail('displacement is missing');
+    if (spec.rotary) vd *= 2;   // Wankel: a rotor takes Vd per shaft revolution, a cylinder Vd per two, so 2·rotors·Vd per 720° (config.js vdTotal)
     var redline = finite(tune.redline) ? tune.redline : spec.redline;
     if (!(redline > 0)) fail('redline is missing');
     var rated = spec.rated || {}, est = Array.isArray(spec.estimated) ? spec.estimated : [];

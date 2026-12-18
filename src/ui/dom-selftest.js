@@ -385,7 +385,9 @@ setTimeout(() => {
         let layOk = 0;
         for (const lk of Object.keys(allLayouts)) {
           const L = allLayouts[lk];
-          const synth = Object.assign({}, fullCat[0], { id: 'lay-' + lk, layoutKey: lk, cylinders: L.cylinders });
+          const synth = L.layout === 'R'
+            ? Object.assign({}, fullCat[0], { id: 'lay-' + lk, layoutKey: lk, cylinders: L.cylinders, bore: undefined, stroke: undefined, rotary: { rotors: L.cylinders, R_mm: 105, e_mm: 15, width_mm: 80, ports: 'side-peripheral' } })
+            : Object.assign({}, fullCat[0], { id: 'lay-' + lk, layoutKey: lk, cylinders: L.cylinders });
           for (const v of ['stock', 'sport', 'straight', 'open']) {
             const c = realES.buildConfig(synth, { exhaust: { variant: v } }, allLayouts);
             ev.setConfig(c, synth, allLayouts);
