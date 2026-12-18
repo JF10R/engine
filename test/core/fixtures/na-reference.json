@@ -3,21 +3,21 @@
   "engines": {
     "test-i4": {
       "samples": 96000,
-      "L": "ecbd6bd5465f92fc72174d622e9b5d86965a8c567ae336cd289fa14f9ba11a53",
-      "R": "67825f1648f2b6448bda52718001a98c2cb28059c16f4e7f9a3eb23ec480a9e1",
-      "peak": 0.1086495891213417
+      "L": "2dd7353b788ecf76bdfd0e2e61ce895249833c05b50d9a76ac8c9ab71925c8f2",
+      "R": "80b5130ecebc2d6cfdd6f9627fd45a04e6febf926057ec9790daa535d19107b7",
+      "peak": 0.10350740700960159
     },
     "test-v8": {
       "samples": 96000,
-      "L": "4f6ff22c86421a2b827caae4f75f3a416f7aa59a030cfabf4b21fdb7e5b91e0e",
-      "R": "2c478ace802e086f8a21598e633d9c2f51d6910dc892bf412c5314e86264d138",
-      "peak": 0.06745301187038422
+      "L": "6e65008ffedb29c752acd708badbf205daf41477d2d5e334493edc30978e96db",
+      "R": "2a4bb72f08962779f63e83d42243545780815b52d54e85254c8c79dedd5e0492",
+      "peak": 0.09671825915575027
     },
     "test-i4:lift-swap": {
       "samples": 96128,
-      "L": "99f99b61235c9febed2ec1fd130ef3d647bba9fd3c3225a0221c69f9b532279a",
-      "R": "94e861fdd726a25df3d1729ec104de96cae301324f7c2c1b67a38b761e7f9a10",
-      "peak": 0.6983574032783508
+      "L": "9892fe61e1b5a4e41f141fdd185e2d8839ff1be47737a2f1c67e905b826c6897",
+      "R": "803903d07e2fc4cd0c132b67c83ccdf28489ca6c22680183990c078e38d69615",
+      "peak": 0.6283490657806396
     }
   }
 }

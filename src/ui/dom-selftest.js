@@ -380,8 +380,25 @@ setTimeout(() => {
         ok(drawsWhileHidden === 0 && drawsAfterVisible > 0, 'hidden tab skips drawing work and resumes when visible: hidden=' + drawsWhileHidden + ' visible=' + drawsAfterVisible);
       }
 
-      const child = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { SELFTEST_LANG: 'en-US' }), encoding: 'utf8' });
-      ok(child.status === 0, 'first load with navigator.language en-US shows the English start button: ' + (child.stdout || '') + (child.stderr || ''));
-      console.log(fails ? fails + ' assertion(s) failed' : 'assertions: all passed'); process.exit(fails ? 1 : 0); }, 300);
+      // ECU preset selector: updates estimated gain readout in FR & EN, stage2 sets sport+open, reset returns to stock
+      reg['variant-stock'].checked = true; reg['variant-stock'].fire('change');
+      setTimeout(() => {
+        ok(reg['tune-ecu'] && reg['tune-ecu'].value === 'stock' && /Origine/.test(reg['ecu-gain'].textContent), 'ECU preset starts on stock in FR: ' + reg['ecu-gain'].textContent);
+        reg['tune-ecu'].value = 'stage2'; reg['tune-ecu'].fire('change');
+        setTimeout(() => {
+          ok(reg['variant-sport'].checked === true && reg['tune-intake'].value === 'open' && /Estimé.*\+\d+ %/.test(reg['ecu-gain'].textContent), 'stage2 sets sport+open and shows gain in FR: ' + reg['ecu-gain'].textContent);
+          reg['lang-en'].fire('click'); run(1);
+          ok(/Estimated:.*\+\d+%/.test(reg['ecu-gain'].textContent), 'stage2 gain note re-renders in EN: ' + reg['ecu-gain'].textContent);
+          reg['variant-stock'].checked = true; reg['variant-stock'].fire('change');
+          reg['reset'].fire('click');
+          setTimeout(() => {
+            ok(reg['tune-ecu'].value === 'stock' && /Stock:/.test(reg['ecu-gain'].textContent), 'reset restores ECU preset to stock: ' + reg['ecu-gain'].textContent);
+            reg['lang-fr'].fire('click'); run(1);
+            const child = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { SELFTEST_LANG: 'en-US' }), encoding: 'utf8' });
+            ok(child.status === 0, 'first load with navigator.language en-US shows the English start button: ' + (child.stdout || '') + (child.stderr || ''));
+            console.log(fails ? fails + ' assertion(s) failed' : 'assertions: all passed'); process.exit(fails ? 1 : 0);
+          }, 50);
+        }, 50);
+      }, 50); }, 300);
   }, 300);
 }, 300);

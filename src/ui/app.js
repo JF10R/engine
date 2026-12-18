@@ -48,6 +48,7 @@
   var EXLAYOUTS = [{ v: 'single', k: 'o.exl.single' }, { v: 'dual', k: 'o.exl.dual' }];
   var INTAKES = [{ v: 'stock', k: 'o.intake.stock' }, { v: 'open', k: 'o.intake.open' }, { v: 'itb', k: 'o.intake.itb' }];
   var BOVS = [{ v: 'recirc', k: 'o.bov.recirc' }, { v: 'atmo', k: 'o.bov.atmo' }, { v: 'none', k: 'o.bov.none' }];
+  var ECU_PRESETS = [{ v: 'stock', k: 'o.ecu.stock' }, { v: 'piggyback', k: 'o.ecu.piggyback' }, { v: 'stage1', k: 'o.ecu.stage1' }, { v: 'stage2', k: 'o.ecu.stage2' }];
   var VARIANTS = [{ v: 'stock', k: 'variant.stock' }, { v: 'sport', k: 'variant.sport' }, { v: 'straight', k: 'variant.straight' }, { v: 'open', k: 'variant.open' }];
 
   // ---------- state ----------
@@ -64,7 +65,7 @@
   var dirty = true;
 
   function defaultTune() {
-    return { layoutKey: null, bore: null, stroke: null, compression: null, redline: null, idle: null,
+    return { ecu: 'stock', layoutKey: null, bore: null, stroke: null, compression: null, redline: null, idle: null,
       cam: { duration: 0, overlap: 0 }, ignition: { advance: 0, pops: false }, intake: 'stock', induction: null,
       exhaust: { variant: curVariant, headers: null, crossover: null, layout: null, diameterScale: 1 },
       vehicle: { mass_kg: null, final: null, ratios: null, gearboxType: null, tire: null, cd: null, frontalArea_m2: null, grip: null, drive: null, limiter: true } };
@@ -81,12 +82,23 @@
     if (TURBOS[ind.type]) return [{ type: 'turbo', count: TURBOS[ind.type], boost_kPa: ind.boost, size: ind.size, bov: ind.bov }];
     return [{ type: 'supercharger', kind: ind.type, boost_kPa: ind.boost }];
   }
-  function effRedline() { return nz(tune.redline, spec.redline); }
+  function effRedline() { return nz(tune.redline, (cfg && cfg.redline) || spec.redline); }
   function effIdle() { return nz(tune.idle, spec.idle); }
   function effBoost() {
-    var l = nz(tune.induction, spec.induction || []), m = 0;
+    var l = (cfg && Array.isArray(cfg.induction) && cfg.induction.length) ? cfg.induction : nz(tune.induction, spec.induction || []), m = 0;
     for (var i = 0; i < l.length; i++) m = Math.max(m, nz(l[i].boost_kPa, 0));
     return m;
+  }
+  function renderEcuGain() {
+    var elGain = $('ecu-gain');
+    if (!elGain || !cfg || !cfg.ecu) return;
+    var e = cfg.ecu, skw = Math.round(e.stockPower_kW || 0), snm = Math.round(e.stockTorque_Nm || 0);
+    var kw = Math.round(e.estPower_kW || skw), nm = Math.round(e.estTorque_Nm || snm);
+    var hp = Math.round(kw * 1.35962), shp = Math.round(skw * 1.35962);
+    var pct = skw > 0 ? Math.round((e.estPower_kW / e.stockPower_kW - 1) * 100) : 0;
+    elGain.textContent = pct > 0
+      ? tr('ecu.gainNote', { kw: fmt(kw), hp: fmt(hp), pct: fmt(pct), nm: fmt(nm), skw: fmt(skw), snm: fmt(snm) })
+      : tr('ecu.stockNote', { kw: fmt(skw), hp: fmt(shp), nm: fmt(snm) });
   }
 
   // ---------- status / errors ----------
@@ -122,6 +134,7 @@
     $('stub-flag').hidden = !(c.stub || window.ES_WIP);
     coreFlag = c.stub ? 'stub.stub' : 'stub.wip'; renderFlag();
     clearErrors();
+    renderEcuGain();
     host.setConfig(c);
     if (engineView) engineView.setConfig(c, spec, LAYOUTS);
     if (loadSeg) syncDrive();
@@ -478,8 +491,18 @@
       return d;
     }
     var b;
+    // ECU / aftermarket tune presets
+    b = group(root, 'g.ecu', true);
+    sel(b, 'tune-ecu', 'f.ecu', ECU_PRESETS, function () { return tune.ecu || 'stock'; }, function (v) {
+      tune.ecu = v;
+      if (v === 'stage2') {
+        if (tune.intake === 'stock') { tune.intake = 'open'; var ti = $('tune-intake'); if (ti) ti.value = 'open'; }
+        if (curVariant === 'stock') { curVariant = 'sport'; tune.exhaust.variant = 'sport'; if (variantSeg) variantSeg.set('sport'); }
+      }
+    });
+    b.appendChild(el('p', { class: 'note ecu-gain', id: 'ecu-gain', 'aria-live': 'polite' }));
     // Architecture
-    b = group(root, 'g.layout', true);
+    b = group(root, 'g.layout', false);
     sel(b, 'tune-layout', 'f.layout', function () {
       return Object.keys(LAYOUTS).filter(function (k) { return LAYOUTS[k].cylinders === spec.cylinders; }).map(function (k) { return { v: k, t: layoutName(k) }; });
     }, function () { return nz(tune.layoutKey, spec.layoutKey); }, function (v) { tune.layoutKey = v === spec.layoutKey ? null : v; });
@@ -877,7 +900,7 @@
     renderPickerButton(); refreshPicker();
     renderSheet(); renderVehicleSheet(); syncLaunch(); renderDriveReason();
     relabelFields(); segLabels.forEach(function (x) { x.el.textContent = optText(x.o); });
-    relabelCells(); showHold();
+    relabelCells(); showHold(); renderEcuGain();
     txtCache = {}; dirty = true; lastKey.spec = null; lastKey.view = null;
   }
   function init() {
