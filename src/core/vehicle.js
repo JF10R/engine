@@ -8,11 +8,23 @@ function esVehicle(ES) {
   var TC_RET = 300, TC_RMAX = 30, TC_KI = 15, TC_RATE = 6, TC_TD = 0.08, PFLOOR = 0.03;   // traction: retard deg per unit error, max; throttle integral /s, max /s, slip-rate lead s; pedal floor
   var GAS_T = 0.12;                            // manual: gas given back over this time after a shift
   var REV_BELOW = 60, REV_WC = 5;             // rev governor: starts this many rpm under the redline; loop bandwidth, rad/s
-  var QS_UP = 0.07, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300; // quickshifter: shortest cut (s), downshift time (s), longest wait for the engine to reach the gear (s)
+  // quickshifter: shortest upshift (s) below 35 % / at redline, retard lead (s), throttle dip (rideByWire; the dip is a modelling estimate), down, longest wait (s).
+  // All estimate: aftermarket kill times run 40-80 ms, longer at low rpm (sources and what they do not give: docs/PHYSIQUE.md §16)
+  var QS_UP_LO = 0.085, QS_UP_HI = 0.055, QS_LEAD = 0.018, QS_THR = 0.10, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300;
+  function qsUpTime(f) { var u = (f - 0.35) / 0.65; return QS_UP_LO - (QS_UP_LO - QS_UP_HI) * (u > 0 ? (u < 1 ? u : 1) : 0); }   // f: rpm / redline
   var RMP = 0.70, RMP_T = 0.6, RMP_KP = 10, RMP_Q = 0.65;   // brake release, converter: rpm floor falls 10 % per 0.15 s for RMP_T s; its throttle gain; max traction cut
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
   var KCAL = 1 / Math.pow(2400 * RPM, 2);      // converter: 1 / omega_cal^2
   var MOTO_KG = 500;                           // catalogue mass under which the vehicle is a motorcycle
+  // Upshift law lo + (1 - lo)·pedal^exp (docs/PHYSIQUE.md §16): every profile gives redline - 150 at 100 % pedal.
+  var SHIFT_PROFILES = {
+    // lo, exp solved for the Camry 2.5 (idle 650, redline 6800): 2050 rpm at 20 % pedal, 2450 at 30 %, inside 2000–2500 rpm
+    // (estimate; SAE 2020-01-1286, https://www.epa.gov/sites/default/files/2020-05/documents/sae-2020-01-1286-benchmark-2018-toyota-camry-ub80e-eight-speed-auto-trans.pdf, text and figures read: no upshift speed by pedal)
+    economy: { lo: 0.15, exp: 1.44, down: 0.16 },   // down: estimate
+    sport:   { lo: 0.35, exp: 0.70, down: 0.22 },   // main's law before profiles
+    race:    { lo: 0.45, exp: 0.55, down: 0.28 }    // estimate
+  };
+  function shiftLaw(idle, red, s, p) { return idle + (red - 150 - idle) * (s.lo + (1 - s.lo) * Math.pow(p, s.exp)); }
   var DECIM = 16;                              // gearbox decisions every 16 samples
   var GENERIC = { mass_kg: 1500, drive: 'fwd', weightFront: 0.60, wheelbase_m: 2.70, cgHeight_m: 0.55,
     gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 },
@@ -49,6 +61,8 @@ function esVehicle(ES) {
     // quickshifter (sport bikes): manual boxes only, ignored on the others
     var qs = given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
     if (type !== 'manual') qs = null;
+    var rbw = given(sv.rideByWire) ? sv.rideByWire : false;   // the ECU drives the throttle: its quickshifter dips it on an upshift
+    if (typeof rbw !== 'boolean') fail('rideByWire must be true or false');
     var ratios = pick(tv.ratios, sg.ratios);
     if (!Array.isArray(ratios) || ratios.length < 1 || ratios.length > 12) fail('gearbox ratios must be an array of 1 to 12 numbers');
     for (var k = 0; k < ratios.length; k++) {
@@ -98,9 +112,13 @@ function esVehicle(ES) {
     else if (drive === 'fwd') d1 = mu * af / (1 + kk);
     else { F1 = mu * m * G * (1 - a) / Math.max(0.05, 1 - kk); d1 = mu * (1 - af) / Math.max(0.05, 1 - kk); F2 = m * G * a * wb / h; d2 = af * wb / h; }
     var jw = moto ? 0.6 : 1.0, nFree = moto ? 1 : drive === 'awd' ? 0 : 2, nDriven = moto ? 1 : drive === 'awd' ? 4 : 2;
+    var pwrToMass = pKW * 1000 / m;
+    var defaultShift = grip === 'slick' || df >= 2 ? 'race' : (grip === 'street' && pwrToMass < 180 && redline < 7500) ? 'economy' : 'sport';
+    var sp = pick(tv.shiftProfile, sv.shiftProfile);
+    var shiftProfile = given(sp) ? oneOf(sp, ['economy', 'sport', 'race'], 'shiftProfile') : defaultShift;
     return {
       generic: generic, moto: moto, mass: mass, m: m, mEff: m + nFree * jw / (radius * radius),
-      drive: drive, gearboxType: type, quickshift: qs, ratios: ratios.slice(), final: fin,
+      drive: drive, gearboxType: type, quickshift: qs, rideByWire: rbw, shiftProfile: shiftProfile, ratios: ratios.slice(), final: fin,
       tire: tire, radius: radius, grip: grip, mu: mu, cd: cd, area: area, downforce_m2: df, aeroFront: af,
       dfK: 0.5 * RHO * df, F1: F1, d1: d1, F2: F2, d2: d2,
       weightFront: a, wheelbase: wb, cgHeight: h, limiter_kmh: limiter, launchControl: lc,
@@ -112,16 +130,21 @@ function esVehicle(ES) {
     };
   };
 
+  // Upshift rpm of the automatic law for a buildVehicle() result: the function decide() uses.
+  ES.upshiftRpm = function (vc, pedal) { return shiftLaw(vc.idle, vc.redline, SHIFT_PROFILES[vc.shiftProfile] || SHIFT_PROFILES.sport, pedal); };
+  // Quickshifter upshift law at engine speed rpm: retard lead, then ignition cut until `kill` s from the request and the engine on the gear.
+  ES.quickshiftUp = function (vc, rpm) { return { lead: QS_LEAD, kill: qsUpTime(rpm / vc.redline), longest: QS_MAX }; };
+
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProf, shProfDown;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0, kw = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, sRev: 1, weF: 0, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
       TgG: -1, shT: 0, shDur: 0, shLim: 0, shLo: 0, shHi: 0, since: 0, decT: 0, pedal: 0, brake: 0, req: 1, gas: 1, tcR: 0, slD: 0, slP: 0, qbI: 0, rmpW: 0, rmT: 0, brP: 0,
       tRun: 0, dist: 0, nV: 26.8224, nD: 201.168, roll: 0, t60: 0, t100: 0, t200: 0, t18: 0, v18: 0, t14: 0, v14: 0, t12: 0, v12: 0, t1m: 0, v1m: 0, vmax: 0 };
     var g = 0, decN = 0, lock = false, kick = false, shUp = false, manualMode = false, tcsOn = true, resetTag;
-    var qsU = false, qsD = false, qsSh = 0;          // quickshifter: up, down; shift under way: 0 none, 1 up, 2 down
+    var qsU = false, qsD = false, qsSh = 0, qsP = 1; // quickshifter: up, down; shift under way: 0 none, 1 up, 2 down; throttle scale on an upshift
     var dnPh = 0;                                    // coasting downshift of an automatic or dual clutch: 0 none, 1 synchronising, 2 closing
     var lcOn = false, lcSt = 0, lcG = 0;             // launch control: requested; 0 off, 1 holding the rpm, 2 launching; launch gear
     var atCap = false, cvSeed = false;               // launch: the clutch has reached the grip cap (engine torque now holds N_L); converter launch seeded
@@ -134,9 +157,11 @@ function esVehicle(ES) {
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; wRev = (redR - REV_BELOW) * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
       auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
+      var shp = SHIFT_PROFILES[cf.shiftProfile] || SHIFT_PROFILES.sport;
+      shProf = shp; shProfDown = shp.down;
       Je = cf.Je; Kp = Je / 0.03; Ki = Kp / 0.1; cr = cf.curveRpm.slice(); ct = cf.curveNm.slice(); tRev = Math.max.apply(null, ct);
       S.lcW = cf.launchControl ? cf.launchControl.rpm * RPM : 0;
-      qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown';
+      qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown'; qsP = cf.rideByWire ? QS_THR : 1;
       if (!(S.lcW > 0)) lcSt = 0;
       lastDt = 0;
       launchSpeed();
@@ -171,7 +196,7 @@ function esVehicle(ES) {
       S.nD = S.t18 === 0 ? 201.168 : S.t14 === 0 ? 402.336 : S.t12 === 0 ? 804.672 : S.t1m === 0 ? 1609.344 : 1e12;
     }
 
-    function upRpm(p) { return idleR + (redR - 150 - idleR) * (0.35 + 0.65 * Math.pow(p, 0.7)); }
+    function upRpm(p) { return shiftLaw(idleR, redR, shProf, p); }
     // Full-throttle thrust in gear k at road speed s, from the three-point rated curve.
     function thrustEst(k, s) {
       var rpm = s / R * ratios[k] * fin / RPM;
@@ -202,7 +227,7 @@ function esVehicle(ES) {
       qsSh = auto || dct ? 0 : shUp ? (qsU && S.pedal >= 0.05 ? 1 : 0) : qsD && S.wr * S.iG > 1.2 * idleW ? 2 : 0;   // up under drive; down above idle
       S.qbI = 0;
       if (qsSh === 1 || shUp && !auto && !dct) { var Fw = mEff * S.aF + kAero * S.v * S.v + Froll; S.shLim = (Fw > 0 ? Fw : 0) * (R + Jr / (mEff * R)) / (S.iG * eta); }   // quickshifter, manual up: the clutch torque of the pre-shift acceleration
-      S.shDur = qsSh === 1 ? QS_UP : qsSh === 2 ? QS_DN : auto ? (shUp ? 0.25 : 0.5) : dct ? (shUp ? 0.09 : 0.35) : 0.35;
+      S.shDur = qsSh === 1 ? qsUpTime(S.weP / (redR * RPM)) : qsSh === 2 ? QS_DN : auto ? (shUp ? 0.25 : 0.5) : dct ? (shUp ? 0.09 : 0.35) : 0.35;
       if (!auto && !dct) lock = false;
       // coasting or braking downshift (automatic, dual clutch): keep the pre-shift wheel torque, never push more than 0.03 g above it
       dnPh = qsSh === 2 || !shUp && (auto || dct) && S.pedal < 0.05 && S.wr * S.iG > 1.2 * idleW ? 1 : 0;   // a gear under idle: plain open shift
@@ -230,9 +255,9 @@ function esVehicle(ES) {
         var lim = Math.min(0.9 * redR, 0.95 * up);
         for (k = 0; k < g; k++) if (w * ratios[k] < lim) { shiftTo(k); return; }
       }
-      var low = g > 1 ? Math.max(1.4 * idleR, 0.22 * redR) : 1.4 * idleR;   // coasting: come down before the engine lugs; first gear only near idle
+      var low = g > 1 ? Math.max(1.4 * idleR, shProfDown * redR) : 1.4 * idleR;   // coasting: come down before the engine lugs; first gear only near idle
       if (g > 0 && rpm < low + brake * (0.4 * redR - low) && w * ratios[g - 1] < 0.85 * redR) { shiftTo(g - 1); return; }
-      if (brake < 0.02 && pedal >= 0.05 && g < n - 1 && rpmUp >= up) {   // every gearbox holds its gear on lift-off
+      if (brake < 0.02 && pedal >= 0.05 && g < n - 1 && rpmUp >= up) {   // every gearbox holds its gear on lift-off (pedal < 5 %)
         var s = pG > 0.8 && rpmUp > 0 ? v * redR / rpmUp : v;   // full throttle: the next gear must hold the speed this gear reaches at redline
         if (thrustEst(g + 1, s) > kAero * s * s + Froll) shiftTo(g + 1);
       }
@@ -274,8 +299,9 @@ function esVehicle(ES) {
       if (shDur > 0) {
         var shT = S.shT + dt, dw = we - wg, synced = dw < 0.03 * wg && dw > -0.03 * wg;
         S.shT = shT;
-        if (qsSh === 1) {      // quickshifter up: clutch closed, gas held, ignition cut until the engine is on the new gear, wheel torque kept
-          cut = true; c = 1; hi = S.shLim; slipCl = true;
+        if (qsSh === 1) {      // quickshifter up: clutch closed, throttle dip (ride-by-wire only), retard lead, then ignition cut until shDur and synced
+          pS = qsP; c = 1; hi = S.shLim; slipCl = true;
+          if (shT < QS_LEAD) ret = 45; else cut = true;
           var on1 = dw < 0.01 * wg && dw > -0.01 * wg;   // lock only on the gear: closing on a 3 % gap kicks the bike
           if ((shT >= shDur && on1) || shT >= QS_MAX) { shDur = 0; qsSh = 0; lock = on1; }
         } else if (!auto && !dct && qsSh === 0) {   // manual: lift, clutch open 0.20 s (0.05 s after the lift on an upshift), closed over 0.15 s, gas back over GAS_T

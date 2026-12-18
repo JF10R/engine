@@ -29,8 +29,58 @@
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </header>
 
-  <main>
-    <!-- Banc: first in DOM (Holy Grail primary-first order) so narrow-screen focus matches visual order and wide-screen Tab reaches the bench before sidebars (engine picker has / and Ctrl+K); placed in the centre column at >= 1080 px. -->
+  <main id="main">
+    <!-- Engine: first in DOM for wide screens (>= 1080 px) so Tab follows left-to-right visual order; on narrow screens (< 1080 px) app.js places #bench before #col-engine and moves #times-panel before #readouts. -->
+    <section class="col col-engine" id="col-engine" aria-labelledby="h-engine">
+      <h2 id="h-engine" data-i18n="h.engine">Engine</h2>
+      <!-- Picker: the button shows the choice; the panel (combobox + listbox) searches. app.js closes it and gives focus back to the button. -->
+      <div class="picker" id="engine-picker">
+        <button type="button" class="picker-btn" id="engine-pick" aria-expanded="false" aria-controls="engine-panel" aria-keyshortcuts="/ Control+K">
+          <span class="picker-name" id="engine-pick-name">—</span>
+          <span class="picker-facts" id="engine-pick-facts"></span>
+          <span class="picker-cue"><span data-i18n="picker.change">Change</span> <kbd>/</kbd></span>
+        </button>
+        <div class="picker-panel" id="engine-panel" hidden>
+          <label class="lbl" for="engine-input" data-i18n="picker.find">Find an engine</label>
+          <input type="text" id="engine-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="engine-list" aria-describedby="engine-keys" autocomplete="off" spellcheck="false" placeholder="make, model, code, v8, boxer…" data-i18n-attr="placeholder:picker.placeholder">
+          <p class="lbl picker-hint" id="engine-hint" aria-live="polite"></p>
+          <ul class="picker-list" id="engine-list" role="listbox" aria-label="Catalog engines" data-i18n-attr="aria-label:picker.listLabel" tabindex="-1"></ul>
+          <p class="note picker-keys" id="engine-keys" data-i18n="picker.keys">Arrow keys to browse, Enter to choose, Esc to close.</p>
+        </div>
+        <p class="lbl" id="engine-count" style="margin:6px 0 0"></p>
+      </div>
+      <!-- Times: drive mode only (app.js toggles #times-panel and moves it into #bench on narrow screens). -->
+      <div class="times-panel" id="times-panel" hidden>
+        <table class="times">
+          <thead><tr><th scope="col" data-i18n="tm.head">Timing</th><th scope="col" data-i18n="tm.measured">Measured</th><th scope="col" data-i18n="tm.maker">Claimed</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" data-i18n="tm.elapsed">Elapsed time</th><td id="tm-t">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.t60">0–60 mph</th><td id="tm-t60">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.t100">0–100 km/h</th><td id="tm-t100">—</td><td id="rt-t100">—</td></tr>
+            <tr><th scope="row" data-i18n="tm.t200">0–200 km/h</th><td id="tm-t200">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.t100200">100–200 km/h</th><td id="tm-t100200">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.m18">1/8 mile</th><td id="tm-m18">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.m14">1/4 mile</th><td id="tm-m14">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.m12">1/2 mile</th><td id="tm-m12">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.m1">1 mile</th><td id="tm-m1">—</td><td></td></tr>
+            <tr><th scope="row" data-i18n="tm.vmax">Top speed</th><td id="tm-vmax">—</td><td id="rt-vmax">—</td></tr>
+          </tbody>
+        </table>
+        <p class="note" data-i18n="tm.note">Distances: time and speed at the line. 1/8 mile = 201 m, 1/4 = 402 m, 1/2 = 805 m, 1 mile = 1609 m.</p>
+        <p class="note" id="start-note">Start: press the throttle. Or hold brake and throttle, then release the brake.</p>
+      </div>
+      <p class="engine-name" id="engine-name"></p>
+      <dl class="sheet" id="sheet"></dl>
+      <h3 id="sources-title" data-i18n="sources">Sources</h3>
+      <ul class="sources" id="sources"></ul>
+      <h3 id="vehicle-title" data-i18n="vehicle">Vehicle</h3>
+      <p class="note" id="vehicle-note" hidden></p>
+      <dl class="sheet" id="vsheet"></dl>
+      <ul class="sources" id="vsources"></ul>
+      <p class="honest" data-i18n="honest">Sounds are computed by a physics simulation: an approximation, not a recording.</p>
+    </section>
+
+    <!-- Bench -->
     <section class="col col-bench" id="bench" aria-labelledby="h-bench">
       <h2 id="h-bench" data-i18n="h.bench">Bench</h2>
 
@@ -72,11 +122,11 @@
       </div>
 
       <div class="pedal" id="pedal">
-        <button type="button" class="gas" id="gas" aria-pressed="false"><span data-i18n="gas">Throttle</span><small data-i18n="gas.hint">hold, or space bar</small></button>
+        <button type="button" class="gas" id="gas" aria-pressed="false"><span data-i18n="gas">Throttle</span><small data-i18n="gas.hint">hold or Space (100%) · Shift+Space (30%)</small></button>
         <button type="button" class="gas brake" id="brake" aria-pressed="false" hidden><span data-i18n="brake">Brake</span> <kbd>F</kbd><small data-i18n="brake.hint">hold</small></button>
         <div class="pedal-hold">
           <div class="row" style="margin:0">
-            <label class="lbl" for="pedal-hold" data-i18n="pedal.hold">Pedal hold</label>
+            <label class="lbl" for="pedal-hold" data-i18n="pedal.hold">Pedal hold (0–9)</label>
             <output id="pedal-hold-out" for="pedal-hold">0&#8239;%</output>
             <div class="ctl"><input type="range" id="pedal-hold" min="0" max="100" step="1" value="0"></div>
           </div>
@@ -120,56 +170,6 @@
           <div class="engine-view"><canvas id="engine-view" role="img" aria-label="Animated engine schematic" data-i18n-attr="aria-label:view.aria"></canvas></div>
         </div>
       </div>
-    </section>
-
-    <!-- Engine -->
-    <section class="col col-engine" aria-labelledby="h-engine">
-      <h2 id="h-engine" data-i18n="h.engine">Engine</h2>
-      <!-- Picker: the button shows the choice; the panel (combobox + listbox) searches. app.js closes it and gives focus back to the button. -->
-      <div class="picker" id="engine-picker">
-        <button type="button" class="picker-btn" id="engine-pick" aria-expanded="false" aria-controls="engine-panel" aria-keyshortcuts="/ Control+K">
-          <span class="picker-name" id="engine-pick-name">—</span>
-          <span class="picker-facts" id="engine-pick-facts"></span>
-          <span class="picker-cue"><span data-i18n="picker.change">Change</span> <kbd>/</kbd></span>
-        </button>
-        <div class="picker-panel" id="engine-panel" hidden>
-          <label class="lbl" for="engine-input" data-i18n="picker.find">Find an engine</label>
-          <input type="text" id="engine-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="engine-list" aria-describedby="engine-keys" autocomplete="off" spellcheck="false" placeholder="make, model, code, v8, boxer…" data-i18n-attr="placeholder:picker.placeholder">
-          <p class="lbl picker-hint" id="engine-hint" aria-live="polite"></p>
-          <ul class="picker-list" id="engine-list" role="listbox" aria-label="Catalog engines" data-i18n-attr="aria-label:picker.listLabel" tabindex="-1"></ul>
-          <p class="note picker-keys" id="engine-keys" data-i18n="picker.keys">Arrow keys to browse, Enter to choose, Esc to close.</p>
-        </div>
-        <p class="lbl" id="engine-count" style="margin:6px 0 0"></p>
-      </div>
-      <!-- Times: drive mode only (app.js toggles #times-panel). -->
-      <div class="times-panel" id="times-panel" hidden>
-        <table class="times">
-          <thead><tr><th scope="col" data-i18n="tm.head">Timing</th><th scope="col" data-i18n="tm.measured">Measured</th><th scope="col" data-i18n="tm.maker">Claimed</th></tr></thead>
-          <tbody>
-            <tr><th scope="row" data-i18n="tm.elapsed">Elapsed time</th><td id="tm-t">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.t60">0–60 mph</th><td id="tm-t60">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.t100">0–100 km/h</th><td id="tm-t100">—</td><td id="rt-t100">—</td></tr>
-            <tr><th scope="row" data-i18n="tm.t200">0–200 km/h</th><td id="tm-t200">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.t100200">100–200 km/h</th><td id="tm-t100200">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.m18">1/8 mile</th><td id="tm-m18">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.m14">1/4 mile</th><td id="tm-m14">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.m12">1/2 mile</th><td id="tm-m12">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.m1">1 mile</th><td id="tm-m1">—</td><td></td></tr>
-            <tr><th scope="row" data-i18n="tm.vmax">Top speed</th><td id="tm-vmax">—</td><td id="rt-vmax">—</td></tr>
-          </tbody>
-        </table>
-        <p class="note" data-i18n="tm.note">Distances: time and speed at the line. 1/8 mile = 201 m, 1/4 = 402 m, 1/2 = 805 m, 1 mile = 1609 m.</p>
-        <p class="note" id="start-note">Start: press the throttle. Or hold brake and throttle, then release the brake.</p>
-      </div>
-      <p class="engine-name" id="engine-name"></p>
-      <dl class="sheet" id="sheet"></dl>
-      <h3 id="sources-title" data-i18n="sources">Sources</h3>
-      <ul class="sources" id="sources"></ul>
-      <h3 id="vehicle-title" data-i18n="vehicle">Vehicle</h3>
-      <p class="note" id="vehicle-note" hidden></p>
-      <dl class="sheet" id="vsheet"></dl>
-      <ul class="sources" id="vsources"></ul>
-      <p class="honest" data-i18n="honest">Sounds are computed by a physics simulation: an approximation, not a recording.</p>
     </section>
 
     <!-- Tuning -->

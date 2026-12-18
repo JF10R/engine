@@ -284,7 +284,8 @@ var VEHICLE_CATALOG = {
   gearbox: { type: 'manual', ratios: [2.46, 1.76, 1.37, 1.14, 1.00, 0.889], final: 5.275, quickshift: 'up' },
   tire: '200/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 285 },
-  sources: ['https://en.wikipedia.org/wiki/Ducati_1199_Panigale'],
+  rideByWire: true,   // 'full ride-by-wire elliptical throttle bodies': motorcyclespecs page below
+  sources: ['https://en.wikipedia.org/wiki/Ducati_1199_Panigale', 'https://www.motorcyclespecs.co.za/model/ducati/ducati_1199_panigale%2012.htm'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'gearbox.quickshift'] },
 'yamaha-yzf-r1-crossplane': {
   mass_kg: 199, drive: 'rwd', weightFront: 0.50, wheelbase_m: 1.400, cgHeight_m: 0.60,
@@ -292,6 +293,7 @@ var VEHICLE_CATALOG = {
   tire: '190/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 3.1, topSpeed_kmh: 299 },
   launchControl: { rpm: 9000 },
+  rideByWire: true,   // YCC-T 'fly-by-wire throttle system': Wikipedia
   sources: ['https://en.wikipedia.org/wiki/Yamaha_YZF-R1'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'launchControl', 'gearbox.quickshift'] },
 'kawasaki-ninja-h2': {
@@ -300,6 +302,7 @@ var VEHICLE_CATALOG = {
   tire: '200/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 2.7, topSpeed_kmh: 296 },
   launchControl: { rpm: 9000 },
+  rideByWire: true,   // 'Throttle control is electronic': Wikipedia
   sources: ['https://en.wikipedia.org/wiki/Kawasaki_Ninja_H2', 'https://www.webike.id/news/id/kawasaki-ninja-h2-2/?amp=1', 'https://www.manualowl.com/am/Kawasaki/2015-NINJA%20H2/Manual/10141'],
   estimated: ['weightFront', 'cgHeight_m', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'launchControl', 'gearbox.quickshift'] },
 'harley-davidson-milwaukee-eight-114': {
@@ -343,6 +346,7 @@ var VEHICLE_CATALOG = {
   tire: '190/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 290 },
   launchControl: { rpm: 9000 },
+  rideByWire: true,   // 'Electronic Throttle Valves', 'fully electronic throttle actuation': motorcyclespecs
   sources: ['https://www.motorcyclespecs.co.za/model/kawasaki/kawasaki_zx10r_21.html', 'https://moto-data.net/kawasaki/zx-10r-ninja-2021', 'https://en.wikipedia.org/wiki/Kawasaki_Ninja_ZX-10R'],
   estimated: ['weightFront', 'cgHeight_m', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'launchControl', 'gearbox.quickshift'] },
 'bmw-s-1000-rr-2019': {
@@ -358,6 +362,7 @@ var VEHICLE_CATALOG = {
   tire: '190/50R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: 299, rated: { zeroTo100_s: 3.2, topSpeed_kmh: 299 },
   launchControl: { rpm: 6000 },
+  rideByWire: true,   // 'Ride-by-Wire throttle bodies': motorcyclespecs gsxr1300r_21
   sources: ['https://en.wikipedia.org/wiki/Suzuki_Hayabusa', 'https://www.motorcyclespecs.co.za/model/suzu/suzuki_gsxr1300r_21.html', 'http://bikeswiki.com/Suzuki_GSX1300R_Hayabusa'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'launchControl', 'gearbox.quickshift'] },
 'chevrolet-corvette-c8-stingray-lt2': {
