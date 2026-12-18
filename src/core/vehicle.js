@@ -280,7 +280,7 @@ function esVehicle(ES) {
           if ((shT >= shDur && on1) || shT >= QS_MAX) { shDur = 0; qsSh = 0; lock = on1; }
         } else if (!auto && !dct && qsSh === 0) {   // manual: lift, clutch open 0.20 s (0.05 s after the lift on an upshift), closed over 0.15 s, gas back over GAS_T
           pS = 0; S.gas = 0;
-          if (!shUp && wg > 1) pMin = unit(-4 * dw / wg) * 0.7;   // heel-and-toe blip to the lower gear's speed
+          if (!shUp && wg > 1) pMin = Math.max(shT < 0.2 ? 0.025 : 0, unit(-2.5 * (dw + (aE > 0 ? 0.08 * aE : 0)) / wg) * 0.35);   // heel-and-toe blip: hold light throttle while clutch is open so decel fuel cut does not chop mid-shift
           c = shUp && shT < 0.05 ? c : shT < 0.2 || wg < 1.1 * idleW ? 0 : Math.min(unit((shT - 0.2) / 0.15), shUp ? (S.shLim + 0.1 * mGR / (S.iG * eta)) / Tcap : 0.2);
           slipCl = shUp;
           if (shUp && shT < 0.05) hi = S.shLim;   // up, the lift: no more than the pre-shift acceleration; closing: 0.1 g above it at most

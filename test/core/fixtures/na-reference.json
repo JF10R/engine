@@ -3,21 +3,21 @@
   "engines": {
     "test-i4": {
       "samples": 96000,
-      "L": "0098ab776e65a0ce5c9219ef8ba7dd2919fa7c2adb366bbb6ee6eca6d939f0fc",
-      "R": "c31790e9979d904b8464ff9e79aeaf14afaed330c029faeb6bf9f3f71aa9bee3",
-      "peak": 0.1376524120569229
+      "L": "dc5a41c2c5a87908bd2ce5e6f66eee801b3504bef2ea88c90f65cabb2b7b21ed",
+      "R": "dce9728bb01958cb94d34c26db9003409da15baf7d0a83583c82d6e08a16d9db",
+      "peak": 0.11283373087644577
     },
     "test-v8": {
       "samples": 96000,
-      "L": "f91cfdaa01236923f3cb4bfa84e5f28d8360019d56705cc0a37b75836a313563",
-      "R": "2155b149510b0670fe9b3fa1b7a9c9bd74dd25a1399b23a93cdea736ce15130d",
-      "peak": 0.1069025918841362
+      "L": "65c7f3590ee4d7aaa05c486e014af5322046afdf5d4de26dd3914204f4b78af7",
+      "R": "273584e4176305279f7c614c4df6fb3bcee0382146d417cf2118ffe1667918b2",
+      "peak": 0.07330401986837387
     },
     "test-i4:lift-swap": {
       "samples": 96128,
-      "L": "9e7a8e882755395ca0b60084dd08ca6785ad8e9868e794e707a7d313c437159e",
-      "R": "fc8aa6a378f35d99bed19d1e7ca17f7ece6d24a418970518e4ef3ff2f814338f",
-      "peak": 0.7744330167770386
+      "L": "dcb256c37ddf8efb015fed16f7fbdfe23b1ef9fbc8c80e49713328f871258124",
+      "R": "227776a676ab1221507271893cd4d06eb94b05a051f8eaaddf2f260b76d99926",
+      "peak": 0.7073297500610352
     }
   }
 }

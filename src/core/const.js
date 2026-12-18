@@ -48,6 +48,8 @@ function esConst(ES) {
     // §13 noise and radiation
     nzEx: 0.03, nzIn: 0.015, nzThrottle: 0.01, nzFc: 4000, nzThrottleFc: 4000, nzHp: 300,
     jetK: 0.03, jetLo: 500, jetHi: 5000,
+    // exhaust tip radiates rho0*dQ/dt = (T/T0)*dm/dt; the level stays calibrated at tRadRef (K), a firing tip near wide open
+    tRadRef: 700,
     mechGain: 2e-9, mechF: [700, 1400, 2600], mechQ: [4, 5, 6], clickGain: 10, injGain: 6.7, sheetGain: 0.0005, sheetFc: 1200,
     outHp: 12, fadeOut: 0.03, fadeIn: 0.06, swapSettle: 0.04, flowTau: 0.3, rmsTau: 0.1, envAtt: 0.06, envRel: 0.3, gainSmooth: 0.02
   };
