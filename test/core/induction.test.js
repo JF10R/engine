@@ -24,7 +24,8 @@ test('build: reference speeds, inertia, size from the rated torque speed, derive
   const pr = Math.min(3.5, Math.max(1.2, 1.08 * 4 * Math.PI * 350 / 1.998e-3 / 12.5e5));
   assert.ok(Math.abs(est.boost_kPa - (pr - 1) * K.P0 / 1000) < 1e-9 && est.boost_kPa > 60, `derived ${est.boost_kPa}`);
   assert.strictEqual(one({ ...I4, estimated: ['boost_kPa'] }, turbo({ boost_kPa: 80 })).boost_kPa, 80);
-  assert.strictEqual(one(I4, { induction: [{ type: 'turbo', count: 2, arrangement: 'sequential', boost_kPa: 90 }] }).arrangement, 'parallel');
+  assert.strictEqual(one(I4, { induction: [{ type: 'turbo', count: 2, arrangement: 'sequential', boost_kPa: 90 }] }).arrangement, 'sequential');
+  assert.strictEqual(one(I4, { induction: [{ type: 'turbo', count: 3, arrangement: 'sequential', boost_kPa: 90 }] }).arrangement, 'parallel');
   assert.strictEqual(one(I4, { induction: [{ type: 'turbo', count: 1, arrangement: 'twin-scroll', boost_kPa: 90 }] }).arrangement, 'single');
   assert.throws(() => ES.buildInduction(I4, { induction: [{ type: 'jet' }] }), /unknown type/);
   assert.deepStrictEqual(ES.buildInduction(I4, {}).units, []);
@@ -133,9 +134,79 @@ test('three and four turbos: one shaft each, m_ref split per turbo, areas within
   const e = cfg(F.V8, 4).exhaust;
   assert.strictEqual(e.groups.length, 4); assert.deepStrictEqual(e.groups.map(g => g.length), [2, 2, 2, 2]);
   assert.deepStrictEqual(e.branches.map(b => b[0].unit), [0, 1, 2, 3], 'one turbine per group');
+  assert.strictEqual(e.merge, 'pair', '4 parallel turbos on dual exhaust merge in pairs by bank');
+  assert.strictEqual(e.tips, 2, 'pair-merged quad exhaust has 2 rear tips');
   assert.strictEqual(cfg(F.I4, 4).exhaust.groups.length, 4);
   assert.throws(() => cfg(F.V8, 3), /3 turbos need each bank to split into equal groups/);
   assert.throws(() => cfg(F.I4, 3), /3 turbos need each bank/);
+});
+
+test('sequential staging: primary spools early while secondary idles, smooth ramp across threshold, 4-shaft spread >= 0.2%, Chiron power & spool', () => {
+  const s2 = one(I4, { induction: [{ type: 'turbo', count: 2, arrangement: 'sequential', stage_rpm: 3800, boost_kPa: 100 }] });
+  assert.strictEqual(s2.arrangement, 'sequential');
+  assert.strictEqual(s2.stageRpm, 3800);
+  assert.ok(s2.stageLo < 3800 && s2.stageHi > 3800, `stage window ${s2.stageLo}..${s2.stageHi}`);
+  const ind2 = ES.createInduction({ units: [s2] }, 1);
+  assert.strictEqual(ind2.isSecondary(0), false); assert.strictEqual(ind2.isSecondary(1), true);
+  // standalone: with stage = 0, secondary orifice is shut, compressor flow & whistle are 0, shaft stays at idle
+  ind2.io[IO.stage] = 0;
+  const o0 = T(ind2, 1, K.P0, 2 * K.P0, 0, 1100, 2 * K.P0, K.P0);
+  assert.strictEqual(o0[IO.cda], 0, 'secondary exhaust orifice shut when stage = 0');
+  assert.strictEqual(o0[IO.mdotC], 0, 'secondary compressor flow zero when stage = 0');
+  ind2.io[IO.PR] = 2; ind2.io[IO.mdotC] = 0.05; ind2.whistle(1);
+  assert.strictEqual(ind2.io[IO.whistle], 0, 'secondary whistle silent when stage = 0');
+  ind2.io[IO.stage] = 1;
+  const o1 = T(ind2, 1, K.P0, 1.2 * K.P0, 0.2, 1100, 2 * K.P0, K.P0);
+  assert.ok(o1[IO.cda] > 0 && o1[IO.Pt] > 0, 'secondary opens and extracts turbine power when stage = 1');
+
+  // full kernel: Chiron (4-turbo sequential) & Veyron (4-turbo parallel, pair-merged)
+  const B = require('../../tools/lib/bench.js'), A = require('../../tools/lib/analysis.js');
+  const CH = B.specById('bugatti-chiron-w16'), VEY = B.specById('bugatti-veyron-w16'), SUP = B.specById('toyota-supra-a80-2jz');
+  const cfgCh = B.ES.buildConfig(CH, {}, B.LAYOUTS), cfgSup = B.ES.buildConfig(SUP, {}, B.LAYOUTS);
+  assert.strictEqual(cfgCh.exhaust.groups.length, 2); assert.strictEqual(cfgCh.exhaust.tips, 2);
+  assert.strictEqual(cfgCh.exhaust.branches[0][0].t, 'seqTurbine'); assert.strictEqual(cfgCh.exhaust.branches[1][0].t, 'seqTurbine');
+  assert.strictEqual(cfgSup.exhaust.tips, 1); assert.strictEqual(cfgSup.exhaust.tail[0].t, 'seqTurbine');
+
+  const meanShafts = r => [0, 1, 2, 3].map(k => B.mean(r.trace.map(x => ({ v: x.turbo_rpm[k] })), 'v'));
+  const minGapPct = arr => {
+    const s = arr.slice().sort((a, b) => a - b);
+    let m = Infinity; for (let i = 1; i < s.length; i++) m = Math.min(m, (s[i] / s[i - 1] - 1) * 100);
+    return m;
+  };
+  // Chiron below threshold (2000 rpm): primaries spooled & making boost, secondaries idling
+  const lo = B.steady(CH, {}, { rpm: 2000, pedal: 1, settle: 4, seconds: 0.5 });
+  const shLo = meanShafts(lo);
+  assert.ok(shLo[0] > 100000 && shLo[1] > 100000, `Chiron primaries spooled at 2000 rpm: ${shLo.map(Math.round)}`);
+  assert.ok(shLo[2] < 40000 && shLo[3] < 40000, `Chiron secondaries idling at 2000 rpm: ${shLo.map(Math.round)}`);
+  assert.ok(lo.avg.boost_kPa > 90 && lo.avg.torque_Nm > 1350, `Chiron low-end spool: ${lo.avg.boost_kPa.toFixed(0)} kPa, ${lo.avg.torque_Nm.toFixed(0)} Nm`);
+
+  // Smooth transition across 3800 rpm threshold: no click/step, secondaries stage in cleanly
+  const b = B.open(CH, {}, { controls: { loadMode: 'hold', holdRpm: 3200, pedal: 1, dynamics: 0 } });
+  b.run(3);
+  const pre = b.run(0.4);
+  let rampMaxStep = 0, rampNonFinite = 0;
+  for (let rpm = 3300; rpm <= 4400; rpm += 100) {
+    const seg = b.run(0.15, { holdRpm: rpm });
+    rampMaxStep = Math.max(rampMaxStep, A.maxStep(seg.L));
+    rampNonFinite += A.stats(seg.L).nonFinite;
+  }
+  b.run(1.5, { holdRpm: 4500 });
+  const post = b.run(0.4), shPost = meanShafts(post);
+  assert.strictEqual(rampNonFinite, 0, 'staging ramp stays finite');
+  assert.ok(shPost[2] > 120000 && shPost[3] > 120000, `Chiron secondaries staged in at 4500 rpm: ${shPost.map(Math.round)}`);
+  assert.ok(rampMaxStep < Math.max(2.0 * Math.max(A.maxStep(pre.L), A.maxStep(post.L)), 0.02),
+    `staging ramp click-free: ramp maxStep ${rampMaxStep.toFixed(4)} vs steady ${Math.max(A.maxStep(pre.L), A.maxStep(post.L)).toFixed(4)}`);
+
+  // Chiron rated power (6700 rpm) & 4-shaft separation >= 0.2%
+  const hi = B.steady(CH, {}, { rpm: 6700, pedal: 1, settle: 4, seconds: 0.5 });
+  const shHi = meanShafts(hi), gapHi = minGapPct(shHi);
+  assert.ok(Math.abs(hi.avg.power_kW / CH.rated.power_kW - 1) < 0.03, `Chiron rated power ${hi.avg.power_kW.toFixed(0)}/${CH.rated.power_kW} kW`);
+  assert.ok(gapHi >= 0.2, `Chiron 4-shaft spread at 6700 rpm: ${shHi.map(Math.round)} (min gap ${gapHi.toFixed(2)}%)`);
+
+  // Veyron 4-shaft separation >= 0.2% at 2500 rpm (previously 0.03%)
+  const v25 = B.steady(VEY, {}, { rpm: 2500, pedal: 1, settle: 4, seconds: 0.5 });
+  const shVey = meanShafts(v25), gapVey = minGapPct(shVey);
+  assert.ok(gapVey >= 0.2, `Veyron 4-shaft spread at 2500 rpm: ${shVey.map(Math.round)} (min gap ${gapVey.toFixed(2)}%)`);
 });
 
 test('whistle: shaft line follows the shaft, blade pass fades out between 8 and 16 kHz, silent at PR 1', () => {

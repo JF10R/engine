@@ -83,7 +83,8 @@ var I18N = (function () {
     'ind.parallel': 'Biturbo parallèle',
     'ind.triturbo': 'Triturbo parallèle',
     'ind.quadturbo': 'Quadriturbo parallèle',
-    'ind.sequential': 'Biturbo séquentiel (simulé en parallèle)',
+    'ind.sequential': 'Biturbo séquentiel',
+    'ind.quadSequential': 'Quadriturbo séquentiel',
     'ind.sc': 'Compresseur {k}',
     'ind.kind.roots': 'Roots',
     'ind.kind.twinscrew': 'à vis',
@@ -263,8 +264,10 @@ var I18N = (function () {
     'o.ind.atmo': 'Atmosphérique',
     'o.ind.turbo': 'Turbo',
     'o.ind.biturbo': 'Biturbo',
+    'o.ind.biturboSeq': 'Biturbo séquentiel',
     'o.ind.triturbo': 'Triturbo',
     'o.ind.quadturbo': 'Quadriturbo',
+    'o.ind.quadturboSeq': 'Quadriturbo séquentiel',
     'o.ind.roots': 'Compresseur Roots',
     'o.ind.twinscrew': 'Compresseur à vis',
     'o.ind.centrifugal': 'Compresseur centrifuge',
@@ -291,7 +294,9 @@ var I18N = (function () {
     'o.box.dct': 'Double embrayage',
     'o.grip.street': 'Route',
     'o.grip.sport': 'Sport',
-    'o.grip.track': 'Piste'
+    'o.grip.track': 'Piste',
+    'err.turboSplit': '{t} turbos exigent de répartir les {c} cylindres en groupes égaux.',
+    'err.turboSplitBanks': '{t} turbos exigent de répartir chaque banc en groupes égaux ({c} cylindres sur deux bancs).'
   };
 
   var en = {
@@ -373,7 +378,8 @@ var I18N = (function () {
     'ind.parallel': 'Parallel twin-turbo',
     'ind.triturbo': 'Parallel triple-turbo',
     'ind.quadturbo': 'Parallel quad-turbo',
-    'ind.sequential': 'Sequential twin-turbo (simulated as parallel)',
+    'ind.sequential': 'Sequential twin-turbo',
+    'ind.quadSequential': 'Sequential quad-turbo',
     'ind.sc': '{k} supercharger',
     'ind.kind.roots': 'Roots',
     'ind.kind.twinscrew': 'twin-screw',
@@ -553,8 +559,10 @@ var I18N = (function () {
     'o.ind.atmo': 'Naturally aspirated',
     'o.ind.turbo': 'Turbo',
     'o.ind.biturbo': 'Twin-turbo',
+    'o.ind.biturboSeq': 'Sequential twin-turbo',
     'o.ind.triturbo': 'Triple-turbo',
     'o.ind.quadturbo': 'Quad-turbo',
+    'o.ind.quadturboSeq': 'Sequential quad-turbo',
     'o.ind.roots': 'Roots supercharger',
     'o.ind.twinscrew': 'Twin-screw supercharger',
     'o.ind.centrifugal': 'Centrifugal supercharger',
@@ -581,7 +589,9 @@ var I18N = (function () {
     'o.box.dct': 'Dual-clutch',
     'o.grip.street': 'Street',
     'o.grip.sport': 'Sport',
-    'o.grip.track': 'Track'
+    'o.grip.track': 'Track',
+    'err.turboSplit': '{t} turbos require splitting the {c} cylinders into equal groups.',
+    'err.turboSplitBanks': '{t} turbos require splitting each bank into equal groups ({c} cylinders on two banks).'
   };
 
   var DICT = { fr: fr, en: en };

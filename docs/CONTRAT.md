@@ -52,7 +52,7 @@ Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership,
   injection: 'direct',                                     // 'port' | 'direct' | 'dual'
   idle: 700, redline: 6500, position: 'front',             // 'front' | 'mid' | 'rear'
   induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 90 }],   // [] = naturally aspirated
-  // arrangement: 'single' | 'twin-scroll' | 'parallel' | 'sequential' (v1 simulates twin-scroll as single, sequential as parallel)
+  // arrangement: 'single' | 'twin-scroll' | 'parallel' | 'sequential' (twin-scroll simulated as single; sequential: 2 or 4 turbos, optional stage_rpm)
   // or { type: 'supercharger', kind: 'roots' | 'twinscrew' | 'centrifugal', boost_kPa: 80 }
   exhaust: { layout: 'dual', headers: 'log', crossover: 'none' },   // layout: single|dual ; headers: log|equal|unequal|tri-y ; crossover: none|h|x
   firingOrder: '1-2-3-4-5-6',
@@ -73,7 +73,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   ignition: { advance: 0, pops: false }, // deg -10..+10; pops = overrun pops
   intake: 'stock',                       // 'stock' | 'open' | 'itb'
   induction: null,                       // null = catalog; [] = naturally aspirated; else list:
-                                         // { type:'turbo', count:1..4, boost_kPa, size:0..1, bov:'recirc'|'atmo'|'none' }
+                                         // { type:'turbo', count:1..4, arrangement:'single'|'parallel'|'sequential', boost_kPa, size:0..1, stage_rpm?, bov:'recirc'|'atmo'|'none' }
                                          // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa }
   exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
              headers: null, crossover: null, layout: null, diameterScale: 1 },

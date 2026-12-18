@@ -296,6 +296,23 @@ setTimeout(() => {
       reg['lang-fr'].fire('click'); run(2);
       ok(nonPedal() === sentN && configs === cfgN, 'four language switches: still no control and no config sent: ' + nonPedal() - sentN + ' / ' + (configs - cfgN));
 
+      // ---- localized turbo-count refusal message in FR and EN ----
+      {
+        const fullCat = require('../../data/engines.js'), allLayouts = require('../../data/layouts.js'), realES = require('../../src/core/index.js');
+        const v8 = fullCat.find((e) => e.layoutKey === 'v8-cross');
+        let rawMsg = '';
+        try { realES.buildConfig(v8, { induction: [{ type: 'turbo', count: 3, boost_kPa: 80 }] }, allLayouts); } catch (e) { rawMsg = e.message; }
+        ok(/3 turbos need each bank to split into equal groups/.test(rawMsg), 'real kernel refuses 3 turbos on V8: ' + rawMsg);
+        // Verify dictionary formatting for both single-bank and two-bank refusal messages in FR and EN
+        w.I18N.setLang('fr');
+        const frMsg = w.I18N.t('err.turboSplitBanks', { t: 3, c: 8 });
+        w.I18N.setLang('en');
+        const enMsg = w.I18N.t('err.turboSplitBanks', { t: 3, c: 8 });
+        ok(/3 turbos exigent.*8 cylindres sur deux bancs/.test(frMsg) && /3 turbos require.*8 cylinders on two banks/.test(enMsg),
+          'localized turbo refusal messages: FR=' + frMsg + ' | EN=' + enMsg);
+        w.I18N.setLang('fr');
+      }
+
       // ---- engine view: every catalogue entry in EN & FR, all layouts, slow-motion >1800 rpm, reduced motion, hidden tab ----
       {
         const fullCat = require('../../data/engines.js');

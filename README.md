@@ -106,7 +106,6 @@ Inside the kernel, one audio sample goes through these steps:
 - **High rpm.** The pipe model adds pressure waves linearly, which stops being valid for the strong pulses of an engine above about 10 000 rpm or under boost. High-revving engines also fall short of their rated power; two Formula 1 engines are parked outside the catalogue for that reason ([#6](https://github.com/JF10R/engine/issues/6), [#7](https://github.com/JF10R/engine/issues/7)).
 - **Boosted engines** make too much mid-range torque ([#8](https://github.com/JF10R/engine/issues/8)).
 - **Idle** is too low against the brake on a few automatics, and some race engines only hold a raised idle ([#9](https://github.com/JF10R/engine/issues/9)).
-- **Turbochargers:** up to four in parallel. Sequential staging is not modelled, so the Bugatti Chiron is missing ([#10](https://github.com/JF10R/engine/issues/10)).
 - **Race gearboxes:** sequential boxes are entered as dual-clutch ([#12](https://github.com/JF10R/engine/issues/12)).
 
 Also open: the character of the Ninja H2 ([#11](https://github.com/JF10R/engine/issues/11)), aftermarket tuning ([#13](https://github.com/JF10R/engine/issues/13)), catalogue gaps ([#14](https://github.com/JF10R/engine/issues/14)), English everywhere ([#15](https://github.com/JF10R/engine/issues/15)), real-time cost on the largest engines ([#17](https://github.com/JF10R/engine/issues/17)) and three more red gates ([#18](https://github.com/JF10R/engine/issues/18)).

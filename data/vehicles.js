@@ -397,6 +397,13 @@ var VEHICLE_CATALOG = {
   limiter_kmh: 407, rated: { zeroTo100_s: 2.5, topSpeed_kmh: 407 },
   sources: ['https://www.ultimatespecs.com/car-specs/Bugatti/1663/Bugatti-EB-164-Veyron.html', 'https://en.wikipedia.org/wiki/Bugatti_Veyron', 'https://www.auto-motor-und-sport.de/test/bugatti-veyron-16-4-super-sport/technische-daten/'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'limiter_kmh', 'cd'] },
+'bugatti-chiron-w16': {
+  mass_kg: 1996, drive: 'awd', weightFront: 0.44, wheelbase_m: 2.711, cgHeight_m: 0.48,
+  gearbox: { type: 'dct', ratios: [3.50, 2.38, 1.74, 1.34, 1.09, 0.91, 0.80], final: 2.58 },
+  tire: '355/25R21', grip: 'track', cd: 0.35, frontalArea_m2: 2.07,
+  limiter_kmh: 420, rated: { zeroTo100_s: 2.4, topSpeed_kmh: 420 },
+  sources: ['https://en.wikipedia.org/wiki/Bugatti_Chiron', 'https://www.motortrend.com/news/2017-bugatti-chiron-first-look-review/'],
+  estimated: ['mass_kg', 'weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'grip', 'cd', 'frontalArea_m2'] },
 'pagani-zonda-f-m297': {
   mass_kg: 1230, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.730, cgHeight_m: 0.45,
   gearbox: { type: 'manual', ratios: [2.505, 1.79, 1.336, 1.036, 0.829, 0.691], final: 3.54 },

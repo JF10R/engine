@@ -38,11 +38,13 @@
   // Option lists carry a dictionary key (k); optText() gives the text in the current language.
   var INDUCTION_TYPES = [
     { v: 'atmo', k: 'o.ind.atmo' }, { v: 'turbo', k: 'o.ind.turbo' }, { v: 'biturbo', k: 'o.ind.biturbo' },
-    { v: 'triturbo', k: 'o.ind.triturbo' }, { v: 'quadturbo', k: 'o.ind.quadturbo' },
+    { v: 'biturboSeq', k: 'o.ind.biturboSeq' }, { v: 'triturbo', k: 'o.ind.triturbo' },
+    { v: 'quadturbo', k: 'o.ind.quadturbo' }, { v: 'quadturboSeq', k: 'o.ind.quadturboSeq' },
     { v: 'roots', k: 'o.ind.roots' }, { v: 'twinscrew', k: 'o.ind.twinscrew' }, { v: 'centrifugal', k: 'o.ind.centrifugal' }
   ];
   var SC_KINDS = { roots: 1, twinscrew: 1, centrifugal: 1 };
-  var TURBOS = { turbo: 1, biturbo: 2, triturbo: 3, quadturbo: 4 };   // induction type -> turbo count
+  var TURBOS = { turbo: 1, biturbo: 2, biturboSeq: 2, triturbo: 3, quadturbo: 4, quadturboSeq: 4 };   // induction type -> turbo count
+  var SEQ_TURBOS = { biturboSeq: 1, quadturboSeq: 1 };
   var HEADERS = [{ v: 'log', k: 'o.hdr.log' }, { v: 'equal', k: 'o.hdr.equal' }, { v: 'unequal', k: 'o.hdr.unequal' }, { v: 'tri-y', k: 'o.hdr.tri-y' }];
   var CROSSOVERS = [{ v: 'none', k: 'o.cross.none' }, { v: 'h', k: 'o.cross.h' }, { v: 'x', k: 'o.cross.x' }];
   var EXLAYOUTS = [{ v: 'single', k: 'o.exl.single' }, { v: 'dual', k: 'o.exl.dual' }];
@@ -71,14 +73,22 @@
   }
   function initInd() {
     var s = spec.induction && spec.induction[0];
-    ind = { type: 'atmo', boost: 80, size: 0.5, bov: 'recirc', touched: false };
+    ind = { type: 'atmo', boost: 80, size: 0.5, bov: 'recirc', stage_rpm: null, touched: false };
     if (!s) return;
-    if (s.type === 'turbo') { ind.type = s.count === 2 ? 'biturbo' : s.count === 3 ? 'triturbo' : s.count === 4 ? 'quadturbo' : 'turbo'; ind.boost = nz(s.boost_kPa, 80); ind.size = nz(s.size, 0.5); ind.bov = s.bov || 'recirc'; }
-    else { ind.type = s.kind || 'roots'; ind.boost = nz(s.boost_kPa, 60); }
+    if (s.type === 'turbo') {
+      var isSeq = s.arrangement === 'sequential';
+      ind.type = s.count === 2 ? (isSeq ? 'biturboSeq' : 'biturbo') : s.count === 3 ? 'triturbo' : s.count === 4 ? (isSeq ? 'quadturboSeq' : 'quadturbo') : 'turbo';
+      ind.boost = nz(s.boost_kPa, 80); ind.size = nz(s.size, 0.5); ind.bov = s.bov || 'recirc';
+      ind.stage_rpm = typeof s.stage_rpm === 'number' && isFinite(s.stage_rpm) ? s.stage_rpm : null;
+    } else { ind.type = s.kind || 'roots'; ind.boost = nz(s.boost_kPa, 60); }
   }
   function buildInduction() {
     if (ind.type === 'atmo') return [];
-    if (TURBOS[ind.type]) return [{ type: 'turbo', count: TURBOS[ind.type], boost_kPa: ind.boost, size: ind.size, bov: ind.bov }];
+    if (TURBOS[ind.type]) {
+      var u = { type: 'turbo', count: TURBOS[ind.type], arrangement: SEQ_TURBOS[ind.type] ? 'sequential' : (TURBOS[ind.type] >= 2 ? 'parallel' : 'single'), boost_kPa: ind.boost, size: ind.size, bov: ind.bov };
+      if (SEQ_TURBOS[ind.type] && ind.stage_rpm > 0) u.stage_rpm = ind.stage_rpm;
+      return [u];
+    }
     return [{ type: 'supercharger', kind: ind.type, boost_kPa: ind.boost }];
   }
   function effRedline() { return nz(tune.redline, spec.redline); }
@@ -98,8 +108,13 @@
   var coreFlag = null, audioPath = '';
   function renderFlag() { if (coreFlag) $('stub-flag').textContent = tr(coreFlag); }
   function renderAudioPath() { $('audio-path-val').textContent = audioPath ? I18N.host(audioPath) : tr('audioIdle'); }
-  function clearErrors() { for (var i = 0; i < fields.length; i++) fields[i].err.textContent = ''; setStatus(''); }
-  function showError(d, msg) { if (d) d.err.textContent = msg; else setStatus(msg); }
+  function formatConfigError(msg) {
+    var m = /(\d+) turbos need each bank to split into equal groups \((\d+) cylinders( on two banks)?\)/.exec(msg);
+    if (m) return tr(m[3] ? 'err.turboSplitBanks' : 'err.turboSplit', { t: m[1], c: m[2] });
+    return msg;
+  }
+  function clearErrors() { for (var i = 0; i < fields.length; i++) { fields[i].rawErr = ''; fields[i].err.textContent = ''; } setStatus(''); }
+  function showError(d, msg) { var txt = formatConfigError(msg); if (d) { d.rawErr = msg; d.err.textContent = txt; } else setStatus(txt); }
 
   // ---------- config rebuild ----------
   var rebuildTimer = 0;
@@ -163,7 +178,7 @@
     if (!l.length) return tr('ind.atmo');
     return l.map(function (s) {
       var ARR = { single: 'ind.single', 'twin-scroll': 'ind.twinscroll', parallel: 'ind.parallel', sequential: 'ind.sequential' };
-      var p = s.type === 'turbo' ? (s.count === 3 ? tr('ind.triturbo') : s.count === 4 ? tr('ind.quadturbo') : ARR[s.arrangement] ? tr(ARR[s.arrangement]) : (s.count === 2 ? tr('ind.biturbo') : tr('ind.turbo')))
+      var p = s.type === 'turbo' ? (s.count === 3 ? tr('ind.triturbo') : s.count === 4 ? tr(s.arrangement === 'sequential' ? 'ind.quadSequential' : 'ind.quadturbo') : ARR[s.arrangement] ? tr(ARR[s.arrangement]) : (s.count === 2 ? tr('ind.biturbo') : tr('ind.turbo')))
         : tr('ind.sc', { k: SC_KINDS[s.kind] ? tr('ind.kind.' + s.kind) : (s.kind || '') }).replace(/^ /, '');
       return p + (s.boost_kPa ? ', ' + fmt(s.boost_kPa) + ' kPa' : '');
     }).join(' + ');
@@ -439,6 +454,7 @@
       if (d.hintEl) d.hintEl.textContent = tr(d.hint);
       if (typeof d.options === 'function') { var cur = d.input.value; fillOptions(d); d.input.value = cur; }
       showOut(d);
+      if (d.rawErr) d.err.textContent = formatConfigError(d.rawErr);
     }
     var note = $('ind-note'); if (note) note.textContent = tr('f.indNote');
   }
