@@ -284,7 +284,8 @@ var VEHICLE_CATALOG = {
   gearbox: { type: 'manual', ratios: [2.46, 1.76, 1.37, 1.14, 1.00, 0.889], final: 5.275, quickshift: 'up' },
   tire: '200/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 285 },
-  sources: ['https://en.wikipedia.org/wiki/Ducati_1199_Panigale'],
+  rideByWire: true,   // 'full ride-by-wire elliptical throttle bodies': motorcyclespecs page below
+  sources: ['https://en.wikipedia.org/wiki/Ducati_1199_Panigale', 'https://www.motorcyclespecs.co.za/model/ducati/ducati_1199_panigale%2012.htm'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'gearbox.quickshift'] },
 'yamaha-yzf-r1-crossplane': {
   mass_kg: 199, drive: 'rwd', weightFront: 0.50, wheelbase_m: 1.400, cgHeight_m: 0.60,
@@ -292,6 +293,7 @@ var VEHICLE_CATALOG = {
   tire: '190/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 3.1, topSpeed_kmh: 299 },
   launchControl: { rpm: 9000 },
+  rideByWire: true,   // YCC-T 'fly-by-wire throttle system': Wikipedia
   sources: ['https://en.wikipedia.org/wiki/Yamaha_YZF-R1'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'launchControl', 'gearbox.quickshift'] },
 'kawasaki-ninja-h2': {
@@ -300,6 +302,7 @@ var VEHICLE_CATALOG = {
   tire: '200/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 2.7, topSpeed_kmh: 296 },
   launchControl: { rpm: 9000 },
+  rideByWire: true,   // 'Throttle control is electronic': Wikipedia
   sources: ['https://en.wikipedia.org/wiki/Kawasaki_Ninja_H2', 'https://www.webike.id/news/id/kawasaki-ninja-h2-2/?amp=1', 'https://www.manualowl.com/am/Kawasaki/2015-NINJA%20H2/Manual/10141'],
   estimated: ['weightFront', 'cgHeight_m', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'launchControl', 'gearbox.quickshift'] },
 'harley-davidson-milwaukee-eight-114': {
@@ -343,6 +346,7 @@ var VEHICLE_CATALOG = {
   tire: '190/55R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 290 },
   launchControl: { rpm: 9000 },
+  rideByWire: true,   // 'Electronic Throttle Valves', 'fully electronic throttle actuation': motorcyclespecs
   sources: ['https://www.motorcyclespecs.co.za/model/kawasaki/kawasaki_zx10r_21.html', 'https://moto-data.net/kawasaki/zx-10r-ninja-2021', 'https://en.wikipedia.org/wiki/Kawasaki_Ninja_ZX-10R'],
   estimated: ['weightFront', 'cgHeight_m', 'cd', 'frontalArea_m2', 'limiter_kmh', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'launchControl', 'gearbox.quickshift'] },
 'bmw-s-1000-rr-2019': {
@@ -358,6 +362,7 @@ var VEHICLE_CATALOG = {
   tire: '190/50R17', grip: 'sport', cd: 0.60, frontalArea_m2: 0.60,
   limiter_kmh: 299, rated: { zeroTo100_s: 3.2, topSpeed_kmh: 299 },
   launchControl: { rpm: 6000 },
+  rideByWire: true,   // 'Ride-by-Wire throttle bodies': motorcyclespecs gsxr1300r_21
   sources: ['https://en.wikipedia.org/wiki/Suzuki_Hayabusa', 'https://www.motorcyclespecs.co.za/model/suzu/suzuki_gsxr1300r_21.html', 'http://bikeswiki.com/Suzuki_GSX1300R_Hayabusa'],
   estimated: ['weightFront', 'cgHeight_m', 'gearbox', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'launchControl', 'gearbox.quickshift'] },
 'chevrolet-corvette-c8-stingray-lt2': {
@@ -459,6 +464,35 @@ var VEHICLE_CATALOG = {
   tire: '345/30R20', grip: 'track', downforce_m2: 1.61, aeroFront: 0.40, cd: 0.37, frontalArea_m2: 1.873,
   limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 447 },
   sources: ['https://www.koenigsegg.com/technical-specifications-agera-rs', 'https://en.wikipedia.org/wiki/Koenigsegg_Agera'],
-  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] }
+  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] },
+'pagani-huayra-m158': {
+  mass_kg: 1425, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.795, cgHeight_m: 0.45,
+  gearbox: { type: 'manual', ratios: [2.685, 2.079, 1.658, 1.368, 1.143, 0.973, 0.800], final: 2.57 },
+  tire: '335/30R20', grip: 'sport', cd: 0.31, frontalArea_m2: 1.95,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.3, topSpeed_kmh: 383 },
+  sources: ['https://www.pagani.com/huayra/', 'https://en.wikipedia.org/wiki/Pagani_Huayra', 'https://www.encycarpedia.com/pagani/12-huayra-coupe'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.type', 'gearbox.ratios', 'cd', 'frontalArea_m2', 'limiter_kmh'] },
+'koenigsegg-jesko': {
+  mass_kg: 1420, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.700, cgHeight_m: 0.45,
+  gearbox: { type: 'dct', ratios: [4.720, 3.644, 2.874, 2.250, 1.737, 1.370, 1.078, 0.833, 0.657], final: 3.364 },
+  tire: '325/30R21', grip: 'track', downforce_m2: 2.00, aeroFront: 0.41, cd: 0.42, frontalArea_m2: 1.90,
+  shiftProfile: 'sport',   // a road car: its estimated downforce alone would class it with the race cars
+  limiter_kmh: null, rated: { zeroTo100_s: 2.6, topSpeed_kmh: 440 },
+  sources: ['https://www.koenigsegg.com/model/jesko-attack', 'https://en.wikipedia.org/wiki/Koenigsegg_Jesko'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'downforce_m2', 'aeroFront', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] },
+'cadillac-v-series-r-lmc55r': {
+  mass_kg: 1030, drive: 'rwd', weightFront: 0.45, wheelbase_m: 3.148, cgHeight_m: 0.35,
+  gearbox: { type: 'dct', ratios: [2.80, 2.15, 1.74, 1.45, 1.24, 1.12, 1.07], final: 4.00 },
+  tire: '340/71R18', grip: 'slick', downforce_m2: 3.2, aeroFront: 0.42, cd: 0.56, frontalArea_m2: 1.35,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.7, topSpeed_kmh: 340 },
+  sources: ['https://en.wikipedia.org/wiki/Cadillac_V-Series.R', 'https://www.24h-lemans.com/en/news/24-hours-of-le-mans-cadillac-v-series-r-2023'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'downforce_m2', 'aeroFront', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] },
+'ferrari-296-gt3-f163': {
+  mass_kg: 1250, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.660, cgHeight_m: 0.44,
+  gearbox: { type: 'dct', ratios: [2.95, 2.25, 1.80, 1.48, 1.22, 0.98], final: 3.90 },
+  tire: '310/71R18', grip: 'slick', downforce_m2: 3.4, aeroFront: 0.41, cd: 0.52, frontalArea_m2: 2.00,
+  limiter_kmh: null, rated: { zeroTo100_s: 3.0, topSpeed_kmh: 300 },
+  sources: ['https://www.ferrari.com/en-EN/competizioni-gt/296-gt3', 'https://www.conceptcarz.com/s32379/ferrari-296-gt3.aspx'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'downforce_m2', 'aeroFront', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;

@@ -117,6 +117,20 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   ok(pressed() === 'true', 'Space reaches the gas right after a choice');
   key('keyup', ' ', 'Space'); run(1);
   ok(pressed() === 'false', 'gas released on keyup');
+  // partial-throttle keyboard controls (#21): Shift+Space = 30 %, digits 0-9 set pedal hold
+  key('keydown', ' ', 'Space', { shiftKey: true }); run(12);
+  ok(pressed() === 'true' && Math.abs(lastSent('pedal') - 0.3) < 0.02, 'Shift+Space holds 30 % light throttle: ' + lastSent('pedal'));
+  key('keyup', ' ', 'Space'); run(20);
+  key('keydown', '3', 'Digit3'); run(12);
+  ok(reg['pedal-hold'].value === '30' && Math.abs(lastSent('pedal') - 0.3) < 0.02, 'digit 3 sets pedal hold to 30 %: ' + reg['pedal-hold'].value + ' / ' + lastSent('pedal'));
+  ok(reg['pedal-hold-out'].textContent === '30\u202f%', 'digit 3 updates the readout as a slider move does: ' + reg['pedal-hold-out'].textContent);
+  I.focus(); key('keydown', '9', 'Digit9'); key('keydown', '1', 'Numpad1'); I.blur();
+  ok(reg['pedal-hold'].value === '30', 'digits typed in the search box ("91") leave the pedal hold: ' + reg['pedal-hold'].value);
+  key('keydown', '7', 'Digit7', { target: { tagName: 'DIV', isContentEditable: true } }); key('keydown', '7', 'Digit7', { target: { tagName: 'INPUT', type: 'range' } });
+  key('keydown', '7', 'Digit7', { ctrlKey: true }); key('keydown', '7', 'Digit7', { altKey: true }); key('keydown', '7', 'Digit7', { metaKey: true });
+  ok(reg['pedal-hold'].value === '30', 'no digit hold in a contenteditable element, a slider, or with Ctrl / Alt / Meta: ' + reg['pedal-hold'].value);
+  key('keydown', '0', 'Digit0'); run(20);
+  ok(reg['pedal-hold'].value === '0' && lastSent('pedal') === 0, 'digit 0 resets pedal hold to 0 %: ' + reg['pedal-hold'].value + ' / ' + lastSent('pedal'));
   key('keydown', 'k', 'KeyK', { ctrlKey: true });
   ok(P.hidden === false && doc.activeElement === I, 'Ctrl+K opens the panel');
   I.value = 'stinger'; I.fire('input'); I.fire('keydown', { key: 'Escape' });
@@ -398,6 +412,168 @@ setTimeout(() => {
         run(2);
         const drawsAfterVisible = (reg['engine-view']._draws || 0) - drawsBefore;
         ok(drawsWhileHidden === 0 && drawsAfterVisible > 0, 'hidden tab skips drawing work and resumes when visible: hidden=' + drawsWhileHidden + ' visible=' + drawsAfterVisible);
+
+        // Crank phase-lock at <=1800 rpm (with mod-720 wrap) + seamless slow-mo switch above 1800 rpm
+        const evLock = w.EngineView.create();
+        const realSim = realES.createSim(realES.buildConfig(fullCat[0], {}, allLayouts), { sampleRate: 48000, seed: 1 });
+        realSim.setControls({ engineOn: true });
+        const oL = new Float32Array(128), oR = new Float32Array(128);
+        for (let i = 0; i < 60; i++) realSim.process(oL, oR);
+        const rTel = realSim.telemetry();
+        ok(typeof rTel.crank_deg === 'number' && rTel.crank_deg >= 0 && rTel.crank_deg < 720, 'real kernel telemetry emits crank_deg in [0, 720): ' + rTel.crank_deg);
+        evLock.setConfig(realES.buildConfig(fullCat[0], {}, allLayouts), fullCat[0], allLayouts);
+        // Simulate 30 Hz telemetry (every 2 frames of 16ms) at 1200 rpm (7200 deg/s -> 115.2 deg/frame) crossing 720->0
+        let simCrank = 650;
+        let maxErr = 0;
+        for (let f = 0; f < 16; f++) {
+          const telCrank = (f % 2 === 0) ? (simCrank % 720) : ((simCrank - 115.2 + 720) % 720);
+          evLock.step(0.016, { rpm: 1200, running: true, crank_deg: telCrank }, false);
+          if (f > 1) {
+            let d = Math.abs(evLock.getState().theta - (simCrank % 720));
+            if (d > 360) d = 720 - d;
+            if (d > maxErr) maxErr = d;
+          }
+          simCrank += 1200 * 6 * 0.016;
+        }
+        ok(evLock.getState().phaseLocked === true && maxErr < 5, 'phase-locks smoothly across 720 deg wrap at 1200 rpm: locked=' + evLock.getState().phaseLocked + ' maxErr=' + maxErr.toFixed(2));
+        // Switch seamlessly above 1800 rpm to slow-mo (no large angle jump)
+        const thBeforeSlow = evLock.getState().theta;
+        evLock.step(0.016, { rpm: 3600, running: true, crank_deg: 200 }, false);
+        const stSlow = evLock.getState();
+        let jumpToSlow = Math.abs(stSlow.theta - thBeforeSlow); if (jumpToSlow > 360) jumpToSlow = 720 - jumpToSlow;
+        ok(stSlow.slowFactor === 10 && stSlow.phaseLocked === false && jumpToSlow < 60, 'switches seamlessly to slow-mo above 1800 rpm: factor=' + stSlow.slowFactor + ' jump=' + jumpToSlow.toFixed(1));
+        // Drop back <= 1650 rpm and verify smooth re-lock
+        for (let f = 0; f < 18; f++) {
+          const tc = (300 + f * 900 * 6 * 0.016) % 720;
+          evLock.step(0.016, { rpm: 900, running: true, crank_deg: tc }, false);
+        }
+        const stRelock = evLock.getState();
+        ok(stRelock.slowFactor === 1 && stRelock.phaseLocked === true, 're-locks smoothly below 1650 rpm: ' + JSON.stringify({ f: stRelock.slowFactor, lock: stRelock.phaseLocked }));
+
+        // 3-turbo and 4-turbo (Bugatti Veyron quad-turbo) preserve count and render cleanly
+        const veyron = fullCat.find((e) => e.id === 'bugatti-veyron-w16');
+        const vCfg = realES.buildConfig(veyron, {}, allLayouts);
+        const evQuad = w.EngineView.create();
+        evQuad.setConfig(vCfg, veyron, allLayouts);
+        evQuad.step(0.016, { rpm: 1200, running: true, crank_deg: 45, turbo_rpm: [60000, 61000, 59000, 60500], boost_kPa: 80, egt_K: 950 }, false);
+        evQuad.draw(evCanvas, { rpm: 1200, running: true, crank_deg: 45, turbo_rpm: [60000, 61000, 59000, 60500], boost_kPa: 80, egt_K: 950 }, { reduced: false });
+        const i6 = fullCat.find((e) => e.layoutKey === 'i6');
+        const triCfg = realES.buildConfig(i6, { induction: [{ type: 'turbo', count: 3, boost_kPa: 110 }] }, allLayouts);
+        const evTri = w.EngineView.create();
+        evTri.setConfig(triCfg, i6, allLayouts);
+        evTri.draw(evCanvas, { rpm: 1200, running: true, crank_deg: 45, turbo_rpm: [70000, 71000, 69000], boost_kPa: 90, egt_K: 950 }, { reduced: false });
+        ok(evQuad.getState().model.ind.turboCount === 4 && evTri.getState().model.ind.turboCount === 3,
+          'engine view preserves 3- and 4-turbo counts: quad=' + evQuad.getState().model.ind.turboCount + ' tri=' + evTri.getState().model.ind.turboCount);
+
+        // Audio lead: the view draws the angle heard now, crank_deg - 6 * rpm * lead (216 deg here, not a multiple of 720)
+        const wrap = (a) => { a %= 720; if (a < 0) a += 720; return a > 360 ? a - 720 : a; };
+        const cfg0 = realES.buildConfig(fullCat[0], {}, allLayouts);
+        const evLead = w.EngineView.create(), evNoLead = w.EngineView.create(), evNaN = w.EngineView.create();
+        for (const v of [evLead, evNoLead, evNaN]) v.setConfig(cfg0, fullCat[0], allLayouts);
+        const LEAD = 0.03, shift = 1200 * 6 * LEAD;
+        let crL = 100, leadErr = 0, nanErr = 0;
+        for (let f = 0; f < 16; f++) {
+          const tl = { rpm: 1200, running: true, crank_deg: (f % 2 === 0) ? crL % 720 : (crL - 115.2 + 720) % 720 };
+          evLead.step(0.016, tl, false, LEAD); evNoLead.step(0.016, tl, false); evNaN.step(0.016, tl, false, NaN);
+          leadErr = Math.max(leadErr, Math.abs(wrap(evNoLead.getState().theta - evLead.getState().theta) - shift));
+          nanErr = Math.max(nanErr, Math.abs(wrap(evNoLead.getState().theta - evNaN.getState().theta)));
+          crL += 115.2;
+        }
+        ok(leadErr < 1e-6 && nanErr < 1e-9 && evLead.getState().phaseLocked === true,
+          'a 30 ms audio lead at 1200 rpm draws the crank 216 deg behind the sample, NaN lead = 0: err=' + leadErr + ' nanErr=' + nanErr);
+
+        // Configuration change: land on the new engine's first sample, not on the old sample the page still holds
+        const evCfg = w.EngineView.create();
+        evCfg.setConfig(cfg0, fullCat[0], allLayouts);
+        let crC = 300, heldTel = null;
+        for (let f = 0; f < 8; f++) { heldTel = { rpm: 1200, running: true, crank_deg: crC % 720 }; evCfg.step(0.016, heldTel, false); crC += 115.2; }
+        evCfg.setConfig(realES.buildConfig(fullCat[1], {}, allLayouts), fullCat[1], allLayouts);
+        evCfg.step(0.016, heldTel, false);   // the old engine's sample, still in the page for up to ~33 ms
+        const newCrank = (evCfg.getState().theta + 300) % 720;
+        evCfg.step(0.016, { rpm: 1200, running: true, crank_deg: newCrank }, false);
+        const cfgErr = Math.abs(wrap(evCfg.getState().theta - newCrank));
+        ok(cfgErr < 1e-9, 'after a configuration change the view lands on the first new sample (no slew): err=' + cfgErr.toFixed(3) + ' deg');
+
+        // Telemetry stops while running: free-run on rpm, unlocked, instead of chasing a frozen anchor
+        const evStale = w.EngineView.create();
+        evStale.setConfig(cfg0, fullCat[0], allLayouts);
+        const frozen = { rpm: 1200, running: true, crank_deg: 100 };
+        let thPrev = 0, incErr = 0;
+        for (let f = 0; f < 40; f++) {
+          evStale.step(0.016, frozen, false);
+          const th = evStale.getState().theta;
+          if (f >= 30) incErr = Math.max(incErr, Math.abs(wrap(th - thPrev) - 115.2));
+          thPrev = th;
+        }
+        ok(evStale.getState().phaseLocked === false && incErr < 1e-6, 'stale telemetry: view free-runs at rpm, unlocked: locked=' + evStale.getState().phaseLocked + ' incErr=' + incErr);
+
+        // 1 and 2 turbos keep main's drawing (457109a): wheel centres, radius floor 7, stroke widths, hub floor 1.8, intercooler
+        const recCanvas = (cw, chh) => {
+          const ops = [], stack = []; let tx = 0, ty = 0, lw = 1;
+          const g = new Proxy({}, {
+            get: (tg, k) => {
+              if (k === 'lineWidth') return lw;
+              if (k in tg) return tg[k];
+              if (k === 'save') return () => stack.push([tx, ty, lw]);
+              if (k === 'restore') return () => { const s = stack.pop(); tx = s[0]; ty = s[1]; lw = s[2]; };
+              if (k === 'translate') return (a, b) => { tx += a; ty += b; };
+              if (k === 'arc') return (ax, ay, r) => ops.push({ op: 'arc', x: tx + ax, y: ty + ay, r });
+              if (k === 'stroke') return () => ops.push({ op: 'stroke', lw });
+              if (k === 'fillText') return (s, ax, ay) => ops.push({ op: 'text', s: String(s), x: tx + ax, y: ty + ay });
+              if (k === 'fillRect') return (ax, ay, rw, rh) => ops.push({ op: 'rect', x: tx + ax, y: ty + ay, w: rw, h: rh });
+              if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+              if (k === 'measureText') return (s) => ({ width: String(s || '').length * 6 });
+              return () => {};
+            },
+            set: (tg, k, v) => { if (k === 'lineWidth') lw = v; else tg[k] = v; return true; }
+          });
+          return { ops, el: { width: 0, height: 0, getBoundingClientRect: () => ({ width: cw, height: chh }), getContext: () => g } };
+        };
+        w.I18N.setLang('en');
+        const twin = fullCat.find((e) => e.induction && e.induction[0] && e.induction[0].type === 'turbo' && e.induction[0].count === 2);
+        const single = fullCat.find((e) => e.induction && e.induction[0] && e.induction[0].type === 'turbo' && !(e.induction[0].count >= 2));
+        const geo = [];
+        let geoBad = '', floorBound = 0;
+        for (const [entry, cnt] of [[twin, 2], [single, 1]]) {
+          for (const [cw, chh] of [[220, 130], [320, 240]]) {
+            const ev2 = w.EngineView.create();
+            ev2.setConfig(realES.buildConfig(entry, {}, allLayouts), entry, allLayouts);
+            const tt = { rpm: 1500, throttle: 0.6, boost_kPa: 40, egt_K: 950, running: true, turbo_rpm: [95000, 92000] };
+            ev2.step(0.016, tt, false);
+            const rc = recCanvas(cw, chh);
+            ev2.draw(rc.el, tt, { reduced: false });
+            const label = w.I18N.t(cnt === 2 ? 'ind.biturbo' : 'ind.turbo').toUpperCase();
+            const i0 = rc.ops.findIndex((o) => o.op === 'text' && o.s === label);
+            const iK = rc.ops.findIndex((o, i) => i > i0 && o.op === 'text' && o.s === '95k');
+            const iR = rc.ops.findIndex((o, i) => i > i0 && o.op === 'rect');
+            if (i0 < 0 || iK < 0 || iR < 0) { geoBad = entry.id + ' ' + cw + 'x' + chh + ': turbo block not found'; break; }
+            // the box (x, y, w, h) from main's own anchors: label at (x, y), rpm at x + w, intercooler centred on y + 0.58 h
+            const bx = rc.ops[i0].x, by = rc.ops[i0].y, bw = rc.ops[iK].x - bx, ic = rc.ops[iR];
+            const midY = ic.y + ic.h / 2, bh = (midY - by) / 0.58;
+            const r = Math.min(15, Math.max(7, Math.min((bh - 14) * 0.42, (bw - 42) / (cnt === 2 ? 4.8 : 2.8))));
+            if (r === 7) floorBound++;
+            const want = [], got = [];
+            for (let i = 0; i < cnt; i++) {
+              const cx = cnt === 2 ? (bx + bw * (i === 0 ? 0.24 : 0.62)) : (bx + bw * 0.34), sl = r * 1.15;
+              want.push({ x: cx - sl * 0.65, y: midY, r: r * 0.88 }, { x: cx - sl * 0.65, y: midY, r: Math.max(1.8, r * 0.88 * 0.22) },
+                { x: cx + sl * 0.65, y: midY, r: r }, { x: cx + sl * 0.65, y: midY, r: Math.max(1.8, r * 0.22) });
+            }
+            const icW = Math.min(24, bw * 0.16), icH = Math.max(14, r * 1.6);
+            for (let i = i0; i < iR; i++) if (rc.ops[i].op === 'arc') got.push(rc.ops[i]);
+            const strokes = rc.ops.slice(i0, iR).filter((o) => o.op === 'stroke').map((o) => o.lw);
+            const wantStrokes = [];
+            for (let i = 0; i < cnt; i++) { wantStrokes.push(2, 1.5); for (let b = 0; b < 6; b++) wantStrokes.push(1.2); wantStrokes.push(1.5); for (let b = 0; b < 7; b++) wantStrokes.push(1.2); }
+            const near = (a, b) => Math.abs(a - b) < 1e-9;
+            const arcsOk = got.length === want.length && want.every((o, i) => near(o.x, got[i].x) && near(o.y, got[i].y) && near(o.r, got[i].r));
+            const icOk = near(ic.w, icW) && near(ic.h, icH) && near(ic.x, bx + bw - icW - 1) && near(ic.y, midY - icH / 2);
+            const lwOk = strokes.length === wantStrokes.length && strokes.every((v, i) => v === wantStrokes[i]);
+            geo.push(entry.id + '@' + cw + 'x' + chh + ' r=' + r.toFixed(2));
+            if (!(arcsOk && icOk && lwOk)) { geoBad = entry.id + ' ' + cw + 'x' + chh + ': arcs=' + arcsOk + ' ic=' + icOk + ' strokes=' + lwOk + ' ' + JSON.stringify({ got: got.slice(0, 4), want: want.slice(0, 4), strokes }); break; }
+          }
+          if (geoBad) break;
+        }
+        ok(geoBad === '' && geo.length === 4 && floorBound > 0, '1- and 2-turbo drawing matches main (floor 7 bound in ' + floorBound + '): ' + geo.join(', ') + ' ' + geoBad);
+        w.I18N.setLang('fr');
       }
 
       // ---- responsive DOM order: wide (>=1080px) has engine before bench; narrow (<1080px) moves bench first and times-panel into bench ----
