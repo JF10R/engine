@@ -86,3 +86,22 @@ test('reconfigure keeps speed and has no click (identical and changed configs)',
     assert.ok(Math.abs(sim.telemetry().rpm - 3500) < 150, `rpm ${sim.telemetry().rpm.toFixed(0)}`);
   }
 });
+
+test('VVT phasing ramp never skips an IVC combustion decision', () => {
+  const sim = make(F.V8, {}, { rpm: 3600 }, { loadMode: 'hold', holdRpm: 3600, pedal: 0.15, mic: 'rear' });
+  render(sim, 0.8);
+  // Ramp pedal across the 45-85 kPa VVT phaser band: every 10 ms window stays within 7 dB of its 140 ms median (no missed firing)
+  const bl = new Float32Array(128), br = new Float32Array(128), lev = [];
+  for (let k = 0; k < 45; k++) {
+    sim.setControls({ pedal: 0.15 + 0.35 * (k / 44) });
+    let e = 0;
+    for (let b = 0; b < 4; b++) { sim.process(bl, br); for (let i = 0; i < 128; i++) { const m = 0.5 * (bl[i] + br[i]); e += m * m; } }
+    lev.push(10 * Math.log10(Math.max(e / 512, 1e-24)));
+  }
+  let chop = 0;
+  for (let i = 6; i < lev.length - 6; i++) {
+    const w = lev.slice(i - 6, i + 7).sort((a, b) => a - b);
+    chop = Math.max(chop, Math.abs(lev[i] - w[6]));
+  }
+  assert.ok(chop < 7, `VVT ramp level strayed ${chop.toFixed(1)} dB from median (missed IVC firing)`);
+});
