@@ -8,8 +8,8 @@ A combustion-engine simulator that runs in the browser and **computes** its soun
 
 - **Sound from a physical model.** Each cylinder is simulated through its cycle (compression, combustion, valve flow). The intake and exhaust are a network of pipes, junctions, chambers and orifices in which pressure waves travel. What comes out of the tailpipe, the intake and the engine block is picked up by a virtual microphone (behind the car, in front, in the cabin) in a room. Nothing is sampled: change the engine and the sound changes because the gas dynamics change.
 - **Configuration you can hear.** Cylinder layout and firing order (inline, V, flat, W16, cross-plane or flat-plane crank), bore and stroke, compression, cam, intake (stock airbox, open, individual throttles), exhaust (stock, sport, straight pipe, open headers), turbochargers and superchargers.
-- **A catalogue of 68 real engines** with the vehicle they sit in: road cars, race cars and motorcycles, from a Toyota Camry 2.5 to a Bugatti Veyron, a Porsche 963 or a Kawasaki Ninja H2. Each entry lists its sources, and every figure without a source is flagged as estimated.
-- **Driving.** A vehicle model (mass, manual, automatic or dual-clutch gearbox, motorcycle quickshifter, tyres, drag and downforce, launch control, traction control) takes the car from rest to top speed, with timers for 0-60 mph, 0-100 km/h, the 1/8, 1/4, 1/2 and full mile.
+- **A catalogue of 69 real engines** with the vehicle they sit in: road cars, race cars and motorcycles, from a Toyota Camry 2.5 to a Bugatti Veyron, a Porsche 963 or a Kawasaki Ninja H2. Each entry lists its sources, and every figure without a source is flagged as estimated.
+- **Driving.** A vehicle model (mass, manual, automatic, dual-clutch, sequential or single-ratio gearbox, electric motors of a hybrid, motorcycle quickshifter, tyres, drag and downforce, launch control, traction control) takes the car from rest to top speed, with timers for 0-60 mph, 0-100 km/h, the 1/8, 1/4, 1/2 and full mile.
 - **Instruments.** Tachometer, manifold pressure, torque and power, and the usual readouts of a test bench.
 
 ## Run it

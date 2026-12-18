@@ -983,7 +983,7 @@ test('shift profiles: which catalogue cars each class takes (docs/PHYSIQUE.md §
   assert.deepStrictEqual(by.economy.sort(), ['ford-f150-35-ecoboost-gen2', 'harley-davidson-milwaukee-eight-114', 'honda-civic-si-fc1-l15b7', 'jeep-wrangler-jl-36-pentastar',
     'ram-2500-cummins-67', 'subaru-wrx-fa24f', 'toyota-camry-a25a', 'vw-golf-tdi-ea288']);
   assert.deepStrictEqual(by.race.sort(), ['abarth-f4-t421', 'cadillac-v-series-r-lmc55r', 'ferrari-296-gt3-f163', 'mecachrome-v634-f3', 'mecachrome-v634t-f2', 'mercedes-amg-gt3-m159', 'oreca-07-gk428', 'porsche-911-gt3-r-992', 'porsche-963-9rd']);
-  assert.strictEqual(by.sport.length, 51);
+  assert.strictEqual(by.sport.length, 52);
 });
 
 test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatever its class (#21)', t => {
@@ -1005,7 +1005,7 @@ test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatev
   const pull = (id, tune) => { const r = rig(id, { tune }); r.reset(); return r.until(s => s.speed_kmh >= 100, 30, { pedal: 1, brake: 0 }).concat(r.run(4)).map(s => [s.gear, s.rpm, s.speed_kmh]); };
   for (const id of moved) assert.deepStrictEqual(pull(id, {}), pull(id, { vehicle: { shiftProfile: 'sport' } }), `${id}: full-throttle pull differs from main's law`);
   t.diagnostic(`${cars} cars (${autos} automatic / dual clutch), ${moved.length} outside the sport class pulled: ${moved.join(', ')}`);
-  assert.ok(cars === 68 && autos === 38 && moved.length === 17, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
+  assert.ok(cars === 69 && autos === 39 && moved.length === 17, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
 });
 
 // #12: the race cars' sequential box runs main's quickshift law up and down, clutch closed; it reaches top gear within 10 % of the published speed
@@ -1046,3 +1046,48 @@ test('sequential gearbox: every race car upshifts on the quickshift law with the
   t.diagnostic(`F2 braking 4 -> 3: ${dn.j} ms, clutch min ${dn.clutch.toFixed(2)}, blip ${dn.blip.toFixed(2)}, ${(100 * dn.off).toFixed(2)} % off the gear`);
   assert.ok(dn.j > 0 && dn.gear === 3 && dn.clutch >= 0.99 && dn.blip > 0.2 && dn.off < 0.03, `braking downshift: ${dn.j} ms, gear ${dn.gear}, clutch ${dn.clutch.toFixed(2)}, blip ${dn.blip.toFixed(2)}, ${(100 * dn.off).toFixed(2)} %`);
 });
+
+// #24: one ratio through a hydraulic coupling plus lumped electric motors. https://en.wikipedia.org/wiki/Koenigsegg_Regera:
+// Koenigsegg states 0-100 km/h in 2.8 s, 200 in 6.6 s, 300 in 10.9 s, 400 in 20 s.
+let regRun = null;
+function regera() {   // one full-throttle run shared by the two Regera tests, then a stop
+  if (regRun) return regRun;
+  const reg = rig('koenigsegg-regera'); reg.reset();
+  const r = { vc: reg.vc, t100: 0, t400: 0, vmax: 0, maxSlip: 0, slipLow: false, maxErr: 0, lockedN: 0, rows: [] };
+  let k = 0;
+  reg.run(28, { pedal: 1, brake: 0 }, (o, e) => {
+    if (k++ % 480 === 0) {
+      const s = reg.veh.telemetry({});
+      r.rows.push({ t: s.run.t_s, v: s.speed_kmh, gear: s.gear, cl: s.clutch, slip: s.slip, rpm: e.w / RPM });
+      if (!r.t100 && s.run.t100_s > 0) r.t100 = s.run.t100_s;
+      if (!r.t400 && s.speed_kmh >= 400) r.t400 = s.run.t_s;
+      if (s.speed_kmh > r.vmax) r.vmax = s.speed_kmh;
+      if (s.speed_kmh > 5) r.maxSlip = Math.max(r.maxSlip, s.slip);
+      const wheelRpm = (s.speed_kmh / 3.6 + s.slip * Math.max(s.speed_kmh / 3.6, 2)) / reg.vc.radius * reg.vc.ratios[0] * reg.vc.final / RPM;
+      if (s.speed_kmh > 10 && s.speed_kmh < 40 && s.clutch < 0.5 && e.w / RPM > wheelRpm * 1.3) r.slipLow = true;
+      if (s.speed_kmh >= 120 && s.clutch >= 0.99) { r.lockedN++; r.maxErr = Math.max(r.maxErr, Math.abs(e.w / RPM / wheelRpm - 1)); }
+    }
+  });
+  reg.until(s => s.speed_kmh < 1, 15, { pedal: 0, brake: 1 });
+  r.stopped = !reg.eng.stalled && reg.veh.telemetry({}).clutch === 0;
+  return regRun = r;
+}
+
+test('direct drive and electric drive: Regera single ratio, coupling slip then lock-up, grip, 0-100 km/h within 10 %', t => {
+  const r = regera();
+  t.diagnostic(`Regera: 0-100 ${r.t100.toFixed(2)} s (pub 2.8), vmax ${r.vmax.toFixed(1)} km/h, locked ${r.lockedN} rows maxErr ${(r.maxErr * 100).toFixed(2)} %, maxSlip ${r.maxSlip.toFixed(3)}`);
+  assert.ok(r.vc.gearboxType === 'direct' && r.vc.ratios.length === 1 && r.vc.electric && r.vc.electric.maxPower_kW > 0, 'direct box, one ratio, electric drive');
+  assert.ok(r.rows.every(x => x.gear === 1), 'single-speed direct drive never shifts out of gear 1');
+  assert.ok(r.slipLow, 'hydraulic coupling slips at low speed while electric motors launch');
+  assert.ok(r.lockedN > 50 && r.maxErr < 0.01, `above lock-up engine follows road speed (${(r.maxErr * 100).toFixed(2)} % error)`);
+  assert.ok(r.maxSlip < 0.25, `combined ICE + electric stays within TCS grip limit (slip ${r.maxSlip.toFixed(3)})`);
+  assert.ok(r.t100 > 0 && Math.abs(r.t100 / 2.8 - 1) < 0.10, `Regera 0-100 ${r.t100.toFixed(2)} s within 10% of 2.8 s`);
+  assert.ok(r.stopped, 'braking to rest unlocks coupling without stalling');
+});
+
+test('direct drive: Regera 0-400 km/h within 10 % of 20 s', { todo: 'top speed 384.9 km/h: rolling radius fixed at 0.97 of nominal (no growth at speed) and the rev governor 60 rpm under the 8250 redline pin the one ratio at 388.9 km/h geared, less tyre slip' }, t => {
+  const r = regera();
+  t.diagnostic(`Regera: 0-400 ${r.t400.toFixed(2)} s (pub 20), vmax ${r.vmax.toFixed(1)} km/h`);
+  assert.ok(r.t400 > 0 && Math.abs(r.t400 / 20 - 1) < 0.10, `Regera 0-400 ${r.t400.toFixed(2)} s within 10% of 20 s (vmax ${r.vmax.toFixed(1)} km/h)`);
+});
+
