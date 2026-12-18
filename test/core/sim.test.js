@@ -87,6 +87,34 @@ test('reconfigure keeps speed and has no click (identical and changed configs)',
   }
 });
 
+test('C63 governed at 280 km/h: VVT latch prevents skipped firings, level bursts, and torque dips', () => {
+  const B = require('../../tools/lib/bench.js');
+  const spec = B.specById('mercedes-c63-amg-edition-507');
+  const b = B.open(spec, {}, { seed: 1, controls: { loadMode: 'drive', pedal: 1, shiftMode: 'auto', mic: 'rear', room: 'open' } });
+  b.run(28, { pedal: 1 });
+  const r = b.run(6, { pedal: 1 });
+  const win = 512, dbs = [];
+  for (let i = 0; i < r.trace.length; i++) {
+    let e = 0;
+    for (let k = 0; k < win && i * win + k < r.L.length; k++) {
+      const m = 0.5 * (r.L[i * win + k] + r.R[i * win + k]);
+      e += m * m;
+    }
+    dbs.push(10 * Math.log10(Math.max(e / win, 1e-12)));
+  }
+  const medDb = [...dbs].sort((a, b2) => a - b2)[Math.floor(dbs.length / 2)];
+  const maxBurst = Math.max(...dbs) - medDb;
+  let maxTqDrop = 0;
+  for (let i = 1; i < r.trace.length; i++) {
+    const drop = r.trace[i - 1].torque_Nm - r.trace[i].torque_Nm;
+    if (drop > maxTqDrop) maxTqDrop = drop;
+  }
+  // Basis (seed 1): with the IVC latch 2.40 dB and 9.2 N.m; without it (main 457109a) 15.79 dB and 145.7 N.m.
+  // 3.5 dB stays under gate 8o's own 4 dB burst limit; 25 N.m is an estimate between the two torque figures.
+  assert.ok(maxBurst <= 3.5, `governed 280 km/h burst ${maxBurst.toFixed(2)} dB above median (${medDb.toFixed(2)} dBFS)`);
+  assert.ok(maxTqDrop <= 25, `governed 280 km/h step torque drop ${maxTqDrop.toFixed(1)} N.m`);
+});
+
 test('VVT IVC latch: rising MAP across the VVT band never skips combustion', () => {
   // #5: when MAP rises through 45..85 kPa, VVT shifts ivcE downward; a naive phOld < ivcE && ph >= ivcE
   // crossing check skipped decide() for a cylinder, causing a single-cycle misfire and ~14 dB exhaust spike.
