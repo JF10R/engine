@@ -71,7 +71,7 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
       if (x.type === 'turbo') assert.ok([1, 2, 3, 4].includes(x.count), `${at} turbo count`);
       else assert.ok(['roots', 'twinscrew', 'centrifugal'].includes(x.kind), `${at} supercharger kind`);
     }
-    assert.ok(['single', 'dual'].includes(e.exhaust.layout) && ['log', 'equal', 'unequal', 'tri-y'].includes(e.exhaust.headers) && ['none', 'h', 'x'].includes(e.exhaust.crossover), `${at} exhaust enums`);
+    assert.ok(['single', 'dual'].includes(e.exhaust.layout) && ['log', 'equal', 'unequal', 'tri-y'].includes(e.exhaust.headers) && ['none', 'h', 'x'].includes(e.exhaust.crossover) && (e.exhaust.factory === undefined || ['quiet', 'standard', 'sport'].includes(e.exhaust.factory)), `${at} exhaust enums`);
     for (const k of ['power_kW', 'power_rpm', 'torque_Nm', 'torque_rpm']) assert.ok(e.rated[k] > 0, `${at} rated.${k}`);
     assert.ok(e.rated.power_rpm <= e.redline + 300 && e.idle < e.rated.torque_rpm, `${at} rated rpm vs idle and redline`);
     const bmep = 4 * Math.PI * e.rated.torque_Nm / (e.displacement_cc * 1e-6) / 1e5;

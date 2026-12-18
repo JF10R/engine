@@ -177,7 +177,7 @@ function esEngine(ES) {
       for (var q = 0; q < list.length; q++) {
         var e = list[q], t = tag + ':' + q + e.t;
         if (e.t === 'pipe') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k }, t);
-        else if (e.t === 'resonator') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k }, t);
+        else if (e.t === 'resonator') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k, gain: K.resGain, fc: K.resFc }, t);
         else if (e.t === 'muffler' && e.kind === 'absorptive') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k, gain: e.gain, fc: e.fc }, t);
         else if (e.t === 'cat') { cur = toEnd(cur, t); cur = { kind: 'orf', cat: true, key: t, end: cur.end, cda: e.flow * Math.PI * cur.dia * cur.dia / 4, dia: cur.dia, k: K.kAfterCat }; }
         else if (e.t === 'muffler') {
@@ -285,7 +285,7 @@ function esEngine(ES) {
     S.cm = f64(); S.cT = f64(); S.cmb = f64(); S.cV = f64(); S.cP = f64(); S.cPhi = f64(); S.cH = f64();
     S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
     S.cQ1 = f64(); S.cA1 = f64(); S.cD1 = f64(); S.cX1 = f64(); S.cQ2 = f64(); S.cA2 = f64(); S.cD2 = f64(); S.cX2 = f64();
-    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
+    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cIvc = new Int8Array(n); S.cVe = f64(); S.cXr = f64();
     S.theta = 0; S.omega = rpm0 * Math.PI / 30;
     for (i = 0; i < n; i++) {
       var ph = -cfg.fire[i]; ph -= 720 * Math.floor(ph / 720);

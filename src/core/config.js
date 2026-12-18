@@ -57,6 +57,8 @@ function esConfig(ES) {
     var intakeVariant = oneOf(pick(tune.intake, 'stock'), ['stock', 'open', 'itb'], 'intake');
     var variant = oneOf(pick(tex.variant, 'stock'), ['stock', 'sport', 'straight', 'open'], 'exhaust.variant');
     var dScale = numIn(pick(tex.diameterScale, 1), 0.5, 2, 'exhaust.diameterScale');
+    // the line the car left the factory with; shapes the stock muffler only (K.factoryMuf)
+    var factory = oneOf(sex.factory || 'standard', ['quiet', 'standard', 'sport'], 'exhaust.factory');
     var exLayout = oneOf(pick(tex.layout, sex.layout || 'single'), ['single', 'dual'], 'exhaust.layout');
     var crossover = oneOf(pick(tex.crossover, sex.crossover || 'none'), ['none', 'h', 'x'], 'exhaust.crossover');
     var headerDefault = sex.headers || 'log';
@@ -139,7 +141,8 @@ function esConfig(ES) {
     if (headers === 'unequal' && nG !== 2) headers = 'equal';
 
     var lineLen = { front: 3.4, mid: 1.3, rear: 0.9 }[position];
-    var aTot = 0.17e-4 * pLine * (variant === 'sport' || variant === 'straight' ? 1.2 : 1) * dScale * dScale;
+    // stock line area matches sport/straight (x1.2): avoids ~169 m/s exit velocity and +8 dB(A) jet hiss
+    var aTot = 0.17e-4 * pLine * (variant === 'open' ? 1 : 1.2) * dScale * dScale;
     function lineDia(lines) { return clamp(areaDia(aTot / lines), 0.035, 0.095); }
 
     var priDia = clamp(0.038 * Math.pow(vdCyl / 0.0005, 0.4), 0.024, 0.056);
@@ -199,9 +202,9 @@ function esConfig(ES) {
     }
 
     function template(v) {
-      if (v === 'stock') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.55 }, { t: 'pipe', f: 0.28, k: K.kAfterCat },
+      if (v === 'stock') return [{ t: 'pipe', f: 0.12, k: K.kCollector }, { t: 'cat', flow: 0.65 }, { t: 'pipe', f: 0.28, k: K.kAfterCat },
         { t: 'resonator', k: K.kMid }, { t: 'pipe', f: 0.30, k: K.kMid }, { t: 'muffler', kind: 'chambered', k: K.kMuffler },
-        { t: 'pipe', f: 0.12, d: 0.9, k: K.kTip }, { t: 'tip' }];
+        { t: 'pipe', f: 0.12, k: K.kTip }, { t: 'tip' }];   // tip at the line diameter (was 0.9*d: exit speed, jet hiss)
       if (v === 'sport') return [{ t: 'pipe', f: 0.15, k: K.kCollector }, { t: 'cat', flow: 0.85 }, { t: 'pipe', f: 0.55, k: K.kAfterCat },
         { t: 'muffler', kind: 'absorptive', k: K.kMuffler }, { t: 'pipe', f: 0.15, k: K.kTip }, { t: 'tip' }];
       return [{ t: 'pipe', f: 1, k: K.kMid }, { t: 'tip' }];
@@ -230,7 +233,9 @@ function esConfig(ES) {
         else if (e.t === 'resonator') out.push({ t: 'resonator', len: K.resLen, dia: K.resDia * d, k: e.k });
         else if (e.t === 'muffler' && e.kind === 'chambered') {
           var ms = clamp(Math.pow(vdL / 2, 1 / 3), 0.8, 1.5);   // §10: chamber lengths scale with displacement
-          out.push({ t: 'muffler', kind: 'chambered', len1: K.mufLen1 * ms, len2: K.mufLen2 * ms, cdia: K.mufDia * d, blen: K.baffleLen, cda: K.baffleCd * A, gain: K.mufGain, fc: K.mufFc, dia: d, k: e.k });
+          var fm = K.factoryMuf[factory];   // spec.exhaust.factory: [chamber dia, lengths, gain, fc, baffle Cd] factors
+          out.push({ t: 'muffler', kind: 'chambered', len1: K.mufLen1 * ms * fm[1], len2: K.mufLen2 * ms * fm[1], cdia: K.mufDia * fm[0] * d, blen: K.baffleLen, cda: K.baffleCd * fm[4] * A,
+            gain: Math.min(1, K.mufGain * fm[2]), fc: K.mufFc * fm[3], dia: d, k: e.k });
         }
         else if (e.t === 'muffler') out.push({ t: 'muffler', kind: 'absorptive', len: K.absLen, dia: d, gain: K.absGain, fc: K.absFc, k: e.k });
         else if (e.t === 'tip') out.push({ t: 'tip', dia: last });

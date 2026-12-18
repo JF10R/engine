@@ -25,7 +25,7 @@ function esConst(ES) {
     holdBw: 4, holdIw: 0.8,
     // §8 ECU
     idleCdaMin: 0.002, idleCdaMax: 0.08, idleMapKp: 0.04, idleMapKi: 0.02, idleItbGain: 0.25, idleHoldoff: 1, idleSoftWind: 1, idleBandT: 1.5, idleMapI0: 28, idleUKp: 4, idleUKi: 6, idleRpmHz: 10, mapHz: 20, lambdaRich: 0.88, ca50Base: 8, ca50Idle: 14, ca50PerKPa: 0.06,
-    limiterHyst: 120, decelCutAbove: 600, decelMap: 22, decelResume: 250, popsAbove: 900, popsThrottle: 0.06, popsProb: 0.35,
+    limiterHyst: 120, decelCutAbove: 600, decelMap: 22, decelResume: 250, popsAbove: 900, popsThrottle: 0.10, popsProb: 0.35,
     vvtOvl: 10, dieselGovKp: 0.5, dieselGovKi: 1,
     // tunables: idle load feed-forward (indicated efficiency x VE), P gain multiplier below the setpoint, manifold fill (MAP deficit threshold, gain)
     idleFfEta: 0.38, idleKpUp: 3, idleFillE: 0.1, idleFillK: 300,
@@ -33,8 +33,14 @@ function esConst(ES) {
     tPortStart: 700, tPortTau: 0.3, tCylPortTau: 0.02,
     kPrimary: 0.92, kCollector: 0.85, kAfterCat: 0.72, kMid: 0.60, kMuffler: 0.50, kTip: 0.42,
     // §10 elements
-    catLossDb: 1.5, catFc: 3000, resLen: 0.35, resDia: 2.2, mufLen1: 0.45, mufLen2: 0.28, mufDia: 3.4, mufGain: 0.88, mufFc: 3500, baffleLen: 0.10, baffleCd: 1.0,
-    boxLen: 0.30, filterGain: 0.8, filterFc: 2500, absLen: 0.5, absGain: 0.8, absFc: 2500,
+    // Packed dual-chamber stock muffler + mid-resonator (Munjal, Acoustics of Ducts and Mufflers, §4.5/§8.4;
+    // Bies & Hansen, Engineering Noise Control, §9.8: 15-25 dB broadband insertion loss). Staggered chamber lengths
+    // and 1400/1550 Hz per-pass low-pass damp the ~750 Hz chamber passband, preserve the full-load level rise with
+    // revs (>= +4 dB(A) on I4 and V8), and space stock 11-15 dB below sport.
+    catLossDb: 1.5, catFc: 3000, resLen: 0.34, resDia: 2.2, resGain: 1, resFc: 1400, mufLen1: 0.61, mufLen2: 0.29, mufDia: 1.98, mufGain: 0.88, mufFc: 1550, baffleLen: 0.30, baffleCd: 2.0,
+    boxLen: 0.30, filterGain: 0.8, filterFc: 2500, absLen: 0.5, absGain: 0.6, absFc: 2500,
+    // spec.exhaust.factory, stock line only: factors on the chambered muffler's [chamber dia, chamber lengths, gain, fc, baffle Cd]
+    factoryMuf: { quiet: [1.15, 1.12, 0.94, 0.85, 0.92], standard: [1, 1, 1, 1, 1], sport: [0.75, 0.85, 1.13, 1.7, 1.25] },
     // §9 throttle in a runner (between two pipes of one section): full-open CdA = thrRunFull x runner area; position of the
     // individual throttles along the runner, fraction of its length from the box; open trumpet lip/shaft damping per pass
     thrRunFull: 3, thrPosIndiv: 0.35, hornGain: 0.85,

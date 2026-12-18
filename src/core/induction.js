@@ -23,8 +23,8 @@ function esInduction(ES) {
     prMin: 1.2, prMax: 3.5, bmepRef: 12.5e5, prFactor: 1.08,
     // diesel: at 12.5 bar the Cummins made 902/1084 N.m and the TDI 256/320 on target (lot 2); 10.2 from torque ~ (P0 + boost)
     bmepRefD: 10.2e5,
-    // whistle levels, non mesurés: wS 0.01 -> 0.0022 (9m full load vs 9d), wB 0.012 -> 0.0065 (9l), wH 0.005 -> 0.0014 (9l hiss)
-    blades: 6, fadeLo: 8000, fadeHi: 10000, wS: 0.0022, wB: 0.0065, wH: 0.0014, hissFc: 3500,
+    // whistle levels, non mesurés: wS 0.01 -> 0.0018 (9m full load with reworked stock exhaust vs 9d), wB 0.012 -> 0.0065 (9l), wH 0.005 -> 0.0014 (9l hiss)
+    blades: 6, fadeLo: 8000, fadeHi: 10000, wS: 0.0018, wB: 0.0065, wH: 0.0014, hissFc: 3500,
     blowerRatio: 2, blowerSwept: 0.57, blowerFill: 0.9, centriNref: 60000,   // swept 0.55 -> 0.57 and / (1 - leak): stage 2 measurement
     lobes: { roots: 6, twinscrew: 8 }, depth: { roots: 0.3, twinscrew: 0.1 }, leak: { roots: 0.15, twinscrew: 0.08 },
     rootsEta: 0.85, teeth: 30, wGear: 0.002,

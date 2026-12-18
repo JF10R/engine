@@ -4,7 +4,7 @@ function esMix(ES) {
   // mic: [exhaust gain, lp Hz, intake gain, lp, mech gain, lp, sheet gain, lp, engine-bay delay ms, exhaust delay ms] ; lp 0 = none
   // delays: path difference between the engine bay and the tailpipe (~3.5 m) so intake and exhaust do not cancel at one point
   var MIC = { rear: [1, 0, 0.15, 800, 0.10, 1500, 0, 0, 10, 0], front: [0.12, 600, 0.55, 0, 0.3, 2000, 0.25, 0, 0, 10],
-    cabin: [0.30, 250, 0.35, 700, 0.20, 900, 0, 0, 0, 3], chase: [0.8, 0, 0.4, 0, 0.2, 0, 0.1, 0, 8, 0] };
+    cabin: [0.38, 420, 0.35, 750, 0.10, 650, 0, 0, 0, 3], chase: [0.8, 0, 0.4, 0, 0.2, 0, 0.1, 0, 8, 0] };
   ES.MIC = MIC;   // test hook: a test may add a microphone that hears one stem alone
   var ROOMS = { open: 0, garage: 1, tunnel: 2 };
   var FDN_MS = [32.5, 39.1, 46.9, 55.6];
