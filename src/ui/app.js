@@ -880,7 +880,38 @@
     relabelCells(); showHold();
     txtCache = {}; dirty = true; lastKey.spec = null; lastKey.view = null;
   }
+  // ---------- responsive DOM order (Tab order matches visual order on both wide and narrow screens) ----------
+  // exact complement of the CSS (min-width: 1080px), so a fractional width such as 1079.5 px is narrow
+  var NARROW_MQ = window.matchMedia ? window.matchMedia('not all and (min-width: 1080px)') : null;
+  var layoutNarrow = null;
+  function syncResponsiveOrder(narrow) {
+    var isNarrow = typeof narrow === 'boolean' ? narrow : !!(NARROW_MQ && NARROW_MQ.matches);
+    if (isNarrow === layoutNarrow) return;
+    if (layoutNarrow === null && !isNarrow) { layoutNarrow = false; return; }
+    layoutNarrow = isNarrow;
+    var main = $('main'), colEngine = $('col-engine'), colBench = $('bench');
+    var times = $('times-panel'), readouts = $('readouts'), engineName = $('engine-name');
+    if (!main || !colEngine || !colBench || !main.insertBefore) return;
+    var active = document.activeElement;
+    if (isNarrow) {
+      main.insertBefore(colBench, colEngine);
+      if (times && readouts && readouts.parentNode === colBench) colBench.insertBefore(times, readouts);
+    } else {
+      main.insertBefore(colEngine, colBench);
+      if (times && engineName && engineName.parentNode === colEngine) colEngine.insertBefore(times, engineName);
+    }
+    if (active && active !== document.body && document.activeElement !== active && typeof active.focus === 'function') {
+      try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+    }
+    dirty = true; lastKey.spec = null; lastKey.view = null;
+  }
+
   function init() {
+    syncResponsiveOrder();
+    if (NARROW_MQ) {
+      if (NARROW_MQ.addEventListener) NARROW_MQ.addEventListener('change', function (e) { syncResponsiveOrder(!!e.matches); });
+      else if (NARROW_MQ.addListener) NARROW_MQ.addListener(function (e) { syncResponsiveOrder(!!e.matches); });
+    }
     I18N.apply(); syncLangButtons(); renderAudioPath(); setStartButton(startState);
     ['en', 'fr'].forEach(function (l) { $('lang-' + l).addEventListener('click', function () { I18N.setLang(l); }); });
     I18N.onChange(onLanguage);
