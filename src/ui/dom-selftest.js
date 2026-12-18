@@ -117,6 +117,20 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   ok(pressed() === 'true', 'Space reaches the gas right after a choice');
   key('keyup', ' ', 'Space'); run(1);
   ok(pressed() === 'false', 'gas released on keyup');
+  // partial-throttle keyboard controls (#21): Shift+Space = 30 %, digits 0-9 set pedal hold
+  key('keydown', ' ', 'Space', { shiftKey: true }); run(12);
+  ok(pressed() === 'true' && Math.abs(lastSent('pedal') - 0.3) < 0.02, 'Shift+Space holds 30 % light throttle: ' + lastSent('pedal'));
+  key('keyup', ' ', 'Space'); run(20);
+  key('keydown', '3', 'Digit3'); run(12);
+  ok(reg['pedal-hold'].value === '30' && Math.abs(lastSent('pedal') - 0.3) < 0.02, 'digit 3 sets pedal hold to 30 %: ' + reg['pedal-hold'].value + ' / ' + lastSent('pedal'));
+  ok(reg['pedal-hold-out'].textContent === '30\u202f%', 'digit 3 updates the readout as a slider move does: ' + reg['pedal-hold-out'].textContent);
+  I.focus(); key('keydown', '9', 'Digit9'); key('keydown', '1', 'Numpad1'); I.blur();
+  ok(reg['pedal-hold'].value === '30', 'digits typed in the search box ("91") leave the pedal hold: ' + reg['pedal-hold'].value);
+  key('keydown', '7', 'Digit7', { target: { tagName: 'DIV', isContentEditable: true } }); key('keydown', '7', 'Digit7', { target: { tagName: 'INPUT', type: 'range' } });
+  key('keydown', '7', 'Digit7', { ctrlKey: true }); key('keydown', '7', 'Digit7', { altKey: true }); key('keydown', '7', 'Digit7', { metaKey: true });
+  ok(reg['pedal-hold'].value === '30', 'no digit hold in a contenteditable element, a slider, or with Ctrl / Alt / Meta: ' + reg['pedal-hold'].value);
+  key('keydown', '0', 'Digit0'); run(20);
+  ok(reg['pedal-hold'].value === '0' && lastSent('pedal') === 0, 'digit 0 resets pedal hold to 0 %: ' + reg['pedal-hold'].value + ' / ' + lastSent('pedal'));
   key('keydown', 'k', 'KeyK', { ctrlKey: true });
   ok(P.hidden === false && doc.activeElement === I, 'Ctrl+K opens the panel');
   I.value = 'stinger'; I.fire('input'); I.fire('keydown', { key: 'Escape' });
