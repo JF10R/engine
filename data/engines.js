@@ -486,12 +486,14 @@ var ENGINE_CATALOG = [
   layoutKey: 'i4', cylinders: 4, bore: 76.0, stroke: 55.0, compression: 8.5, displacement_cc: 998,
   valvesPerCyl: 4, vvt: false, fuel: 'gasoline', injection: 'port', throttles: 'individual',
   idle: 1300, redline: 14000, position: 'mid', inertia_kgm2: 0.025,
-  induction: [{ type: 'supercharger', kind: 'centrifugal', boost_kPa: 80 }],
+  induction: [{ type: 'supercharger', kind: 'centrifugal', boost_kPa: 80, driveRatio: 9.2, blades: 12, splitter: true, bov: 'none' }],
   exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
   firingOrder: '1-2-4-3',
   rated: { power_kW: 150, power_rpm: 11000, torque_Nm: 133.5, torque_rpm: 10500 },
-  sources: ['https://en.wikipedia.org/wiki/Kawasaki_Ninja_H2'],
-  estimated: ['valvesPerCyl', 'vvt', 'injection', 'idle', 'redline', 'inertia_kgm2', 'boost_kPa', 'firingOrder', 'exhaust'] },
+  // Kawasaki 2015 press kit, not opened, seen as search-result extracts only (2026-12-18): impeller 9.2 x crank (1.15 step
+  // x 8 planetary), ~130 000 rpm at ~14 000, 6 blades at the tip to 12 at the base. No blow-off valve stated: bov estimated
+  sources: ['https://en.wikipedia.org/wiki/Kawasaki_Ninja_H2', 'https://www.motorcyclespecs.co.za/model/kawasaki/kawasaki_ninja_h2_15.htm'],
+  estimated: ['valvesPerCyl', 'vvt', 'injection', 'idle', 'redline', 'inertia_kgm2', 'boost_kPa', 'bov', 'firingOrder', 'exhaust'] },
 { id: 'harley-davidson-milwaukee-eight-114', make: 'Harley-Davidson', model: 'Milwaukee-Eight 114', years: '2017-', code: 'Milwaukee-Eight 114',
   label: 'Harley-Davidson Milwaukee-Eight 114 · V-twin 45°',
   labelEn: 'Harley-Davidson Milwaukee-Eight 114 · 45° V-twin',
