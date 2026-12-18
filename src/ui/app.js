@@ -203,7 +203,7 @@
     sheetRow(dl, tr('sheet.fuel'), (spec.fuel === 'diesel' ? tr('fuel.diesel') : tr('fuel.gasoline')) + (spec.injection ? tr('sheet.injection', { x: INJ[spec.injection] ? tr('inj.' + spec.injection) : spec.injection }) : ''), ['fuel', 'injection']);
     var ddPow = sheetRow(dl, tr('sheet.power'), tr('sheet.powerVal', { kw: fmt(r.power_kW), hp: fmt(r.power_kW * 1.35962), rpm: fmt(r.power_rpm) }), ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
     if (tr('sheet.powerTip')) ddPow.setAttribute('title', tr('sheet.powerTip'));
-    sheetRow(dl, tr('sheet.torque'), tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }), ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
+    sheetRow(dl, tr('sheet.torque'), r.torque_Nm > 0 ? tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }) : '—', ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
     sheetRow(dl, tr('sheet.redline'), tr('sheet.rpmVal', { v: fmt(spec.redline) }), ['redline']);
     sheetRow(dl, tr('sheet.idle'), tr('sheet.rpmVal', { v: fmt(spec.idle) }), ['idle']);
     var ul = $('sources'); ul.textContent = '';
@@ -607,7 +607,7 @@
       var v = parseFloat(e.target.value);
       controls.holdRpm = v; showHold(); sendControls({ holdRpm: v });
     });
-    $('pedal-hold').addEventListener('input', function (e) { $('pedal-hold-out').textContent = fmt(parseFloat(e.target.value)) + '\u202f%'; });
+    $('pedal-hold').addEventListener('input', function (e) { setPedalHold(e.target.value); });
     syncBenchVisibility();
   }
   var brakePtr = false, brakeKey = false, brk = 0, brkSent = 0, autoHold = false;
@@ -651,21 +651,28 @@
   }
 
   // ---------- pedal ----------
-  var gasPtr = false, gasKey = false, ped = 0, lastSent = 0, lastSendAt = 0;
-  function releaseGas() { gasPtr = false; gasKey = false; brakePtr = false; brakeKey = false; }
+  var gasPtr = false, gasKey = 0, ped = 0, lastSent = 0, lastSendAt = 0;
+  // slider move and digit key: one path
+  function setPedalHold(v) { $('pedal-hold').value = String(v); $('pedal-hold-out').textContent = fmt(parseFloat(v)) + '\u202f%'; }
+  function releaseGas() { gasPtr = false; gasKey = 0; brakePtr = false; brakeKey = false; }
   function buildPedal() {
     var g = $('gas');
     g.addEventListener('pointerdown', function (e) { gasPtr = true; try { g.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { g.addEventListener(n, function () { gasPtr = false; }); });
     g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    function typing(t) { return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable === true); }
     function textual(t) { return t && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|search|number|email|url)$/.test(t.type))); }
     document.addEventListener('keydown', function (e) {
       if (textual(e.target)) return;
       // Picker shortcuts: "/" (e.key, so AZERTY layouts work) or Ctrl+K; only these two keys are taken.
       if ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); openPicker(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space') { gasKey = true; e.preventDefault(); }
+      if (e.code === 'Space') { gasKey = e.shiftKey ? 0.3 : 1; e.preventDefault(); }
       else if (e.repeat) return;
+      else if (/^[0-9]$/.test(e.key) || (!e.shiftKey && /^(?:Digit|Numpad)([0-9])$/.test(e.code || ''))) {
+        var dm = /^[0-9]$/.test(e.key) ? e.key : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)[1];
+        if (!typing(e.target)) setPedalHold(parseInt(dm, 10) * 10);   // never while a field has the focus (search box: "911")
+      }
       else if (e.key === 'b' || e.key === 'B') { if (prevVariant !== curVariant) setVariant(prevVariant); }
       else if (controls.loadMode === 'drive') {
         var k = e.key.toLowerCase();
@@ -675,7 +682,7 @@
         else if (k === 'r') doRunReset();
       }
     });
-    document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = false; if (!textual(e.target)) e.preventDefault(); } });
+    document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = 0; if (!textual(e.target)) e.preventDefault(); } });
     window.addEventListener('blur', releaseGas);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
@@ -687,9 +694,9 @@
       }
     });
   }
-  function gasTarget() { return Math.max(gasPtr || gasKey ? 1 : 0, parseFloat($('pedal-hold').value) / 100); }
+  function gasTarget() { return Math.max(gasPtr ? 1 : gasKey, parseFloat($('pedal-hold').value) / 100); }
   function pedalStep(dt, now) {
-    var held = gasPtr || gasKey, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
+    var held = gasPtr || gasKey > 0, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
     ped = target > ped ? Math.min(target, ped + dt * 6) : Math.max(target, ped - dt * 8);
     // Auto-hold: at rest in drive mode with no throttle the page holds the brake, so nothing creeps and the next press is a standing start.
     // It lets go in the message that carries the pedal past the clock's 0.2 threshold: earlier, a car that creeps leaves rest before the clock starts.
@@ -843,7 +850,7 @@
     }
     // animated engine view (page-side only; static on prefers-reduced-motion; paused when document.hidden)
     if (engineView) {
-      engineView.step(dt, t, REDUCED);
+      engineView.step(dt, t, REDUCED, host.audioLead(t.audio_t));   // lead read this frame: the view draws the angle heard now
       var vm = engineView.meta(t, REDUCED);
       var vmEl = $('view-meta');
       if (vmEl) {
@@ -896,7 +903,38 @@
     relabelCells(); showHold();
     txtCache = {}; dirty = true; lastKey.spec = null; lastKey.view = null;
   }
+  // ---------- responsive DOM order (Tab order matches visual order on both wide and narrow screens) ----------
+  // exact complement of the CSS (min-width: 1080px), so a fractional width such as 1079.5 px is narrow
+  var NARROW_MQ = window.matchMedia ? window.matchMedia('not all and (min-width: 1080px)') : null;
+  var layoutNarrow = null;
+  function syncResponsiveOrder(narrow) {
+    var isNarrow = typeof narrow === 'boolean' ? narrow : !!(NARROW_MQ && NARROW_MQ.matches);
+    if (isNarrow === layoutNarrow) return;
+    if (layoutNarrow === null && !isNarrow) { layoutNarrow = false; return; }
+    layoutNarrow = isNarrow;
+    var main = $('main'), colEngine = $('col-engine'), colBench = $('bench');
+    var times = $('times-panel'), readouts = $('readouts'), engineName = $('engine-name');
+    if (!main || !colEngine || !colBench || !main.insertBefore) return;
+    var active = document.activeElement;
+    if (isNarrow) {
+      main.insertBefore(colBench, colEngine);
+      if (times && readouts && readouts.parentNode === colBench) colBench.insertBefore(times, readouts);
+    } else {
+      main.insertBefore(colEngine, colBench);
+      if (times && engineName && engineName.parentNode === colEngine) colEngine.insertBefore(times, engineName);
+    }
+    if (active && active !== document.body && document.activeElement !== active && typeof active.focus === 'function') {
+      try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+    }
+    dirty = true; lastKey.spec = null; lastKey.view = null;
+  }
+
   function init() {
+    syncResponsiveOrder();
+    if (NARROW_MQ) {
+      if (NARROW_MQ.addEventListener) NARROW_MQ.addEventListener('change', function (e) { syncResponsiveOrder(!!e.matches); });
+      else if (NARROW_MQ.addListener) NARROW_MQ.addListener(function (e) { syncResponsiveOrder(!!e.matches); });
+    }
     I18N.apply(); syncLangButtons(); renderAudioPath(); setStartButton(startState);
     ['en', 'fr'].forEach(function (l) { $('lang-' + l).addEventListener('click', function () { I18N.setLang(l); }); });
     I18N.onChange(onLanguage);

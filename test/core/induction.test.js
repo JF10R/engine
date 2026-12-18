@@ -180,12 +180,13 @@ test('sequential staging: primary spools early while secondary idles, smooth ram
   assert.ok(shLo[2] < 40000 && shLo[3] < 40000, `Chiron secondaries idling at 2000 rpm: ${shLo.map(Math.round)}`);
   assert.ok(lo.avg.boost_kPa > 90 && lo.avg.torque_Nm > 1350, `Chiron low-end spool: ${lo.avg.boost_kPa.toFixed(0)} kPa, ${lo.avg.torque_Nm.toFixed(0)} Nm`);
 
-  // Smooth transition across 3800 rpm threshold: no click/step, secondaries stage in cleanly
-  const b = B.open(CH, {}, { controls: { loadMode: 'hold', holdRpm: 3200, pedal: 1, dynamics: 0 } });
+  // Smooth transition across the staging band (read from the config): no click/step, secondaries stage in cleanly
+  const uCh = cfgCh.induction[0], r0 = Math.floor(uCh.stageLo / 100) * 100 - 300, r1 = Math.ceil(uCh.stageHi / 100) * 100 + 300;
+  const b = B.open(CH, {}, { controls: { loadMode: 'hold', holdRpm: r0, pedal: 1, dynamics: 0 } });
   b.run(3);
   const pre = b.run(0.4);
   let rampMaxStep = 0, rampNonFinite = 0;
-  for (let rpm = 3300; rpm <= 4400; rpm += 100) {
+  for (let rpm = r0 + 100; rpm <= r1; rpm += 100) {
     const seg = b.run(0.15, { holdRpm: rpm });
     rampMaxStep = Math.max(rampMaxStep, A.maxStep(seg.L));
     rampNonFinite += A.stats(seg.L).nonFinite;
@@ -200,13 +201,56 @@ test('sequential staging: primary spools early while secondary idles, smooth ram
   // Chiron rated power (6700 rpm) & 4-shaft separation >= 0.2%
   const hi = B.steady(CH, {}, { rpm: 6700, pedal: 1, settle: 4, seconds: 0.5 });
   const shHi = meanShafts(hi), gapHi = minGapPct(shHi);
-  assert.ok(Math.abs(hi.avg.power_kW / CH.rated.power_kW - 1) < 0.03, `Chiron rated power ${hi.avg.power_kW.toFixed(0)}/${CH.rated.power_kW} kW`);
+  assert.ok(Math.abs(hi.avg.power_kW / CH.rated.power_kW - 1) < 0.015, `Chiron rated power ${hi.avg.power_kW.toFixed(0)}/${CH.rated.power_kW} kW`);
   assert.ok(gapHi >= 0.2, `Chiron 4-shaft spread at 6700 rpm: ${shHi.map(Math.round)} (min gap ${gapHi.toFixed(2)}%)`);
 
   // Veyron 4-shaft separation >= 0.2% at 2500 rpm (previously 0.03%)
   const v25 = B.steady(VEY, {}, { rpm: 2500, pedal: 1, settle: 4, seconds: 0.5 });
   const shVey = meanShafts(v25), gapVey = minGapPct(shVey);
   assert.ok(gapVey >= 0.2, `Veyron 4-shaft spread at 2500 rpm: ${shVey.map(Math.round)} (min gap ${gapVey.toFixed(2)}%)`);
+});
+
+test('four turbos: shaft speeds spread over +/-IK.detune; Veyron rated power; four reach the boost earlier than two', () => {
+  // IK.detune is the shaft-speed spread between the turbos of one engine: equilibrium speeds span (1 + d) / (1 - d)
+  const ind = ES.createInduction(ES.buildInduction(I4, turbo({ count: 4 })), 1), w = [0, 1, 2, 3].map(q => ind.equilibriumOmega(q, 1.8, 0.02));
+  const span = Math.max(...w) / Math.min(...w);
+  assert.ok(Math.abs(span / ((1 + IK.detune) / (1 - IK.detune)) - 1) < 1e-9, `equilibrium speeds span ${span}`);
+  const two = ES.createInduction(ES.buildInduction(I4, turbo({ count: 2 })), 1);
+  assert.strictEqual(two.equilibriumOmega(0, 1.8, 0.02), two.equilibriumOmega(1, 1.8, 0.02), 'two turbos: no speed spread');
+
+  const B = require('../../tools/lib/bench.js'), V = B.specById('bugatti-veyron-w16');
+  const r = B.steady(V, {}, { rpm: V.rated.power_rpm, pedal: 1, settle: 4, seconds: 0.5 });
+  assert.ok(Math.abs(r.avg.power_kW / V.rated.power_kW - 1) < 0.015, `Veyron rated power ${r.avg.power_kW.toFixed(1)}/${V.rated.power_kW} kW`);
+  // "reached": time from a throttle step 0 -> 1 at a held 2500 rpm (above the rated torque speed, 2200) to 90 % of the
+  // target boost; the same resolved target on both, entered as tunes so neither derives its own
+  const X = B.ES.buildConfig(V, {}, B.LAYOUTS).induction[0].boost_kPa;
+  const t90 = count => {
+    const b = B.open(V, { induction: [{ type: 'turbo', count, arrangement: 'parallel', boost_kPa: X }] }, { controls: { loadMode: 'hold', holdRpm: 2500, pedal: 0 } });
+    b.run(3);
+    const tr = b.run(3, { pedal: 1 }).trace, i = tr.findIndex(x => x.boost_kPa >= 0.9 * X);
+    return i < 0 ? Infinity : i * 4 * B.BLOCK / B.FS;
+  };
+  const t4 = t90(4), t2 = t90(2);
+  assert.ok(isFinite(t4) && t4 < t2, `90 % of ${X.toFixed(1)} kPa after ${t4.toFixed(3)} s with four, ${t2.toFixed(3)} s with two`);
+});
+
+test('Supra sequential staging: the secondary carries no flow under the staging speed, both turbos share it above', () => {
+  const B = require('../../tools/lib/bench.js'), S = B.specById('toyota-supra-a80-2jz'), u = B.ES.buildConfig(S, {}, B.LAYOUTS).induction[0];
+  assert.strictEqual(u.arrangement, 'sequential'); assert.ok(u.stageLo > 3000 && u.stageHi < 5000, `staging ${u.stageLo}..${u.stageHi} rpm`);
+  // unit level, on the Supra's own resolved unit: stage 0 shuts the secondary's turbine and compressor, stage 1 lets it flow
+  const ind = ES.createInduction({ units: [u] }, 1);
+  ind.setOmega(1, u.omegaRef);
+  ind.io[IO.stage] = 0;
+  let o = T(ind, 1, K.P0, 1.3 * K.P0, 0.1, 1100, 1.6 * K.P0, K.P0);
+  assert.ok(o[IO.cda] === 0 && o[IO.mdotC] === 0, `stage 0: secondary cda ${o[IO.cda]}, flow ${o[IO.mdotC]}`);
+  ind.io[IO.stage] = 1;
+  o = T(ind, 1, K.P0, 1.3 * K.P0, 0.1, 1100, 1.6 * K.P0, K.P0);
+  assert.ok(o[IO.cda] > 0 && o[IO.mdotC] > 0, `stage 1: secondary cda ${o[IO.cda]}, flow ${o[IO.mdotC]}`);
+  // kernel: under the staging speed the secondary shaft stays at turbo idle; above it, both shafts spin within 20 % of each other
+  const sh = rpm => { const r = B.steady(S, {}, { rpm, pedal: 1, settle: 3, seconds: 0.5 }); return [0, 1].map(k => B.mean(r.trace.map(x => ({ v: x.turbo_rpm[k] })), 'v')); };
+  const lo = sh(3000), hi = sh(5000), idle = u.omegaIdle / (Math.PI / 30);
+  assert.ok(lo[0] > 3 * idle && lo[1] < 1.05 * idle, `3000 rpm: primary ${lo[0].toFixed(0)}, secondary ${lo[1].toFixed(0)} rpm (idle ${idle.toFixed(0)})`);
+  assert.ok(hi[1] > 3 * idle && Math.abs(hi[1] / hi[0] - 1) < 0.2, `5000 rpm: primary ${hi[0].toFixed(0)}, secondary ${hi[1].toFixed(0)} rpm`);
 });
 
 test('whistle: shaft line follows the shaft, blade pass fades out between 8 and 16 kHz, silent at PR 1', () => {
@@ -250,6 +294,20 @@ test('blowers: locked to the crank, sized by the target, lobe pulsation, torque 
   assert.ok(Math.abs(c.ratio * 7000 / c.nRef - 1) < 1e-12, 'centrifugal: N_ref at the redline');
   assert.strictEqual(Bl(ci, 7000 * RPM, K.P0, K.T0, K.P0 * c.PRref)[IO.bMdot], 0, 'centrifugal: PR_ref reached at the redline');
   assert.ok(Bl(ci, 7000 * RPM, K.P0, K.T0, K.P0 * 1.3)[IO.bMdot] > 0);
+  // published driveRatio, blade count, splitter and valveless lift-off surge (e.g. Ninja H2: 9.2:1, 6+6=12 blades, bov:'none')
+  const h2u = ES.buildInduction({ ...I4, redline: 14000 }, { induction: [{ type: 'supercharger', kind: 'centrifugal', boost_kPa: 80, driveRatio: 9.2, blades: 12, splitter: true, bov: 'none' }] }).units[0];
+  assert.ok(Math.abs(h2u.ratio - 9.2) < 1e-12 && Math.abs(h2u.nRef - 9.2 * 14000) < 1e-9 && h2u.blades === 12 && h2u.splitter === true && h2u.bov === 'none', 'published centrifugal ratio, blades, splitter and bov');
+  const h2i = ES.createInduction({ units: [h2u] }, 1);
+  h2i.io[IO.lift] = 1; // lift-off into surge (PR >= prm) triggers reverse surge backflow & chirp
+  let rev = 0;
+  for (let i = 0; i < 400; i++) { const o = Bl(h2i, 10000 * RPM, K.P0, K.T0, K.P0 * h2u.PRref); if (o[IO.bMdot] < 0) rev++; }
+  assert.ok(rev > 300, `valveless centrifugal lift-off relieves pressure via surge backflow (${rev}/400 samples)`);
+  // the surge follows the lift slot alone: a zero boost request (the Roots relief input) must not start it
+  const h2j = ES.createInduction({ units: [h2u] }, 1);
+  h2j.io[IO.lift] = 0; h2j.io[IO.boostReq] = 0;
+  let revNo = 0;
+  for (let i = 0; i < 400; i++) { const o = Bl(h2j, 10000 * RPM, K.P0, K.T0, K.P0 * h2u.PRref); if (o[IO.bMdot] < 0) revNo++; }
+  assert.strictEqual(revNo, 0, 'no surge backflow without a lift, whatever the boost request');
 });
 
 // Run in a child process: the test runner's own activity (and the polymorphism left by the tests above) adds GCs.
@@ -281,4 +339,33 @@ test('telemetry reuses its array; induction is declared', () => {
   const t = { turbo_rpm: [] }; ind.telemetry(t); const arr = t.turbo_rpm; ind.telemetry(t);
   assert.strictEqual(t.turbo_rpm, arr);
   assert.strictEqual(ES.features.induction, true, 'declared once the kernel is wired');
+});
+
+test('dynamic torque ceiling holds stock boosted torque during a ramp and lifts on tune.induction', () => {
+  const FULL = require('../../src/core/index.js'), LAYOUTS = require('../../data/layouts.js'), F = require('./fixtures.js');
+  // high-boost stock spec whose full boost would far exceed rated torque in the mid-range
+  const stockSpec = { ...F.I4, id: 't-cap-i4', induction: [{ type: 'turbo', count: 1, arrangement: 'single', boost_kPa: 120, size: 0.25 }],
+    rated: { power_kW: 195, power_rpm: 6000, torque_Nm: 320, torque_rpm: 2800 } };
+  const cfgStock = FULL.buildConfig(stockSpec, {}, LAYOUTS);
+  const cfgTuned = FULL.buildConfig(stockSpec, { induction: [{ type: 'turbo', count: 1, boost_kPa: 120, size: 0.25 }] }, LAYOUTS);
+  assert.strictEqual(cfgStock.tqCap, 320, 'stock boosted spec sets tqCap');
+  assert.strictEqual(cfgTuned.tqCap, 0, 'tune.induction lifts tqCap');
+  // power-fallback boost derivation when rated.torque_Nm is unpublished
+  const noTq = ES.buildInduction({ ...I4, induction: [{ type: 'turbo', count: 1, boost_kPa: 20 }], estimated: ['boost_kPa'],
+    rated: { power_kW: 185, power_rpm: 5800 } }, {}).units[0];
+  assert.ok(noTq.boost_kPa > 60 && noTq.boost_kPa < 150, `derived boost from power fallback: ${noTq.boost_kPa.toFixed(1)} kPa`);
+  // dynamic step from idle into full-throttle pull at 3000 rpm: stock stays near cap, tuned exceeds it
+  const runPeak = cfg => {
+    const sim = FULL.createSim(cfg, { sampleRate: FS, seed: 1 });
+    const L = new Float32Array(128), R = new Float32Array(128);
+    sim.setControls({ loadMode: 'hold', holdRpm: 3000, pedal: 0 });
+    for (let i = 0; i < 400; i++) sim.process(L, R);
+    sim.setControls({ pedal: 1 });
+    let pk = 0;
+    for (let i = 0; i < 1200; i++) { sim.process(L, R); const tq = sim.telemetry().torque_Nm; if (tq > pk) pk = tq; }
+    return pk;
+  };
+  const pkStock = runPeak(cfgStock), pkTuned = runPeak(cfgTuned);
+  assert.ok(pkStock < 320 * 1.10 && pkStock > 320 * 0.90, `stock dynamic peak ${pkStock.toFixed(0)} N·m for 320 cap`);
+  assert.ok(pkTuned > pkStock * 1.12, `tuned peak ${pkTuned.toFixed(0)} N·m lifts above stock ${pkStock.toFixed(0)} N·m`);
 });

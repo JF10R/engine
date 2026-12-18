@@ -148,6 +148,27 @@ test('9k. a catalogue turbo without a size makes its boost where the maker puts 
 });
 function ES_features() { return !!(B.ES.features && B.ES.features.induction); }
 
+// Issue #8: "stays above" = share of a 12 s standing start's samples over 1.10 x rated. Seeds 1-5: 0.0 % on all three (peak
+// +7.5 % at most); main before the dynamic ceiling: Hellcat 23.6-24.7 %, WRX 16.3-17.6 %, ZL1 0.0 %. Bound 2 %, margin for seeds.
+const PULL_IDS = ['dodge-challenger-srt-hellcat', 'chevrolet-camaro-zl1-lt4', 'subaru-wrx-fa24f'], PULL_OVER = 1.10, PULL_MAX = 0.02;
+function ceilingPull(B, id) {
+  const spec = B.specById(id), b = B.open(spec, {}, { controls: { loadMode: 'drive', shiftMode: 'auto', tcs: true, brake: 0, pedal: 0 } });
+  b.run(2.5); b.run(0.2, { brake: 1, runReset: 1 }); b.run(1, { pedal: 1, brake: 1 });   // as drive.test.js fullRun: floored on the brake
+  const tr = b.run(12, { brake: 0 }).trace, rated = spec.rated.torque_Nm;
+  const over = tr.filter(t => t.torque_Nm > PULL_OVER * rated).length / tr.length, peak = Math.max(...tr.map(t => t.torque_Nm));
+  return { id, rated, over, peak, gears: new Set(tr.map(t => t.gear)).size, kmh: tr[tr.length - 1].speed_kmh };
+}
+const pullReady = !!(B.ES.features && B.ES.features.drive) && PULL_IDS.every(id => B.CATALOG.some(e => e.id === id));
+test('9n. the stock torque ceiling holds through a full-throttle pull in the gears', !ready ? opt : pullReady ? opt : { skip: 'no drive mode, or a car missing from the catalogue' }, t => {
+  const bad = [];
+  for (const id of PULL_IDS) {
+    const p = ceilingPull(B, id), say = `${id}: ${(p.over * 100).toFixed(1)} % of the pull above ${PULL_OVER} x ${p.rated} N·m, peak ${p.peak.toFixed(0)}, ${p.gears} gears, ${p.kmh.toFixed(0)} km/h`;
+    t.diagnostic(say);
+    if (p.gears < 3 || p.over > PULL_MAX) bad.push(say);
+  }
+  assert.ok(bad.length === 0, `torque stays above the ceiling (or the pull did not go through 3 gears):\n  - ${bad.join('\n  - ')}`);
+});
+
 // The user's own check (2026-12-16): « on entend pas le sifflement du supercharger de la H2 ».
 const H2 = B.CATALOG.some(e => e.id === 'kawasaki-ninja-h2') ? B.specById('kawasaki-ninja-h2') : null;
 test('9l. the Kawasaki H2: its blower whine stands out and stays locked to the crank', H2 ? opt : { skip: 'no H2 in the catalogue' }, () => {
@@ -201,4 +222,32 @@ test('9m. the whistle keeps its place: silent at idle, discreet at full load, a 
     if (bov === 'none') ok(jump <= 0, `lift-off, no valve: ${jump.toFixed(1)} dB(A) above the engine at full load (never louder)`);
   }
   assert.ok(bad.length === 0, `${bad.length} check(s) failed:\n  - ${bad.join('\n  - ')}`);
+});
+
+test('9n. the Kawasaki H2 spins at its 9.2:1 ratio with 6/12-blade spectral peaks and valveless lift-off chirp', H2 ? opt : { skip: 'no H2 in the catalogue' }, t => {
+  const mic = { controls: { mic: 'front' } };
+  const on8 = wot(H2, {}, 8000, mic), off8 = wot(H2, NA, 8000, mic);
+  const on11 = wot(H2, {}, 11000, mic), off11 = wot(H2, NA, 11000, mic);
+  // 9.2: Kawasaki 2015 press kit (data/engines.js sources); +/- 0.05: estimate (the ratio is exact in the kernel)
+  const ratio8 = on8.avg.blower_rpm / 8000, ratio11 = on11.avg.blower_rpm / 11000;
+  assert.ok(Math.abs(ratio8 - 9.2) < 0.05 && Math.abs(ratio11 - 9.2) < 0.05, `impeller ratio ${ratio8.toFixed(2)} / ${ratio11.toFixed(2)} for 9.2:1`);
+  const gainAt = (on, off, f) => A.dB(A.bandPower(A.powerSpectrum(A.mid(on.L, on.R), B.FS), f * 0.985, f * 1.015) / A.bandPower(A.powerSpectrum(A.mid(off.L, off.R), B.FS), f * 0.985, f * 1.015));
+  const f8 = on8.avg.blower_rpm / 60, f11 = on11.avg.blower_rpm / 60;
+  const g1_8 = gainAt(on8, off8, f8), g6_8 = gainAt(on8, off8, 6 * f8), g12_8 = gainAt(on8, off8, 12 * f8), g6_11 = gainAt(on11, off11, 6 * f11);
+  t.diagnostic(`8000 rpm: 1x(${f8.toFixed(0)} Hz) +${g1_8.toFixed(1)} dB, 6x(${(6 * f8).toFixed(0)} Hz) +${g6_8.toFixed(1)} dB, 12x(${(12 * f8).toFixed(0)} Hz) +${g12_8.toFixed(1)} dB; 11000 rpm: 6x(${(6 * f11).toFixed(0)} Hz) +${g6_11.toFixed(1)} dB`);
+  // +15 / +12 / +15 / +20 dB over the same engine without the blower: estimates, no reference recording yet (#16);
+  // 6x and 12x are the press kit's 6 blades at the tip and 12 at the base
+  assert.ok(g1_8 > 15 && g6_8 > 12 && g12_8 > 15 && g6_11 > 20,`blade-pass peaks too weak: 1x +${g1_8.toFixed(1)}, 6x +${g6_8.toFixed(1)} / +${g6_11.toFixed(1)}, 12x +${g12_8.toFixed(1)} dB`);
+  // valveless lift-off chirp vs recirculating BOV at 11 000 rpm
+  const liftRun = tune => {
+    const b = B.open(H2, tune, { controls: { ...flat, mic: 'front', loadMode: 'hold', holdRpm: 11000, pedal: 1 } });
+    b.run(2.5); b.run(0.4); return b.run(0.35, { pedal: 0 });
+  };
+  const chirp = liftRun({}), recirc = liftRun({ induction: [{ ...H2.induction[0], bov: 'recirc' }] });
+  const pChirp = A.bandPower(A.powerSpectrum(A.mid(chirp.L, chirp.R), B.FS), 1400, 9000);
+  const pRecirc = A.bandPower(A.powerSpectrum(A.mid(recirc.L, recirc.R), B.FS), 1400, 9000);
+  const delta = A.dB(pChirp / pRecirc), pk = A.stats(chirp.L).peak;
+  t.diagnostic(`lift-off 1.4-9 kHz: valveless +${delta.toFixed(1)} dB over recirc, peak ${pk.toFixed(3)}`);
+  // +3 dB over recirc: estimate (the chirp is a by-ear report, not measured); peak 0.8: estimate, headroom under full scale
+  assert.ok(delta > 3 && pk < 0.8,`lift-off chirp +${delta.toFixed(1)} dB over recirc, peak ${pk.toFixed(3)}`);
 });

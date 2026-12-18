@@ -62,6 +62,7 @@ Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership,
 ```
 `estimated` means "not confirmed by the cited source", not "invented": the page marks it "unverified" ("non vérifié" in French).
 If `boost_kPa` is in `estimated`, the kernel derives the target boost from rated torque (`PHYSIQUE.md` §11).
+When the maker publishes no torque, `rated` carries `torque_unpublished: '<the reason>'` in place of `torque_Nm` and `torque_rpm`; the kernel then takes its reference from the rated power (`PHYSIQUE.md` §11.1).
 Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
 
 ### 3.3 Tuning (`tune`) — any absent or `null` field keeps the catalog value
@@ -74,8 +75,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   intake: 'stock',                       // 'stock' | 'open' | 'itb'
   induction: null,                       // null = catalog; [] = naturally aspirated; else list:
                                          // { type:'turbo', count:1..4, arrangement:'single'|'parallel'|'sequential', boost_kPa, size:0..1, stage_rpm?, bov:'recirc'|'atmo'|'none' }
-                                         // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa }
-  exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
+                                         // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa, driveRatio?, blades?, splitter?, bov? }  exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
              headers: null, crossover: null, layout: null, diameterScale: 1 },
   vehicle: { mass_kg: null, final: null, ratios: null, gearboxType: null, tire: null, cd: null, frontalArea_m2: null,
              grip: null, drive: null, limiter: true } }   // limiter false = speed limiter removed
@@ -91,6 +91,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   gearbox: { type: 'auto',               // 'manual' | 'auto' (torque converter) | 'dct'
              ratios: [3.665, 2.396, 1.610, 1.190, 1.000, 0.826, 0.643, 0.556], final: 3.538 },   // motorcycle: final = primary × sprockets
                                          // gearbox.quickshift: 'up' | 'updown', optional, manual boxes only (sport bikes): clutchless shifts, docs/PHYSIQUE.md §16
+                                         // rideByWire: true | false, optional (absent = false): the quickshifter dips the throttle on an upshift, §16
   tire: '255/35R19',                     // driven wheels
   grip: 'street',                        // 'street' | 'sport' | 'track' | 'slick'
   cd: 0.30, frontalArea_m2: 2.30,        // with wings, if any
@@ -127,7 +128,7 @@ Additional telemetry: `spl_dB` (physical level at the mic). Stage 2: `blower_rpm
 `cfg.vehicle` exists if and only if the kernel supports driving: the page uses it to enable Drive mode.
 `ES.features = { induction: bool, drive: bool }`: what this kernel actually simulates. While `induction` is false, the `induction` array is accepted and ignored, and the page states this clearly on the Forced induction group and on boosted engine spec sheets. No silent control without a label.
 `cfg.induction` carries the values resolved by the kernel (`size`, `boost_kPa`): the page displays those.
-Telemetry: `{ rpm, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `torque_Nm` and `power_kW`: averaged over 720°.
+Telemetry: `{ rpm, crank_deg, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `crank_deg`: crank angle in degrees, `0 <= crank_deg < 720`; 0 = cylinder 1 at firing top dead centre (cylinder i fires at `cfg.fire[i]`, `fire[0] = 0`). Like every field, it is the state after the last sample of the last block `process` rendered. `torque_Nm` and `power_kW`: averaged over 720°.
 
 Loading: `src/core/index.js` defines `var ES_PARTS = [esConst, …]` (load order) and `function esLoad() { const ES = {}; for (const f of ES_PARTS) f(ES); return ES; }`.
 In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.
@@ -137,6 +138,7 @@ In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.
 No sound, no dependency on the rest of the kernel: tested standalone with a fake engine (a torque curve).
 ```js
 vcfg = ES.buildVehicle(spec, tune)   // pure, plain JSON-able; spec.vehicle or the generic sedan; applies tune.vehicle; throws a clear Error
+rpm = ES.upshiftRpm(vcfg, pedal)     // pure: the automatic upshift speed decide() uses (PHYSIQUE.md §16)
 veh = ES.createVehicle(vcfg)
 veh.setControls(partial)             // { pedal, brake, shiftMode, gearReq, tcs, runReset, launch }
 out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s); T_net = indicated − friction torque (N·m)
@@ -147,7 +149,7 @@ out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s
 //                         pedalMin,          // 0..1, floor on the pedal (downshift blip)
 //                         ignCut,            // true: no ignition this cycle (shift cut, launch limiter)
 //                         retard_deg,        // ignition retard requested (automatic shift)
-//                         revHold }          // true: the rev governor is closing the throttle (telemetry `limiter`)
+//                         revHold }          // true: the rev governor cuts the pedal by more than 1 %, above or below its hold point (telemetry `limiter`, with the full cut)
 veh.telemetry(t)                     // writes the stage 1b fields of §4 into t
 veh.reconfigure(vcfg)                // keeps speed, gear (clamped), and timers
 ```
@@ -157,6 +159,7 @@ veh.reconfigure(vcfg)                // keeps speed, gear (clamped), and timers
 
 - AudioWorklet source: `ES_PARTS.map(String).join('\n')`, then `var ES_PARTS=[names]`, `esLoad`, then the bootstrap. Try `Blob`, then `data:`, then fall back to the main thread (scheduled buffers).
 - Messages to the worklet: `{ type: 'config', cfg }`, `{ type: 'controls', … }`. To the page: `{ type: 'telemetry', … }` at 30 Hz.
+- The host adds `audio_t` to each telemetry message: the `AudioContext` time (s) at which the telemetry's sample (the last one rendered) ends on the render timeline (worklet: block start `currentTime` + block length; main thread: end of the last scheduled chunk). `host.audioLead(audio_t)` gives the seconds until it is heard (`audio_t − ctx.currentTime + baseLatency + outputLatency`; 0 when unknown); the engine view draws `crank_deg − 6 · rpm · lead`.
 - `AudioContext` created on click only. No download button.
 - Placeholder core: `src/audio/stub-core.js` exposes the same `ES_PARTS` and `esLoad`, with the same API.
 

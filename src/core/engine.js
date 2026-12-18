@@ -198,7 +198,7 @@ function esEngine(ES) {
           // §11: two-stage sequential pair: collector splits into two short parallel stubs (primary + secondary turbine
           // orifices) then rejoins into the rear line; secondary orifice starts shut (cda = 0) and opens smoothly above stage_rpm
           cur = toEnd(cur, t);
-          var dSub = cur.dia * 0.7071067811865475;
+          var dSub = cur.dia * 0.7071067811865475;   // 1/sqrt(2): the two stubs together keep the collector's area
           var upP = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kCollector, key: keyOf(t + ':upP', { len: K.shortPipe, dia: dSub }) });
           var upS = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kCollector, key: keyOf(t + ':upS', { len: K.shortPipe, dia: dSub }) });
           B.junction([cur.end, B.A(upP), B.A(upS)]);
@@ -258,11 +258,18 @@ function esEngine(ES) {
     S.ind = null; S.tauB = 0;
     if (!cfg.boosted) return;
     var IK = ES.IK, ind = ES.createInduction({ units: cfg.induction }, seed, fs), u0 = cfg.induction[0];
-    S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.richMap = K.P0 / 1000 + IK.richKPa;
+    S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.tqEst = 0; S.tqK = IK.tqEff0; S.richMap = K.P0 / 1000 + IK.richKPa;
     S.isSeq = u0.type === 'turbo' && u0.arrangement === 'sequential';
     S.stageLo = S.isSeq ? u0.stageLo : 0; S.stageHi = S.isSeq ? u0.stageHi : 0;
     S.stageU = S.isSeq ? ES.smoothstep(S.stageLo, S.stageHi, rpm0) : 1;
     S.aStage = 1 - Math.exp(-1 / (IK.stageTau * fs));
+    if (cfg.tqCap > 0 && u0.boost_kPa > 0) {
+      var bmepCap = 4 * Math.PI * cfg.tqCap / cfg.vdTotal, bmepRef = cfg.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef;
+      // no IK.prFactor (the target has it): the feed-forward aims under the cap and the trim lifts it; with the factor
+      // full-throttle pulls overshot more (seed 1: Hellcat 944 -> 973 N.m, WRX 370 -> 390; docs/PHYSIQUE.md §11.1)
+      var ff = (K.P0 * (bmepCap / bmepRef) - K.P0) / (u0.boost_kPa * 1000);
+      S.tqFF0 = ff < IK.tqFFMin ? IK.tqFFMin : ff > 1 ? 1 : ff;
+    } else S.tqFF0 = 1;
     S.pinF = K.P0; S.mPrev = 0; S.bovU = 0; S.bpU = 1; S.tOutF = K.T0; S.Tchg = K.T0;
     S.aPin = ES.onePoleA(IK.pinHz, fs); S.aBov = 1 / (IK.bovTau * fs); S.aBp = 1 / (IK.bpTau * fs); S.aTout = 1 / (IK.tOutTau * fs);
     if (!warm || ind.turbos === 0) return;
@@ -272,6 +279,7 @@ function esEngine(ES) {
     var mAir = (K.P0 * PR) / (K.R * Tic) * cfg.vdTotal * rpm0 / 120 * IK.fillNom / nAct, Tgas = K.T0 + (S.Tport - K.T0) * K.kCollector;
     for (var k = 0; k < ind.turbos; k++) {
       var cda;
+      // 0.05: estimate, below it a secondary starts shut (flap closed)
       if (S.isSeq && ind.isSecondary(k)) cda = S.stageU > 0.05 ? ind.warm(k, PR, mAir, Tgas) * S.stageU : 0;
       else cda = ind.warm(k, PR, mAir, Tgas);
       if (S.turbOrf[k] >= 0) S.N.oCda[S.turbOrf[k]] = cda;
@@ -315,7 +323,7 @@ function esEngine(ES) {
     S.cm = f64(); S.cT = f64(); S.cmb = f64(); S.cV = f64(); S.cP = f64(); S.cPhi = f64(); S.cH = f64();
     S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
     S.cQ1 = f64(); S.cA1 = f64(); S.cD1 = f64(); S.cX1 = f64(); S.cQ2 = f64(); S.cA2 = f64(); S.cD2 = f64(); S.cX2 = f64();
-    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
+    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cIvc = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
     S.theta = 0; S.omega = rpm0 * Math.PI / 30;
     for (i = 0; i < n; i++) {
       var ph = -cfg.fire[i]; ph -= 720 * Math.floor(ph / 720);
@@ -332,6 +340,9 @@ function esEngine(ES) {
     S.jetHp = new Float64Array(N.nop); S.jetLp = new Float64Array(N.nop); S.jetLp2 = new Float64Array(N.nop); S.jetX = new Float64Array(N.nop);
     // controller and crank state (carried by reconfigure)
     S.rpmF = rpm0; S.mapF = (S.plenum >= 0 ? initP : K.P0) / 1000; S.pedalS = 0;
+    var wIvc0 = cfg.vvt ? Math.max(0, Math.min(1, (S.mapF - 45) / 40)) : 1;
+    var ivc0 = cfg.cam.ivc + (cfg.vvt ? cfg.cam.vvtI * (1 - wIvc0) : 0);
+    for (i = 0; i < n; i++) S.cIvc[i] = S.cPhi[i] >= ivc0 ? 1 : 0;
     // idle throttle guess: choked flow that feeds the displacement at 28 kPa, VE 0.75
     var thrA = 0, ti; for (ti = 0; ti < S.thrFull.length; ti++) thrA += S.thrFull[ti];
     var uIdle = (28000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
