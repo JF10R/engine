@@ -81,7 +81,8 @@ function esMix(ES) {
     // level law (§13 v2): gain from the mid-channel envelope, target once per chunk, smoothed per sample
     var envMin = M.refLevel * 0.0031622776601683794, env = Math.sqrt(M.env2);
     var envC = env > envMin ? env : envMin, gT = M.refGain * Math.pow(M.refLevel / envC, M.dyn);
-    if (gT > 0.25 / envC) gT = 0.25 / envC;   // §13 ceiling: at most -12 dBFS rms, louder sources are held there
+    var ceil = 0.25 / (1 + 0.7 * fWet);
+    if (gT > ceil / envC) gT = ceil / envC;   // §13 ceiling: at most -12 dBFS rms (wet-compensated in reverberant rooms)
     gT *= M.volume;
     var gain = M.gain, aG = M.aGain, aAtt = M.aAtt, aRel = M.aRel, e2 = M.env2, hpA = M.hpA;
     // swap (§13 reconfigure): envelope frozen while fading out; during the muted settle (mode 3) it tracks the new

@@ -239,7 +239,7 @@ function esEngine(ES) {
     if (!cfg.boosted) return;
     var IK = ES.IK, ind = ES.createInduction({ units: cfg.induction }, seed, fs), u0 = cfg.induction[0];
     S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.richMap = K.P0 / 1000 + IK.richKPa;
-    S.pinF = K.P0; S.mPrev = 0; S.bovU = 0; S.bpU = 1; S.tOutF = K.T0; S.Tchg = K.T0;
+    S.pinF = K.P0; S.mPrev = 0; S.bovU = 0; S.bpU = 1; S.tOutF = K.T0; S.Tchg = K.T0; S.pz = new Float64Array(4);
     S.aPin = ES.onePoleA(IK.pinHz, fs); S.aBov = 1 / (IK.bovTau * fs); S.aBp = 1 / (IK.bpTau * fs); S.aTout = 1 / (IK.tOutTau * fs);
     if (!warm || ind.turbos === 0) return;
     // turbos at 1.1 x the equilibrium speed of the target at this engine speed, wastegate balanced there (§11)
@@ -264,11 +264,15 @@ function esEngine(ES) {
     buildExhaust(B, cfg, S);
     var N = ES.netBuild(B, seed);
     S.N = N;
-    // runners start at the plenum pressure (waves are relative to P0)
+    // Only compute gauge static pressure jP at junctions read by sim.js (plenum MAP + exhaust collectors)
+    N.jNeedP.fill(0);
+    for (i = 0; i < S.plenJ.length; i++) N.jNeedP[S.plenJ[i]] = 1;
+    for (i = 0; i < S.jColl.length; i++) N.jNeedP[S.jColl[i]] = 1;
+    // runners start at the plenum pressure (Riemann wave w0 for static pressure initP at rest)
     var startPipes = []; for (i = 0; i < n; i++) startPipes.push(S.runEnd[i] >> 1);
     for (i = 0; i < S.plenLines.length; i++) startPipes.push(S.plenLines[i]);
     for (i = 0; i < startPipes.length; i++) {
-      var rp = startPipes[i], w0 = (initP - K.P0) / 2;
+      var rp = startPipes[i], w0 = ES.waveForP(N, rp, initP);
       for (var ln = 2 * rp; ln <= 2 * rp + 1; ln++) {
         for (var bi = 0; bi < N.lSize[ln]; bi++) N.buf[N.lOff[ln] + bi] = w0;
         N.lLp[ln] = w0; N.lDc[ln] = w0; N.pin[ln] = w0; N.pout[ln] = w0;
