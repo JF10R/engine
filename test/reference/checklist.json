@@ -1,0 +1,97 @@
+{
+  "issue": 16,
+  "wipBannerRemoved": false,
+  "setup": {
+    "loadMode": "drive",
+    "shiftMode": "auto",
+    "variant": "stock",
+    "mic": "rear",
+    "room": "open"
+  },
+  "steps": [
+    "idle_10s",
+    "pull_1st_to_3rd",
+    "liftoff_overrun",
+    "braking_downshifts",
+    "mic_cabin_vs_rear",
+    "exhaust_stock_vs_straight",
+    "real_recording_character"
+  ],
+  "cars": [
+    {
+      "carId": "toyota-camry-a25a",
+      "name": "Toyota Camry 2.5 L",
+      "category": "inline-4",
+      "recordings": { "idle": null, "pull": null, "liftoff": null },
+      "listening": {
+        "idle_10s": "pending",
+        "pull_1st_to_3rd": "pending",
+        "liftoff_overrun": "pending",
+        "braking_downshifts": "pending",
+        "mic_cabin_vs_rear": "pending",
+        "exhaust_stock_vs_straight": "pending",
+        "real_recording_character": "pending"
+      }
+    },
+    {
+      "carId": "mercedes-c63-amg-edition-507",
+      "name": "Mercedes C 63 AMG Edition 507",
+      "category": "cross-plane V8",
+      "recordings": { "idle": null, "pull": null, "liftoff": null },
+      "listening": {
+        "idle_10s": "pending",
+        "pull_1st_to_3rd": "pending",
+        "liftoff_overrun": "pending",
+        "braking_downshifts": "pending",
+        "mic_cabin_vs_rear": "pending",
+        "exhaust_stock_vs_straight": "pending",
+        "real_recording_character": "pending"
+      }
+    },
+    {
+      "carId": "ferrari-458-italia-f136fb",
+      "name": "Ferrari 458 Italia",
+      "category": "flat-plane V8",
+      "recordings": { "idle": null, "pull": null, "liftoff": null },
+      "listening": {
+        "idle_10s": "pending",
+        "pull_1st_to_3rd": "pending",
+        "liftoff_overrun": "pending",
+        "braking_downshifts": "pending",
+        "mic_cabin_vs_rear": "pending",
+        "exhaust_stock_vs_straight": "pending",
+        "real_recording_character": "pending"
+      }
+    },
+    {
+      "carId": "kia-stinger-33t",
+      "name": "Kia Stinger GT 3.3T",
+      "category": "twin-turbo V6",
+      "recordings": { "idle": null, "pull": null, "liftoff": null },
+      "listening": {
+        "idle_10s": "pending",
+        "pull_1st_to_3rd": "pending",
+        "liftoff_overrun": "pending",
+        "braking_downshifts": "pending",
+        "mic_cabin_vs_rear": "pending",
+        "exhaust_stock_vs_straight": "pending",
+        "real_recording_character": "pending"
+      }
+    },
+    {
+      "carId": "yamaha-yzf-r1-crossplane",
+      "name": "Yamaha YZF-R1",
+      "category": "litre bike",
+      "recordings": { "idle": null, "pull": null, "liftoff": null },
+      "listening": {
+        "idle_10s": "pending",
+        "pull_1st_to_3rd": "pending",
+        "liftoff_overrun": "pending",
+        "braking_downshifts": "pending",
+        "mic_cabin_vs_rear": "pending",
+        "exhaust_stock_vs_straight": "pending",
+        "real_recording_character": "pending"
+      }
+    }
+  ]
+}
