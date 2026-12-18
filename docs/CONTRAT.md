@@ -62,6 +62,7 @@ Equations: `docs/PHYSIQUE.md`. This file defines the interfaces, file ownership,
 ```
 `estimated` means "not confirmed by the cited source", not "invented": the page marks it "unverified" ("non vérifié" in French).
 If `boost_kPa` is in `estimated`, the kernel derives the target boost from rated torque (`PHYSIQUE.md` §11).
+When the maker publishes no torque, `rated` carries `torque_unpublished: '<the reason>'` in place of `torque_Nm` and `torque_rpm`; the kernel then takes its reference from the rated power (`PHYSIQUE.md` §11.1).
 Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
 
 ### 3.3 Tuning (`tune`) — any absent or `null` field keeps the catalog value

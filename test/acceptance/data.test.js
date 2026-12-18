@@ -72,10 +72,19 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
       else assert.ok(['roots', 'twinscrew', 'centrifugal'].includes(x.kind), `${at} supercharger kind`);
     }
     assert.ok(['single', 'dual'].includes(e.exhaust.layout) && ['log', 'equal', 'unequal', 'tri-y'].includes(e.exhaust.headers) && ['none', 'h', 'x'].includes(e.exhaust.crossover), `${at} exhaust enums`);
-    for (const k of ['power_kW', 'power_rpm', 'torque_Nm', 'torque_rpm']) assert.ok(e.rated[k] > 0, `${at} rated.${k}`);
-    assert.ok(e.rated.power_rpm <= e.redline + 300 && e.idle < e.rated.torque_rpm, `${at} rated rpm vs idle and redline`);
-    const bmep = 4 * Math.PI * e.rated.torque_Nm / (e.displacement_cc * 1e-6) / 1e5;
-    assert.ok(bmep > 7 && bmep < 32, `${at} rated torque gives a mean effective pressure of ${bmep.toFixed(1)} bar`);
+    // torque may be missing only from an entry that declares it unpublished, with its reason (the kernel then uses ES.torqueRef)
+    const unpub = 'torque_unpublished' in e.rated;
+    if (unpub) {
+      assert.ok(typeof e.rated.torque_unpublished === 'string' && e.rated.torque_unpublished.length > 10, `${at} rated.torque_unpublished needs its reason`);
+      assert.ok(e.rated.torque_Nm === undefined && e.rated.torque_rpm === undefined, `${at} torque declared unpublished but given`);
+      for (const k of ['power_kW', 'power_rpm']) assert.ok(e.rated[k] > 0, `${at} rated.${k}`);
+      assert.ok(e.rated.power_rpm <= e.redline + 300, `${at} rated rpm vs redline`);
+    } else {
+      for (const k of ['power_kW', 'power_rpm', 'torque_Nm', 'torque_rpm']) assert.ok(e.rated[k] > 0, `${at} rated.${k}`);
+      assert.ok(e.rated.power_rpm <= e.redline + 300 && e.idle < e.rated.torque_rpm, `${at} rated rpm vs idle and redline`);
+      const bmep = 4 * Math.PI * e.rated.torque_Nm / (e.displacement_cc * 1e-6) / 1e5;
+      assert.ok(bmep > 7 && bmep < 32, `${at} rated torque gives a mean effective pressure of ${bmep.toFixed(1)} bar`);
+    }
     assert.ok(Array.isArray(e.sources) && e.sources.length > 0 && e.sources.every(u => /^https?:\/\//.test(u)), `${at} sources`);
     assert.ok(Array.isArray(e.estimated), `${at} estimated is a list`);
   }
