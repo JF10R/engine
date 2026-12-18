@@ -36,7 +36,15 @@ function esSim(ES) {
       ca50 = 60 + 40 * rnd(); lam = 0.8;
     } else {
       lam = C.pedalE > 0.8 || (S.ind !== null && S.mapF > S.richMap) ? K.lambdaRich : 1;   // §8: rich above 20 kPa of boost
-      ca50 = (S.pedalS < 0.02 ? K.ca50Idle : K.ca50Base) - cfg.ignition.advance + K.ca50PerKPa * Math.max(0, S.mapF - 110) + C.retard;
+      // idle spark torque reserve: advance CA50 immediately toward ca50Base on driveline load or >6% speed sag
+      var idleAdv = 0;
+      if (S.pedalS < 0.02 && (S.tLoad > 0 || S.rpmF < cfg.idle * 0.94)) {
+        var sag = Math.max(0, (cfg.idle - S.rpmF) / Math.max(cfg.idle * 0.12, 60));
+        var ld = S.tLoad > 0 ? S.tLoad / Math.max(cfg.tRated * 0.12, 20) : 0;
+        var d = sag + ld;
+        idleAdv = (K.ca50Idle - K.ca50Base) * (d > 1 ? 1 : d);
+      }
+      ca50 = (S.pedalS < 0.02 ? K.ca50Idle - idleAdv : K.ca50Base) - cfg.ignition.advance + K.ca50PerKPa * Math.max(0, S.mapF - 110) + C.retard;
     }
     S.lambda = lam;
     var dth = K.burnBase * (1 + K.burnXr * xr) * (0.8 + 0.2 * rpm / 3000) * (1 + K.burnLoad * (1 - Math.min(load, 1)));
@@ -56,14 +64,14 @@ function esSim(ES) {
     var tab = S.tab, TV = tab.V, TdV = tab.dV, TX = tab.X, TI = tab.cdaI, TE = tab.cdaE, Vc = tab.Vc, Ap = tab.Ap;
     var pin = N.pin, pout = N.pout, Zend = N.Zend, orificeB = ES.orificeB, ob = N.ob;
     var cm = S.cm, cT = S.cT, cmb = S.cmb, cV = S.cV, cP = S.cP, cPhi = S.cPhi, cH = S.cH, bagM = S.bagM, bagB = S.bagB;
-    var tpN = S.tpN, tpD = S.tpD, nzE = S.nzE, nzI = S.nzI, nzE2 = S.nzE2, nzI2 = S.nzI2, nzE3 = S.nzE3, nzI3 = S.nzI3, aH = S.coef[8], fire = S.fire, priEnd = S.priEnd, runEnd = S.runEnd;
+    var tpN = S.tpN, tpD = S.tpD, tpB = S.tpB, nzE = S.nzE, nzI = S.nzI, nzE2 = S.nzE2, nzI2 = S.nzI2, nzE3 = S.nzE3, nzI3 = S.nzI3, aH = S.coef[8], fire = S.fire, priEnd = S.priEnd, runEnd = S.runEnd;
     var cOn = S.cOn, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
     var ivc = cfg.cam.ivc, evc = cfg.cam.evc, bore = cfg.bore, vdTot = cfg.vdTotal, diesel = cfg.fuel === 'diesel';
     var thr = S.thr, thrFull = S.thrFull, oCda = N.oCda, nthr = thr.length;
     var co = S.coef, aE = co[0], nzNorm = co[1];   // per-chunk constants precomputed by engineBuild
     var a20 = 1 / (K.tCylPortTau * fs), aRpm = co[2], aMap = co[3], aPed = co[4];
     var wBase = 2.28 * 2 * cfg.stroke / 60, hK = K.wallCw * 3.26 * Math.pow(bore, -0.2), aWall0 = Math.PI * bore * bore / 2;
-    var Jeng = cfg.inertia, fsInv = 1 / fs;
+    var Jeng = cfg.inertia, jR = cfg.idleJr || 1, fsInv = 1 / fs;
     var oeS = N.oeS, oeFlow = N.oeFlow, oeR = N.oeR, oeIn = S.oeIn, oeTip = S.oeTip, nTip = oeTip.length, nIn = oeIn.length, nop = N.nop;
     var stTip = S.stTip, stIn = S.stIn, stMech = S.stMech, stSheet = S.stSheet, stClick = S.stClick;
     var jetHp = S.jetHp, jetLp = S.jetLp, jetLp2 = S.jetLp2, jetX = S.jetX, aJl = co[5], aJh = co[6], jetNorm = co[7], pT = N.pT, oeEnd = N.oeEnd;
@@ -83,29 +91,34 @@ function esSim(ES) {
       var pedT = C.pedal;
       if (veh) { pedT *= vo.pedalScale; if (pedT < vo.pedalMin) pedT = vo.pedalMin; C.retard = vo.retard_deg; } else C.retard = 0;
       C.pedalE = pedT;
-      S.pedalS += aPed * (pedT - S.pedalS);
+      // light-crank 2-cyl tip-in: progressive throttle opening below 1.6x idle avoids compression-stroke stall
+      var aP = (jR < 0.7 && n <= 2 && pedT > S.pedalS && rpm < 1.6 * idle) ? 0.05 * aPed : aPed;
+      S.pedalS += aP * (pedT - S.pedalS);
       var ped = S.pedalS, rpmF = S.rpmF;
       if (C.engineOn && !S.engineOnPrev) { S.starterT = K.starterTime; S.stalled = false; }
       S.engineOnPrev = C.engineOn;
       var starter = S.starterT > 0 && rpm < K.starterOff;
       if (S.starterT > 0) S.starterT -= dt;
-      if (!starter && rpm < K.stallRpm && S.running) S.stalled = true;
+      if (!starter && rpmF < K.stallRpm && S.running) S.stalled = true;
       S.running = C.engineOn && !S.stalled;
       if (rpm > redline) S.limiter = true; else if (rpm < redline - K.limiterHyst) S.limiter = false;
-      // decel cut re-arms only after the pedal is pressed again, so a resume overshoot cannot cut twice
+      // decel cut re-arms only after the pedal is pressed again, so a resume overshoot cannot cut twice;
+      // light-crank engines resume fuel earlier so rapid deceleration cannot stall before the next combustion stroke
+      var decelRes = jR < 0.7 ? K.decelResume / Math.sqrt(jR) : K.decelResume;
       if (ped >= 0.02) S.cutArmed = true;
-      if (ped < 0.02 && S.cutArmed && rpm > idle + K.decelCutAbove) S.decelCut = true;
-      else if (ped >= 0.02 || rpm < idle + K.decelResume) { if (S.decelCut) S.cutArmed = false; S.decelCut = false; }
+      if (ped < 0.02 && S.cutArmed && rpm > idle + Math.max(K.decelCutAbove, decelRes + 300)) S.decelCut = true;
+      else if (ped >= 0.02 || rpm < idle + decelRes) { if (S.decelCut) S.cutArmed = false; S.decelCut = false; }
       S.pops = cfg.ignition.pops && !diesel && ped < 0.02 && rpm > idle + K.popsAbove && S.running;
       var cutNow = !S.running || C.motored || S.limiter || (veh !== null && vo.ignCut);
       S.fuelOn = !cutNow && !(S.decelCut && !S.pops);
       S.tRun = S.running ? S.tRun + dt : 0;
       // driveline load for the idle feed-forward, referred to the idle speed (converter torque goes as rpm^2)
       var kIdle = rpmF > 1 ? idle * idle / (rpmF * rpmF) : 3; kIdle = kIdle < 0.5 ? 0.5 : kIdle > 3 ? 3 : kIdle;
-      S.tLoad += aRpm * ((veh !== null && vo.T_clutch > 0 ? vo.T_clutch * kIdle : 0) - S.tLoad);
-      // after-start phase: the idle air stays at its start value for idleHoldoff s (ECU after-start air)
-      if (ped < 0.02 && S.running && !S.decelCut && !S.pops && (S.tRun > K.idleHoldoff || diesel)) {
-        var eN = idle - rpmF, eP = eN > 0 ? eN * K.idleKpUp : eN;   // below the setpoint the P action alone climbs back
+      var tNow = veh !== null && vo.T_clutch > 0 ? vo.T_clutch * kIdle : 0;
+      S.tLoad += (tNow > S.tLoad ? Math.min(1, 5 * aRpm) : aRpm) * (tNow - S.tLoad);
+      // after-start phase: the idle air stays at its start value for idleHoldoff s unless speed sags >10% below idle
+      if (ped < 0.02 && S.running && !S.decelCut && !S.pops && (S.tRun > K.idleHoldoff || rpmF < idle * 0.9 || diesel)) {
+        var eN = idle - rpmF, upMul = (S.tLoad > 0 || eN > 0.04 * idle) ? K.idleKpUp : 1, eP = eN > 0 ? eN * upMul : eN;
         if (diesel) {
           // governor: PI from speed error to fuel fraction, plus the driveline load as fuel (feed-forward, ffFuel per N.m)
           S.govI += K.dieselGovKi * eN / idle * dt; S.govI = S.govI < 0 ? 0 : S.govI > 0.4 ? 0.4 : S.govI;
@@ -113,19 +126,24 @@ function esSim(ES) {
         } else {
           // idle air (§8 PI on CdA_idle), cascaded: speed error -> target MAP (PI), MAP error -> throttle (PI, log scale)
           // anti-windup: above idle+200 the integrators may not wind down (decel and pops resume), unless the engine
-          // has sat in idle+200..600 for over 1.5 s (a settled overspeed): then 5x slower
-          S.bandT = rpmF > idle + 200 && rpmF < idle + 600 ? S.bandT + dt : 0;
-          var hold = rpmF <= idle + 200 ? 1 : S.bandT > K.idleBandT ? K.idleSoftWind : 0, dI = K.idleMapKi * eN * dt;
+          // has sat above idle+200 (settled overspeed): unwind sooner on startup or ITB
+          S.bandT = rpmF > idle + 200 ? S.bandT + dt : 0;
+          var bandLim = plen < 0 ? 0.3 : (S.tLoad === 0 && S.tRun < 4) ? 0.5 : K.idleBandT;
+          var hold = rpmF <= idle + 200 ? 1 : S.bandT > bandLim ? K.idleSoftWind : 0;
+          var dI = (S.tLoad === 0 && eN < -0.05 * idle ? 2.0 : eN > 0.05 * idle ? 1.5 : 1.0) * K.idleMapKi * eN * dt;
           S.mapI += dI < 0 ? hold * dI : dI; S.mapI = S.mapI < 12 ? 12 : S.mapI > 80 ? 80 : S.mapI;
-          var mFF = ffMap * S.tLoad, mapT = S.mapI + K.idleMapKp * eP + mFF; mapT = mapT < 12 ? 12 : mapT > 90 ? 90 : mapT;
-          // no plenum (ITB): runner-average pressure is not a usable MAP, so the speed error drives the throttle directly
-          var eM = plen >= 0 ? (mapT - S.mapF) / mapT : K.idleItbGain * eP / idle;
+          var mFF = ffMap * S.tLoad, mapT = S.mapI + K.idleMapKp * eP + mFF;
+          var mLo = rpmF < idle + 250 && S.mapFloor > 12 ? S.mapFloor : 12;
+          mapT = mapT < mLo ? mLo : mapT > 90 ? 90 : mapT;
+          // no plenum (ITB): runner-average pressure is not a usable MAP, so the speed error drives the throttle directly (scaled by inertia ratio below idle)
+          var jItb = eN < 0 ? 1 : jR;
+          var eM = plen >= 0 ? (mapT - S.mapF) / mapT : K.idleItbGain * jItb * eP / idle;
           var dU = K.idleUKi * eM * dt; S.lnU += dU < 0 ? hold * dU : dU;
           var lmin = Math.log(S.uMin), lmax = Math.log(S.uMax);
           S.lnU = S.lnU < lmin ? lmin : S.lnU > lmax ? lmax : S.lnU;
           var pf = 1 + (plen < 0 ? 0.5 * K.idleUKp : eM > 0 ? K.idleUKp * K.idleKpUp : K.idleUKp) * eM;
           if (plen < 0) pf += mFF / S.mapI;   // ITB: the load feed-forward scales the throttle by the MAP rise it needs
-          else if (eM > K.idleFillE) pf += K.idleFillK * (eM - K.idleFillE);   // manifold fill: a large MAP deficit opens the throttle wide
+          else if (S.tLoad > 0 && eM > K.idleFillE) pf += K.idleFillK * (eM - K.idleFillE);   // manifold fill: opens wide under driveline load
           var u0 = Math.exp(S.lnU) * (pf < 0.5 ? 0.5 : pf);   // floor keeps an overspeed from shutting the air off
           S.idleU = u0 < S.uMin ? S.uMin : u0 > S.uMax ? S.uMax : u0;
         }
@@ -180,6 +198,7 @@ function esSim(ES) {
         // exhaust valve: cylinder (1) -> primary end (2)
         var e = priEnd[i], pe = pin[e], me = 0;
         var tcp = tpD[i] > 1e-9 ? tpN[i] / tpD[i] : S.Tport;
+        var fbp = (jR < 0.7 || S.mapFloor > 30) && rpm < idle * 1.8 && tpD[i] > 1e-9 ? tpB[i] / tpD[i] : 1;
         if (cdaE > 1e-9) {
           var z1 = nzE[i]; z1 += aE * ((rnd() - 0.5) * 2 - z1); nzE[i] = z1;
           var z2 = nzE2[i]; z2 += aE * (z1 - z2); nzE2[i] = z2;
@@ -207,9 +226,9 @@ function esSim(ES) {
           E -= me * R * T * dt; dm -= me * dt; dmb -= me * dt * fb;
           S.gN += me * T * dt; S.gD += me * dt;
         } else if (me < 0) {
-          E -= me * (cp * tcp - cv * T) * dt; dm -= me * dt; dmb -= me * dt;
+          E -= me * (cp * tcp - cv * T) * dt; dm -= me * dt; dmb -= me * fbp * dt;
         }
-        tpN[i] += a20 * ((me > 0 ? me * T : 0) - tpN[i]); tpD[i] += a20 * ((me > 0 ? me : 0) - tpD[i]);
+        tpN[i] += a20 * ((me > 0 ? me * T : 0) - tpN[i]); tpD[i] += a20 * ((me > 0 ? me : 0) - tpD[i]); tpB[i] += a20 * ((me > 0 ? me * fb : 0) - tpB[i]);
         if (mi > 0) {
           var mm = mi * dt, bm = bagM[i];
           if (bm > 0) { var take = mm < bm ? mm : bm, bb = bagB[i] * take / bm; bagB[i] -= bb; bagM[i] = bm - take; dmb += bb; }
@@ -427,7 +446,7 @@ function esSim(ES) {
       Bn.ind.copyFrom(A.ind);
     }
     if (A.n === Bn.n) {
-      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cVe', 'cXr'];
+      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'tpB', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cVe', 'cXr'];
       for (i = 0; i < arr.length; i++) { var a = A[arr[i]], b = Bn[arr[i]]; for (j = 0; j < a.length; j++) b[j] = a[j]; }
       for (j = 0; j < Bn.n; j++) {
         var ph = Bn.cPhi[j], x4 = ph * 4, k0 = x4 | 0, fr = x4 - k0, TV = Bn.tab.V;
