@@ -459,6 +459,20 @@ var VEHICLE_CATALOG = {
   tire: '345/30R20', grip: 'track', downforce_m2: 1.61, aeroFront: 0.40, cd: 0.37, frontalArea_m2: 1.873,
   limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 447 },
   sources: ['https://www.koenigsegg.com/technical-specifications-agera-rs', 'https://en.wikipedia.org/wiki/Koenigsegg_Agera'],
-  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] }
+  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] },
+'ferrari-f2004-tipo-053': {
+  mass_kg: 530, drive: 'rwd', weightFront: 0.45, wheelbase_m: 3.050, cgHeight_m: 0.27,
+  gearbox: { type: 'dct', ratios: [3.600, 2.979, 2.465, 2.039, 1.687, 1.396, 1.155], final: 5.60 },
+  tire: '380/43R13', grip: 'slick', downforce_m2: 4.2, aeroFront: 0.43, cd: 0.75, frontalArea_m2: 1.40,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.6, topSpeed_kmh: 360 },
+  sources: ['https://www.f1technical.net/f1db/cars/873/ferrari-f2004', 'https://en.wikipedia.org/wiki/Ferrari_F2004', 'https://argent.fia.com/web/fia-public.nsf/115F0A1E47E0A282C12573FB0042CB0D/$FILE/1-2008%20F1%20TECHNICAL%20REGULATIONS%2022-02-2008.pdf'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'tire', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'grip', 'downforce_m2', 'aeroFront'] },
+'ferrari-f2008-tipo-056': {
+  mass_kg: 530, drive: 'rwd', weightFront: 0.45, wheelbase_m: 3.100, cgHeight_m: 0.27,
+  gearbox: { type: 'dct', ratios: [3.600, 2.979, 2.465, 2.039, 1.687, 1.396, 1.155], final: 5.60 },
+  tire: '380/43R13', grip: 'slick', downforce_m2: 4.0, aeroFront: 0.42, cd: 0.75, frontalArea_m2: 1.40,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.6, topSpeed_kmh: 345 },
+  sources: ['https://en.wikipedia.org/wiki/Ferrari_F2008', 'https://www.f1technical.net/f1db/cars/931/ferrari-f2008', 'https://argent.fia.com/web/fia-public.nsf/115F0A1E47E0A282C12573FB0042CB0D/$FILE/1-2008%20F1%20TECHNICAL%20REGULATIONS%2022-02-2008.pdf'],
+  estimated: ['weightFront', 'wheelbase_m', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'tire', 'cd', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh', 'grip', 'downforce_m2', 'aeroFront'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;
