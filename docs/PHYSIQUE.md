@@ -86,6 +86,25 @@ Combustion, decided at intake valve closing for the upcoming cycle:
 
 Cylinder indicated torque: `(P − P0)·dV/dθ` per radian.
 
+## 6b. Wankel rotary (`layout: 'R'`, `r2` / `r3` / `r4`)
+
+Dedicated rotary path inside the same 1D wave-guide network (`src/core/geometry.js`, `config.js`, `engine.js`, `sim.js`); piston engines bypass it completely and stay bit-identical.
+
+- **Kinematics and cycle**: Each rotor turns at `1/3` eccentric-shaft speed inside a 2-lobe epitrochoid housing of generating radius `R`, eccentricity `e`, and housing width `b`. One working chamber completes a full 4-phase cycle every `1080°` of eccentric-shaft rotation (`4320` lookup entries at `0.25°` step). Three chambers ride on each rotor at `360°` spacing (`nChambers = 3·N_rotors`), so each rotor fires once per `360°` shaft revolution (`f_fire = N_rotors·N/60`, twice a 4-stroke piston cylinder of the same count).
+- **Epitrochoid volume law**: Swept volume per chamber `Vd = 3·√3·e·R·b`, clearance `Vc = Vd/(ε − 1)`:
+  ```
+  V(θ) = Vc + (Vd/2)·(1 − cos(2θ/3))
+  dV/dθ = (Vd/3)·sin(2θ/3)     [m³/rad of eccentric shaft]
+  ```
+  `θ = 0°` firing TDC, `270°` power BDC, `540°` scavenging TDC, `810°` intake BDC. Nominal displacement is `N_rotors·Vd`; air consumed per `720°` shaft turn is `2·N_rotors·Vd` (used for plenum, throttle, friction, and induction sizing).
+- **Port area laws** (no poppet valves): trapezoidal raised-cosine `CdA(θ)` on `0..1080°` (`Cd_in = 0.78`, `Cd_ex = 0.80` ⚙) with three real porting geometries:
+  - `peripheral` (e.g. R26B 787B): intake `515°–845°`, exhaust `215°–565°` (`50°` overlap).
+  - `side-peripheral` (e.g. 13B-REW): intake `542°–842°`, exhaust `215°–552°` (`10°` ramp-to-ramp overlap).
+  - `side` (e.g. 13B-MSP Renesis): intake `545°–845°`, exhaust `222°–535°` (zero overlap, separated side ports).
+  All 3 chambers of rotor `r` couple to the single housing intake runner end `runEnd[r]` and exhaust primary end `priEnd[r]`, summing mass flows at the port interface.
+- **Apex-seal inter-chamber gas leakage**: Three apex seals per rotor connect adjacent chambers `(k, (k+1)%3)` via compressible orifice flow (`orificeB`, `CdA_leak = 0.65·b·h_gap`, `h_gap = 18 µm` ⚙), strictly conserving total mass `m` and burned mass `mb` between neighbors.
+- **Heat transfer, combustion, friction**: Effective surface area `0.55·A_chamber + 2·b·x_eff` with rotary Woschni factor `0.65` ⚙; elongated combustion chamber uses `Δθ × 1.25` and `CA50 = 10°` ⚙; mean rubbing speed `Sp = 6·e·N/30` (m/s) in the §7 friction law.
+
 ## 7. Crankshaft and load
 
 `J·dω/dt = Σ indicated torque − friction torque − load torque + starter`.

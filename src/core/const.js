@@ -19,6 +19,8 @@ function esConst(ES) {
     eta: 0.93, wiebeA: 5, burnBase: 42, burnXr: 2.2, burnLoad: 0.3, burnMin: 30, burnMax: 110,
     cycVar: 0.08, ca50Spread: 5, burnSpread: 0.12, etaSpread: 0.03,
     dieselPreDur: 6, dieselDiffDur: 45, dieselSoc: -4,
+    // §6b rotary (Wankel): port discharge coeffs, apex-seal leakage clearance (m) & Cd, shaft-deg burn scale, CA50, chamber wall factor
+    rotaryCdIn: 0.78, rotaryCdEx: 0.80, rotaryLeakH: 1.8e-5, rotaryLeakCd: 0.65, rotaryBurnScale: 1.25, rotaryCa50: 10, rotaryWallK: 0.65,
     // §7 crank and load
     fmepA: 1.0, fmepB: 0.0244, fmepC: 0.00243, jBase: 0.06, jPerL: 0.04,
     gearJ: [0, 0, 2.5, 5, 9], starterT: 90, starterFade: 400, starterOff: 500, starterTime: 3, stallRpm: 150,

@@ -36,11 +36,14 @@ function esSim(ES) {
       ca50 = 60 + 40 * rnd(); lam = 0.8;
     } else {
       lam = C.pedalE > 0.8 || (S.ind !== null && S.mapF > S.richMap) ? K.lambdaRich : 1;   // §8: rich above 20 kPa of boost
-      ca50 = (S.pedalS < 0.02 ? K.ca50Idle : K.ca50Base) - cfg.ignition.advance + K.ca50PerKPa * Math.max(0, S.mapF - 110) + C.retard;
+      var caBase = cfg.isRotary ? K.rotaryCa50 : K.ca50Base;
+      ca50 = (S.pedalS < 0.02 ? K.ca50Idle : caBase) - cfg.ignition.advance + K.ca50PerKPa * Math.max(0, S.mapF - 110) + C.retard;
     }
     S.lambda = lam;
     var dth = K.burnBase * (1 + K.burnXr * xr) * (0.8 + 0.2 * rpm / 3000) * (1 + K.burnLoad * (1 - Math.min(load, 1)));
-    dth = dth < K.burnMin ? K.burnMin : dth > K.burnMax ? K.burnMax : dth;
+    if (cfg.isRotary) dth *= K.rotaryBurnScale;
+    var bMax = cfg.isRotary ? K.burnMax * K.rotaryBurnScale : K.burnMax;
+    dth = dth < K.burnMin ? K.burnMin : dth > bMax ? bMax : dth;
     ca50 += K.ca50Spread * v * g1; dth *= 1 + K.burnSpread * v * g2;
     S.cQ1[i] = eta * mair * K.qAir * Math.min(1, 1 / lam);
     S.cD1[i] = dth; S.cA1[i] = ca50 - 0.517 * dth;
@@ -57,7 +60,9 @@ function esSim(ES) {
     var pin = N.pin, pout = N.pout, Zend = N.Zend, orificeB = ES.orificeB, ob = N.ob;
     var cm = S.cm, cT = S.cT, cmb = S.cmb, cV = S.cV, cP = S.cP, cPhi = S.cPhi, cH = S.cH, bagM = S.bagM, bagB = S.bagB;
     var tpN = S.tpN, tpD = S.tpD, nzE = S.nzE, nzI = S.nzI, nzE2 = S.nzE2, nzI2 = S.nzI2, nzE3 = S.nzE3, nzI3 = S.nzI3, aH = S.coef[8], fire = S.fire, priEnd = S.priEnd, runEnd = S.runEnd;
-    var cOn = S.cOn, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
+    var cOn = S.cOn, cIvc = S.cIvc, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
+    var isRotary = !!cfg.isRotary, nCh = S.nCh || n, cPort = S.cPort, portMe = S.portMe, portMi = S.portMi;
+    var rot = cfg.rotary, rotIc = isRotary ? rot.ic : 0, rotLeak = isRotary ? rot.leakCda : 0;
     var ivc = cfg.cam.ivc, evc = cfg.cam.evc, bore = cfg.bore, vdTot = cfg.vdTotal, diesel = cfg.fuel === 'diesel';
     var thr = S.thr, thrFull = S.thrFull, oCda = N.oCda, nthr = thr.length;
     var co = S.coef, aE = co[0], nzNorm = co[1];   // per-chunk constants precomputed by engineBuild
@@ -156,15 +161,17 @@ function esSim(ES) {
       // ---------- pipes: incoming waves
       ES.netRead(N);
 
-      // ---------- crank angle
+      // ---------- crank angle & cylinders / rotary chambers (§6, §6b)
       var dthDeg = omega * dt * 57.29577951308232, dthRad = omega * dt;
+      var cycDeg = isRotary ? 1080 : 720;
       var thNew = theta + dthDeg, wrapped = false;
-      if (thNew >= 720) { thNew -= 720; wrapped = true; }
-      if (!(thNew >= 0 && thNew < 720)) { thNew = 0; wrapped = true; }   // bad state guard (NaN or runaway speed)
+      if (thNew >= cycDeg) { thNew -= cycDeg; wrapped = true; }
+      if (!(thNew >= 0 && thNew < cycDeg)) { thNew = 0; wrapped = true; }   // bad state guard (NaN or runaway speed)
 
-      // ---------- cylinders (§6)
       var tauInd = 0, dPsum = 0, click = 0, wallNow = (S.wallCnt = (S.wallCnt + 1) & 3) === 0;
-      var Tair = N.Tchg, wpist = wBase * rpm + 3;   // §11: the charge temperature (= N.Tair without a compressor)
+      var Tair = N.Tchg;
+      if (!isRotary) {
+      var wpist = wBase * rpm + 3;   // §11: the charge temperature (= N.Tair without a compressor)
       for (var i = 0; i < n; i++) {
         var ph = thNew - fire[i]; if (ph < 0) ph += 720;
         var x4 = ph * 4, k0 = x4 | 0, fr = x4 - k0;
@@ -262,6 +269,141 @@ function esSim(ES) {
         if (phOld < evcE && ph >= evcE && ph - evcE < 90) click += 1;
         cm[i] = mn; cT[i] = Tn; cmb[i] = mbn; cV[i] = Vn; cP[i] = Pn; cPhi[i] = ph;
       }
+      } else {
+      // ---------- §6b Wankel rotary chambers (3 faces per rotor on 1080° eccentric-shaft cycle) + apex-seal leakage
+      var wApex = 2.28 * (3.141592653589793 * rot.R * rpm / 90) + 3;
+      for (var rp = 0; rp < n; rp++) { portMe[rp] = 0; portMi[rp] = 0; }
+      for (var ic = 0; ic < nCh; ic++) {
+        var phr = thNew - fire[ic]; if (phr < 0) phr += 1080;
+        var xr4 = phr * 4, kr0 = xr4 | 0, frr = xr4 - kr0;
+        var Vrn = TV[kr0] + frr * (TV[kr0 + 1] - TV[kr0]);
+        var cdaIr = TI[kr0] + frr * (TI[kr0 + 1] - TI[kr0]);
+        var cdaEr = TE[kr0] + frr * (TE[kr0 + 1] - TE[kr0]);
+        var mr = cm[ic], Tr = cT[ic], mbr = cmb[ic], Vr = cV[ic], fbr = mbr / mr;
+        var gamr = K.gCylFresh - (K.gCylFresh - K.gCylBurned) * fbr, cvr = R / (gamr - 1), cpr = cvr + R;
+        var Pr = mr * R * Tr / Vr, Zcr = dt * gamr * R * Tr / Vr;
+        var Er = 0, dmr = 0, dmbr = 0;
+        var hIdx = cPort[ic], er = priEnd[hIdx], per = pin[er], mer = 0;
+        var tcpr = tpD[ic] > 1e-9 ? tpN[ic] / tpD[ic] : S.Tport;
+        if (cdaEr > 1e-9) {
+          var rz1 = nzE[ic]; rz1 += aE * ((rnd() - 0.5) * 2 - rz1); nzE[ic] = rz1;
+          var rz2 = nzE2[ic]; rz2 += aE * (rz1 - rz2); nzE2[ic] = rz2;
+          var rzh = nzE3[ic]; rzh += aH * (rz2 - rzh); nzE3[ic] = rzh; var rzs = rz2 - rzh;
+          var ra2 = P0 + 2 * per; if (ra2 < 100) ra2 = 100;
+          ob[0] = Pr; ob[1] = Zcr; ob[2] = Tr; ob[3] = ra2; ob[4] = Zend[er]; ob[5] = tcpr; ob[6] = cdaEr * (1 + K.nzEx * rzs * nzNorm);
+          orificeB(ob); mer = ob[7];
+        }
+        portMe[hIdx] += mer;
+        var rr = runEnd[hIdx], prr = pin[rr], mir = 0;
+        if (cdaIr > 1e-9) {
+          var ry1 = nzI[ic]; ry1 += aE * ((rnd() - 0.5) * 2 - ry1); nzI[ic] = ry1;
+          var ry2 = nzI2[ic]; ry2 += aE * (ry1 - ry2); nzI2[ic] = ry2;
+          var ryh = nzI3[ic]; ryh += aH * (ry2 - ryh); nzI3[ic] = ryh; var rzi = ry2 - ryh;
+          var ra1 = P0 + 2 * prr; if (ra1 < 100) ra1 = 100;
+          ob[0] = ra1; ob[1] = Zend[rr]; ob[2] = Tair; ob[3] = Pr; ob[4] = Zcr; ob[5] = Tr; ob[6] = cdaIr * (1 + K.nzIn * rzi * nzNorm);
+          orificeB(ob); mir = ob[7];
+        }
+        portMi[hIdx] += mir;
+        if (mer > 0) {
+          Er -= mer * R * Tr * dt; dmr -= mer * dt; dmbr -= mer * dt * fbr;
+          S.gN += mer * Tr * dt; S.gD += mer * dt;
+        } else if (mer < 0) {
+          Er -= mer * (cpr * tcpr - cvr * Tr) * dt; dmr -= mer * dt; dmbr -= mer * dt;
+        }
+        tpN[ic] += a20 * ((mer > 0 ? mer * Tr : 0) - tpN[ic]); tpD[ic] += a20 * ((mer > 0 ? mer : 0) - tpD[ic]);
+        if (mir > 0) {
+          var mrm = mir * dt, bmr = bagM[ic];
+          if (bmr > 0) { var rtk = mrm < bmr ? mrm : bmr, rbb = bagB[ic] * rtk / bmr; bagB[ic] -= rbb; bagM[ic] = bmr - rtk; dmbr += rbb; }
+          Er += mir * (cpr * Tair - cvr * Tr) * dt; dmr += mrm;
+        } else if (mir < 0) {
+          var rmo = -mir * dt;
+          Er -= rmo * R * Tr; dmr -= rmo; bagM[ic] += rmo; bagB[ic] += rmo * fbr; dmbr -= rmo * fbr;
+        }
+        S.acAir += mir * dt;
+        // combustion on 1080° cycle (-270..+810 around TDC = 0°)
+        var fbTr = -1;
+        if (cOn[ic] === 1) {
+          var phsr = phr >= 810 ? phr - 1080 : phr;
+          if (cutNow && cX1[ic] === 0 && cX2[ic] === 0 && phsr < cA1[ic]) { cOn[ic] = 0; }
+          else {
+            var ru1 = (phsr - cA1[ic]) / cD1[ic], rx1 = ru1 <= 0 ? 0 : ru1 >= 2.2 ? 1 : 1 - Math.exp(-K.wiebeA * ru1 * ru1 * ru1);
+            var rq1 = cQ1[ic], rdq = rq1 * (rx1 - cX1[ic]);
+            Er += rdq; S.acQ += rdq;
+            cX1[ic] = rx1;
+            fbTr = cFb0[ic] + rx1 * (1 - cFb0[ic]);
+            if (rx1 >= 1) cOn[ic] = 0;
+          }
+        }
+        if (wallNow) cH[ic] = K.rotaryWallK * hK * Math.pow(Pr / 1000, 0.8) * Math.pow(Tr, -0.55) * Math.pow(wApex, 0.8);
+        var xpr = (Vr - Vc) / Ap;
+        var qwr = cH[ic] * (0.55 * Ap + 2 * rot.width * xpr) * (Tr - K.wallT) * dt;
+        Er -= qwr; S.acWall += qwr;
+        var dVr = Vrn - Vr, Vmr = 0.5 * (Vrn + Vr), kapr = (gamr - 1) * dVr / (2 * Vmr);
+        var Trn = (Tr * (1 - kapr) + Er / (mr * cvr)) / (1 + kapr);
+        if (Trn < 150) Trn = 150; else if (Trn > 4000) Trn = 4000;
+        var mrn = mr + dmr; if (mrn < 1e-8) mrn = 1e-8;
+        var mbrn = mbr + dmbr; if (fbTr >= 0 && mbrn < fbTr * mrn) mbrn = fbTr * mrn;
+        mbrn = mbrn < 0 ? 0 : mbrn > mrn ? mrn : mbrn;
+        var Prn = mrn * R * Trn / Vrn;
+        var Pbarr = mr * R * (Tr + Trn) / (2 * Vmr);
+        S.acWi += Pbarr * dVr;
+        tauInd += (Pbarr - P0) * (dthRad > 1e-9 ? dVr / dthRad : TdV[kr0]);
+        dPsum += (Prn - cP[ic]) * fs;
+        if (Prn > S.acPmax) S.acPmax = Prn;
+        // intake port closing event (latched per 1080° cycle; no poppet-valve clicks on rotary)
+        var phOldr = cPhi[ic];
+        if (phr < phOldr) cIvc[ic] = 0;
+        if (!cIvc[ic] && phr >= rotIc && phr - rotIc < 90) { cIvc[ic] = 1; cm[ic] = mrn; cmb[ic] = mbrn; decide(S, C, ic, rnd); mbrn = cmb[ic]; mrn = cm[ic]; Prn = mrn * R * Trn / Vrn; }
+        cm[ic] = mrn; cT[ic] = Trn; cmb[ic] = mbrn; cV[ic] = Vrn; cP[ic] = Prn; cPhi[ic] = phr;
+      }
+      // write summed housing port waves to network
+      for (var rh = 0; rh < n; rh++) {
+        var eh = priEnd[rh], peh = pin[eh];
+        pout[eh] = peh + Zend[eh] * portMe[rh];
+        S.acBp += peh + pout[eh];
+        if (peh + pout[eh] > S.blowPk) S.blowPk = peh + pout[eh];
+        var inh = runEnd[rh];
+        pout[inh] = pin[inh] - Zend[inh] * portMi[rh];
+      }
+      // apex-seal gas leakage between adjacent chambers on each rotor (strictly mass-conserving)
+      if (rotLeak > 0) {
+        for (var rj = 0; rj < n; rj++) {
+          var b0 = 3 * rj;
+          for (var sk = 0; sk < 3; sk++) {
+            var ia = b0 + sk, ib = b0 + (sk === 2 ? 0 : sk + 1);
+            var Pa = cP[ia], Pb = cP[ib], Ta = cT[ia], Tb = cT[ib];
+            var Za = dt * 1.32 * R * Ta / cV[ia], Zb = dt * 1.32 * R * Tb / cV[ib];
+            ob[0] = Pa; ob[1] = Za; ob[2] = Ta; ob[3] = Pb; ob[4] = Zb; ob[5] = Tb; ob[6] = rotLeak;
+            orificeB(ob);
+            var ml = ob[7] * dt;
+            if (ml > 0) {
+              if (ml > 0.25 * cm[ia]) ml = 0.25 * cm[ia];
+              var fba = cmb[ia] / cm[ia], dmbL = ml * fba;
+              var ga = K.gCylFresh - (K.gCylFresh - K.gCylBurned) * fba, cva = R / (ga - 1), cpa = cva + R;
+              var gb = K.gCylFresh - (K.gCylFresh - K.gCylBurned) * (cmb[ib] / cm[ib]), cvb = R / (gb - 1);
+              var Tna = Ta - (ml * R * Ta) / (cm[ia] * cva);
+              var Tnb = Tb + (ml * (cpa * Ta - cvb * Tb)) / (cm[ib] * cvb);
+              cm[ia] -= ml; cmb[ia] -= dmbL; cm[ib] += ml; cmb[ib] += dmbL;
+              cT[ia] = Tna < 150 ? 150 : Tna > 4000 ? 4000 : Tna;
+              cT[ib] = Tnb < 150 ? 150 : Tnb > 4000 ? 4000 : Tnb;
+              cP[ia] = cm[ia] * R * cT[ia] / cV[ia]; cP[ib] = cm[ib] * R * cT[ib] / cV[ib];
+            } else if (ml < 0) {
+              var ml2 = -ml;
+              if (ml2 > 0.25 * cm[ib]) ml2 = 0.25 * cm[ib];
+              var fbb = cmb[ib] / cm[ib], dmbL2 = ml2 * fbb;
+              var gb2 = K.gCylFresh - (K.gCylFresh - K.gCylBurned) * fbb, cvb2 = R / (gb2 - 1), cpb2 = cvb2 + R;
+              var ga2 = K.gCylFresh - (K.gCylFresh - K.gCylBurned) * (cmb[ia] / cm[ia]), cva2 = R / (ga2 - 1);
+              var Tnb2 = Tb - (ml2 * R * Tb) / (cm[ib] * cvb2);
+              var Tna2 = Ta + (ml2 * (cpb2 * Tb - cva2 * Ta)) / (cm[ia] * cva2);
+              cm[ib] -= ml2; cmb[ib] -= dmbL2; cm[ia] += ml2; cmb[ia] += dmbL2;
+              cT[ia] = Tna2 < 150 ? 150 : Tna2 > 4000 ? 4000 : Tna2;
+              cT[ib] = Tnb2 < 150 ? 150 : Tnb2 > 4000 ? 4000 : Tnb2;
+              cP[ia] = cm[ia] * R * cT[ia] / cV[ia]; cP[ib] = cm[ib] * R * cT[ib] / cV[ib];
+            }
+          }
+        }
+      }
+      }
 
       // ---------- network nodes, then pipes advance
       ES.netOrifices(N);
@@ -269,7 +411,7 @@ function esSim(ES) {
       ES.netJunctions(N); ES.netOpenEnds(N); ES.netVolumes(N); ES.netWrite(N);
 
       // ---------- crank and load (§7)
-      var sp = cfg.stroke * rpm / 30, fmep = (K.fmepA + K.fmepB * sp + K.fmepC * sp * sp) * 1e5;   // §7: mean piston speed, m/s
+      var sp = isRotary ? 6 * rot.e * rpm / 30 : cfg.stroke * rpm / 30, fmep = (K.fmepA + K.fmepB * sp + K.fmepC * sp * sp) * 1e5;   // §7: mean piston / rotor-eccentric speed, m/s
       var tauF = fmep * vdTot / (4 * Math.PI) * (omega < 5 ? omega / 5 : 1);
       var tauL = 0, J = Jeng;
       if (loadMode === 1) {
@@ -406,8 +548,8 @@ function esSim(ES) {
     S.bp = S.acBp / (T * S.fs * n) / 1000;
     S.pmax = S.acPmax / 1e5; S.blow = S.blowPk / 1e5; S.mapCyc = S.acMap / T;
     S.dQ = S.acQ; S.dWi = S.acWi; S.dWall = S.acWall; S.acQ = 0; S.acWi = 0; S.acWall = 0;
-    var ve = 0, xr = 0; for (var i = 0; i < n; i++) { ve += S.cVe[i]; xr += S.cXr[i]; }
-    S.ve = ve / n; S.xr = xr / n;
+    var ve = 0, xr = 0, nCh = S.nCh || n; for (var i = 0; i < nCh; i++) { ve += S.cVe[i]; xr += S.cXr[i]; }
+    S.ve = ve / nCh; S.xr = xr / nCh;
     S.acT = 0; S.acTq = 0; S.acAir = 0; S.acBp = 0; S.acPmax = 0; S.acOm = 0; S.blowPk = 0; S.acMap = 0;
     return cyc;
   }
@@ -426,11 +568,13 @@ function esSim(ES) {
       for (i = 0; i < isc.length; i++) Bn[isc[i]] = A[isc[i]];
       Bn.ind.copyFrom(A.ind);
     }
-    if (A.n === Bn.n) {
-      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cVe', 'cXr'];
+    if ((A.nCh || A.n) === (Bn.nCh || Bn.n) && !!A.isRotary === !!Bn.isRotary) {
+      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cIvc', 'cVe', 'cXr'];
       for (i = 0; i < arr.length; i++) { var a = A[arr[i]], b = Bn[arr[i]]; for (j = 0; j < a.length; j++) b[j] = a[j]; }
-      for (j = 0; j < Bn.n; j++) {
+      var nChT = Bn.nCh || Bn.n, tabNt = Bn.tab.N || TAB;
+      for (j = 0; j < nChT; j++) {
         var ph = Bn.cPhi[j], x4 = ph * 4, k0 = x4 | 0, fr = x4 - k0, TV = Bn.tab.V;
+        if (k0 >= tabNt) k0 %= tabNt;
         Bn.cV[j] = TV[k0] + fr * (TV[k0 + 1] - TV[k0]);
         Bn.cP[j] = Bn.cm[j] * K.R * Bn.cT[j] / Bn.cV[j];
       }
@@ -478,8 +622,9 @@ function esSim(ES) {
     var M = ES.mixCreate(fs, seed, S);
     var C = { pedal: 0, pedalE: 0, retard: 0, engineOn: true, load: 0, holdW: 2500 * Math.PI / 30, gear: 2, motored: false, thrFix: -1,
       veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false } };
-    // cylinders already past intake closing get their combustion now, so the first cycle is fired
-    for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
+    // cylinders / rotary chambers already past intake closing get their combustion now, so the first cycle is fired
+    var nCh0 = S.nCh || S.n, ic0 = cfg.isRotary ? cfg.rotary.ic : cfg.cam.ivc, pre0 = cfg.isRotary ? 30 : 20;
+    for (var ci = 0; ci < nCh0; ci++) { var p0 = S.cPhi[ci]; if (p0 >= ic0 || p0 < pre0) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };
     var pending = null, pendMap = null, fadeMode = 0, settle = 0;   // 0 none, 1 fading out to swap, 3 muted settle, 2 fading in
     var tel = { rpm: 0, pedal: 0, throttle: 0, map_kPa: 0, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1, egt_K: 0,

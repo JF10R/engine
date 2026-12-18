@@ -459,6 +459,27 @@ var VEHICLE_CATALOG = {
   tire: '345/30R20', grip: 'track', downforce_m2: 1.61, aeroFront: 0.40, cd: 0.37, frontalArea_m2: 1.873,
   limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 447 },
   sources: ['https://www.koenigsegg.com/technical-specifications-agera-rs', 'https://en.wikipedia.org/wiki/Koenigsegg_Agera'],
-  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] }
+  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] },
+'mazda-787b-r26b': {
+  mass_kg: 830, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.662, cgHeight_m: 0.32,
+  gearbox: { type: 'manual', ratios: [2.75, 1.94, 1.48, 1.18, 0.96], final: 3.44 },
+  tire: '355/35R18', grip: 'slick', downforce_m2: 2.8, aeroFront: 0.42, cd: 0.34, frontalArea_m2: 1.75,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.6, topSpeed_kmh: 344 },
+  sources: ['https://en.wikipedia.org/wiki/Mazda_787B'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.ratios', 'gearbox.final', 'cd', 'frontalArea_m2', 'downforce_m2', 'aeroFront', 'rated.zeroTo100_s'] },
+'mazda-rx7-fd-13b-rew': {
+  mass_kg: 1270, drive: 'rwd', weightFront: 0.50, wheelbase_m: 2.425, cgHeight_m: 0.45,
+  gearbox: { type: 'manual', ratios: [3.483, 2.015, 1.391, 1.000, 0.806], final: 4.100 },
+  tire: '235/45ZR17', grip: 'sport', cd: 0.31, frontalArea_m2: 1.85,
+  limiter_kmh: null, rated: { zeroTo100_s: 5.0, topSpeed_kmh: 256 },
+  sources: ['https://en.wikipedia.org/wiki/Mazda_RX-7'],
+  estimated: ['cgHeight_m', 'frontalArea_m2', 'rated.zeroTo100_s', 'rated.topSpeed_kmh'] },
+'mazda-rx8-13b-msp': {
+  mass_kg: 1340, drive: 'rwd', weightFront: 0.50, wheelbase_m: 2.700, cgHeight_m: 0.47,
+  gearbox: { type: 'manual', ratios: [3.815, 2.260, 1.536, 1.177, 1.000, 0.787], final: 4.444 },
+  tire: '225/45R18', grip: 'sport', cd: 0.31, frontalArea_m2: 2.05,
+  limiter_kmh: null, rated: { zeroTo100_s: 6.4, topSpeed_kmh: 235 },
+  sources: ['https://en.wikipedia.org/wiki/Mazda_RX-8'],
+  estimated: ['cgHeight_m', 'frontalArea_m2'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;
