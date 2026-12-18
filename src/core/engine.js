@@ -144,18 +144,18 @@ function esEngine(ES) {
 
   function buildExhaust(B, cfg, S) {
     var E = cfg.exhaust, n = cfg.n, i, g;
-    var priEnd = new Int32Array(n), priB = [], priP = [];
+    var priEnd = new Int32Array(n), priB = [];
     var tipIdx = 0, jColl = [], turbOrf = [], turbDone = false;
     for (i = 0; i < n; i++) {
       var pr = E.primaries[i];
-      var p = B.pipe({ len: pr.len, dia: pr.dia, side: 1, k: K.kPrimary, up: [], share: 1 / n, key: keyOf('ex:pri' + i, pr) });
-      priEnd[i] = B.A(p); B.external(B.A(p), 'exhaust valve'); priB.push(B.B(p)); priP.push(p);
+      var p = B.pipe({ len: pr.len, dia: pr.dia, side: 1, k: K.kPrimary, key: keyOf('ex:pri' + i, pr) });
+      priEnd[i] = B.A(p); B.external(B.A(p), 'exhaust valve'); priB.push(B.B(p));
     }
     S.priEnd = priEnd;
     function shortPipe(cur, tag) {
-      var p = B.pipe({ len: K.shortPipe, dia: cur.dia, side: 1, k: cur.k || K.kMid, up: cur.pipes, share: cur.share, key: keyOf(tag + ':short', { len: K.shortPipe, dia: cur.dia }) });
+      var p = B.pipe({ len: K.shortPipe, dia: cur.dia, side: 1, k: cur.k || K.kMid, key: keyOf(tag + ':short', { len: K.shortPipe, dia: cur.dia }) });
       connect(cur, p);
-      return { kind: 'end', end: B.B(p), dia: cur.dia, k: cur.k, pipes: [p], share: cur.share };
+      return { kind: 'end', end: B.B(p), dia: cur.dia, k: cur.k };
     }
     function toEnd(cur, tag) { return cur.kind === 'end' ? cur : shortPipe(cur, tag); }
     function connect(cur, p) {
@@ -169,9 +169,9 @@ function esEngine(ES) {
     function pipeAfter(cur, o, tag) {
       if (cur.cat) { o.extraGain = Math.pow(10, -K.catLossDb / 20); o.maxFc = K.catFc; }
       if (turbDone && o.k > K.kAfterCat) o.k = K.kAfterCat;   // §12: 0.72 after the turbine
-      o.side = 1; o.up = cur.pipes; o.share = cur.share; o.key = keyOf(tag, o);
+      o.side = 1; o.key = keyOf(tag, o);
       var p = B.pipe(o); connect(cur, p);
-      return { kind: 'end', end: B.B(p), dia: o.dia, k: o.k, pipes: [p], share: cur.share };
+      return { kind: 'end', end: B.B(p), dia: o.dia, k: o.k };
     }
     function chain(list, cur, tag) {
       for (var q = 0; q < list.length; q++) {
@@ -179,12 +179,12 @@ function esEngine(ES) {
         if (e.t === 'pipe') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k }, t);
         else if (e.t === 'resonator') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k }, t);
         else if (e.t === 'muffler' && e.kind === 'absorptive') cur = pipeAfter(cur, { len: e.len, dia: e.dia, k: e.k, gain: e.gain, fc: e.fc }, t);
-        else if (e.t === 'cat') { cur = toEnd(cur, t); cur = { kind: 'orf', cat: true, key: t, end: cur.end, cda: e.flow * Math.PI * cur.dia * cur.dia / 4, dia: cur.dia, k: K.kAfterCat, pipes: cur.pipes, share: cur.share }; }
+        else if (e.t === 'cat') { cur = toEnd(cur, t); cur = { kind: 'orf', cat: true, key: t, end: cur.end, cda: e.flow * Math.PI * cur.dia * cur.dia / 4, dia: cur.dia, k: K.kAfterCat }; }
         else if (e.t === 'muffler') {
           // §10: chamber 1, baffle tube + orifice, chamber 2 (waveguide expansion chambers, no lumped volume)
           cur = pipeAfter(cur, { len: e.len1, dia: e.cdia, k: e.k, gain: e.gain, fc: e.fc }, t + ':c1');
           cur = pipeAfter(cur, { len: e.blen, dia: e.dia, k: e.k }, t + ':bt');
-          cur = { kind: 'orf', key: t + ':baffle', end: cur.end, cda: e.cda, dia: e.dia, k: e.k, pipes: cur.pipes, share: cur.share };
+          cur = { kind: 'orf', key: t + ':baffle', end: cur.end, cda: e.cda, dia: e.dia, k: e.k };
           cur = pipeAfter(cur, { len: e.len2, dia: e.cdia, k: e.k, gain: e.gain, fc: e.fc }, t + ':c2');
           cur.dia = e.dia; cur.k = K.kTip;
         } else if (e.t === 'tip') {
@@ -193,7 +193,7 @@ function esEngine(ES) {
           cur = null;
         } else if (e.t === 'turbine') {
           // §11: turbine (+ wastegate) as one orifice in the line, area driven by the induction part every sample
-          cur = toEnd(cur, t); cur = { kind: 'orf', turbine: e.unit, key: t, end: cur.end, cda: e.cda, dia: cur.dia, k: K.kAfterCat, pipes: cur.pipes, share: cur.share }; turbDone = true;
+          cur = toEnd(cur, t); cur = { kind: 'orf', turbine: e.unit, key: t, end: cur.end, cda: e.cda, dia: cur.dia, k: K.kAfterCat }; turbDone = true;
         }
         if (cur === null) break;
       }
@@ -201,38 +201,33 @@ function esEngine(ES) {
     }
     var ends = [];
     for (g = 0; g < E.groups.length; g++) {
-      var co = E.collectors[g], grp = E.groups[g], gUp = grp.map(function (c) { return priP[c]; }), gShare = grp.length / n;
-      var cp = B.pipe({ len: co.len, dia: co.dia, side: 1, k: K.kCollector, up: gUp, share: gShare, key: keyOf('ex:coll' + g, co) });
-      var je = grp.map(function (c) { return priB[c]; });
+      var co = E.collectors[g];
+      var cp = B.pipe({ len: co.len, dia: co.dia, side: 1, k: K.kCollector, key: keyOf('ex:coll' + g, co) });
+      var je = E.groups[g].map(function (c) { return priB[c]; });
       je.push(B.A(cp));
       jColl.push(B.junction(je));
-      ends.push(chain(E.branches[g], { kind: 'end', end: B.B(cp), dia: co.dia, k: K.kCollector, pipes: [cp], share: gShare }, 'ex:b' + g));
+      ends.push(chain(E.branches[g], { kind: 'end', end: B.B(cp), dia: co.dia, k: K.kCollector }, 'ex:b' + g));
     }
     var m = E.merge;
     if ((m === 'x' || m === 'h') && ends.length !== 2) m = 'y';
     if (m === 'none') {
       for (g = 0; g < ends.length; g++) if (ends[g]) chain(E.tail, ends[g], 'ex:t' + g);
     } else if (m === 'y') {
-      var es = [], yUp = [], yShare = 0;
-      for (g = 0; g < ends.length; g++) { var ye = toEnd(ends[g], 'ex:y' + g); es.push(ye.end); yUp = yUp.concat(ye.pipes); yShare += ye.share; }
-      chain(E.tail, { kind: 'multi', ends: es, dia: E.hPipe.dia, k: K.kCollector, pipes: yUp, share: yShare }, 'ex:t');
+      var es = [];
+      for (g = 0; g < ends.length; g++) es.push(toEnd(ends[g], 'ex:y' + g).end);
+      chain(E.tail, { kind: 'multi', ends: es, dia: E.hPipe.dia, k: K.kCollector }, 'ex:t');
     } else {
       var first = E.tail.length && E.tail[0].t === 'pipe' ? E.tail[0] : null, rest = first ? E.tail.slice(1) : E.tail;
-      var be = [], bPipe = [], bShare = [];
+      var hp = m === 'h' ? B.pipe({ len: E.hPipe.len, dia: E.hPipe.dia, side: 1, k: K.kAfterCat, key: keyOf('ex:h', E.hPipe) }) : -1;
+      var tp = [], be = [];
       for (g = 0; g < 2; g++) {
-        var me = toEnd(ends[g], 'ex:m' + g);
-        be.push(me.end); bPipe.push(me.pipes); bShare.push(me.share);
-      }
-      var mUp = bPipe[0].concat(bPipe[1]), mSh = 0.5 * (bShare[0] + bShare[1]);
-      var hp = m === 'h' ? B.pipe({ len: E.hPipe.len, dia: E.hPipe.dia, side: 1, k: K.kAfterCat, up: mUp, share: mSh, key: keyOf('ex:h', E.hPipe) }) : -1;
-      var tp = [];
-      for (g = 0; g < 2; g++) {
+        be.push(toEnd(ends[g], 'ex:m' + g).end);
         var fo = first || { len: K.shortPipe, dia: E.hPipe.dia, k: K.kAfterCat };
-        tp.push(B.pipe({ len: fo.len, dia: fo.dia, side: 1, k: fo.k, up: m === 'x' ? mUp : bPipe[g], share: m === 'x' ? mSh : bShare[g], key: keyOf('ex:t' + g + ':first', fo) }));
+        tp.push(B.pipe({ len: fo.len, dia: fo.dia, side: 1, k: fo.k, key: keyOf('ex:t' + g + ':first', fo) }));
       }
       if (m === 'x') B.junction([be[0], be[1], B.A(tp[0]), B.A(tp[1])]);
       else { B.junction([be[0], B.A(tp[0]), B.A(hp)]); B.junction([be[1], B.A(tp[1]), B.B(hp)]); }
-      for (g = 0; g < 2; g++) chain(rest, { kind: 'end', end: B.B(tp[g]), dia: E.hPipe.dia, k: K.kAfterCat, pipes: [tp[g]], share: m === 'x' ? mSh : bShare[g] }, 'ex:t' + g);
+      for (g = 0; g < 2; g++) chain(rest, { kind: 'end', end: B.B(tp[g]), dia: E.hPipe.dia, k: K.kAfterCat }, 'ex:t' + g);
     }
     S.nTips = tipIdx; S.jColl = new Int32Array(jColl);
     S.turbOrf = new Int32Array(turbOrf.length); for (i = 0; i < turbOrf.length; i++) S.turbOrf[i] = turbOrf[i] === undefined ? -1 : turbOrf[i];
@@ -322,7 +317,7 @@ function esEngine(ES) {
     uIdle = Math.min(S.uMax, Math.max(S.uMin, uIdle));
     S.lnU = Math.log(uIdle); S.lnD = S.lnU; S.idleU = uIdle; S.mapI = K.idleMapI0; S.govI = 0.2; S.gov = 0.2; S.holdI = 0; S.limiter = false; S.decelCut = false; S.cutArmed = true; S.pops = false;
     S.running = true; S.stalled = false; S.starterT = 0; S.engineOnPrev = true;
-    S.Tport = K.tPortStart; S.Tgas = K.tPortStart; S.exhFlow = 0; S.aTgas = 1 - Math.exp(-64 / (K.tGasTau * fs)); S.aExhFlow = 1 - Math.exp(-64 / (K.tFlowTau * fs)); S.gN = 0; S.gD = 0; S.slow = 0; S.wallCnt = 0;
+    S.Tport = K.tPortStart; S.gN = 0; S.gD = 0; S.slow = 0; S.wallCnt = 0;
     // fuelFrac 0.5: diesel start fuel, the cylinders fired at open must carry a stall-speed converter load
     S.flowF = 0; S.lambda = 1; S.fuelOn = true; S.airInst = 0; S.blow = 0; S.fuelFrac = 0.5; S.omAvg = 0; S.throttle = 0; S.tRun = 0; S.bandT = 0; S.tLoad = 0;
     // cycle accumulators -> telemetry
