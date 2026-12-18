@@ -388,6 +388,11 @@ function esSim(ES) {
     } else {
       S.boostReq = rq;
     }
+    if (S.isSeq) {
+      var stgT = ES.smoothstep(S.stageLo, S.stageHi, S.rpmF);
+      S.stageU += S.aStage * (stgT - S.stageU);
+      io[26] = S.stageU;
+    }
     var e = S.compIn;
     if (e >= 0) {
       var cv = S.chargeVol, Z = Zend[e], aIn = P0 + 2 * pin[e], Pv = N.vP[cv];
@@ -473,6 +478,7 @@ function esSim(ES) {
     if (A.ind && Bn.ind) {
       var isc = ['pinF', 'mPrev', 'bovU', 'bpU', 'tOutF', 'Tchg', 'tqLim', 'tqEst', 'tqK'];
       for (i = 0; i < isc.length; i++) Bn[isc[i]] = A[isc[i]];
+      if (A.isSeq && Bn.isSeq) Bn.stageU = A.stageU;
       Bn.ind.copyFrom(A.ind);
     }
     if (A.n === Bn.n) {

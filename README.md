@@ -8,7 +8,7 @@ A combustion-engine simulator that runs in the browser and **computes** its soun
 
 - **Sound from a physical model.** Each cylinder is simulated through its cycle (compression, combustion, valve flow). The intake and exhaust are a network of pipes, junctions, chambers and orifices in which pressure waves travel. What comes out of the tailpipe, the intake and the engine block is picked up by a virtual microphone (behind the car, in front, in the cabin) in a room. Nothing is sampled: change the engine and the sound changes because the gas dynamics change.
 - **Configuration you can hear.** Cylinder layout and firing order (inline, V, flat, W16, cross-plane or flat-plane crank), bore and stroke, compression, cam, intake (stock airbox, open, individual throttles), exhaust (stock, sport, straight pipe, open headers), turbochargers and superchargers.
-- **A catalogue of 67 real engines** with the vehicle they sit in: road cars, race cars and motorcycles, from a Toyota Camry 2.5 to a Bugatti Veyron, a Porsche 963 or a Kawasaki Ninja H2. Each entry lists its sources, and every figure without a source is flagged as estimated.
+- **A catalogue of 68 real engines** with the vehicle they sit in: road cars, race cars and motorcycles, from a Toyota Camry 2.5 to a Bugatti Veyron, a Porsche 963 or a Kawasaki Ninja H2. Each entry lists its sources, and every figure without a source is flagged as estimated.
 - **Driving.** A vehicle model (mass, manual, automatic or dual-clutch gearbox, motorcycle quickshifter, tyres, drag and downforce, launch control, traction control) takes the car from rest to top speed, with timers for 0-60 mph, 0-100 km/h, the 1/8, 1/4, 1/2 and full mile.
 - **Instruments.** Tachometer, manifold pressure, torque and power, and the usual readouts of a test bench.
 
@@ -108,7 +108,6 @@ Inside the kernel, one audio sample goes through these steps:
 - **High rpm.** The pipe model adds pressure waves linearly, which stops being valid for the strong pulses of an engine above about 10 000 rpm or under boost. High-revving engines also fall short of their rated power; two Formula 1 engines are parked outside the catalogue for that reason ([#6](https://github.com/JF10R/engine/issues/6), [#7](https://github.com/JF10R/engine/issues/7)).
 - **Boosted engines** make too much mid-range torque ([#8](https://github.com/JF10R/engine/issues/8)).
 - **Idle** is too low against the brake on a few automatics, and some race engines only hold a raised idle ([#9](https://github.com/JF10R/engine/issues/9)).
-- **Turbochargers:** up to four in parallel. Sequential staging is not modelled, so the Bugatti Chiron is missing ([#10](https://github.com/JF10R/engine/issues/10)).
 - **Race gearboxes:** sequential boxes are entered as dual-clutch ([#12](https://github.com/JF10R/engine/issues/12)).
 
 Also open: the character of the Ninja H2 ([#11](https://github.com/JF10R/engine/issues/11)), aftermarket tuning ([#13](https://github.com/JF10R/engine/issues/13)), catalogue gaps ([#14](https://github.com/JF10R/engine/issues/14)), English everywhere ([#15](https://github.com/JF10R/engine/issues/15)), real-time cost on the largest engines ([#17](https://github.com/JF10R/engine/issues/17)) and three more red gates ([#18](https://github.com/JF10R/engine/issues/18)).

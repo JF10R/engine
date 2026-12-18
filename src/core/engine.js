@@ -194,6 +194,20 @@ function esEngine(ES) {
         } else if (e.t === 'turbine') {
           // §11: turbine (+ wastegate) as one orifice in the line, area driven by the induction part every sample
           cur = toEnd(cur, t); cur = { kind: 'orf', turbine: e.unit, key: t, end: cur.end, cda: e.cda, dia: cur.dia, k: K.kAfterCat }; turbDone = true;
+        } else if (e.t === 'seqTurbine') {
+          // §11: two-stage sequential pair: collector splits into two short parallel stubs (primary + secondary turbine
+          // orifices) then rejoins into the rear line; secondary orifice starts shut (cda = 0) and opens smoothly above stage_rpm
+          cur = toEnd(cur, t);
+          var dSub = cur.dia * 0.7071067811865475;   // 1/sqrt(2): the two stubs together keep the collector's area
+          var upP = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kCollector, key: keyOf(t + ':upP', { len: K.shortPipe, dia: dSub }) });
+          var upS = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kCollector, key: keyOf(t + ':upS', { len: K.shortPipe, dia: dSub }) });
+          B.junction([cur.end, B.A(upP), B.A(upS)]);
+          var dnP = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kAfterCat, key: keyOf(t + ':dnP', { len: K.shortPipe, dia: dSub }) });
+          var dnS = B.pipe({ len: K.shortPipe, dia: dSub, side: 1, k: K.kAfterCat, key: keyOf(t + ':dnS', { len: K.shortPipe, dia: dSub }) });
+          turbOrf[e.primary] = B.orifice({ end: B.B(upP) }, { end: B.A(dnP) }, { cda: e.cdaP, key: t + ':p' });
+          turbOrf[e.secondary] = B.orifice({ end: B.B(upS) }, { end: B.A(dnS) }, { cda: e.cdaS, key: t + ':s' });
+          cur = { kind: 'multi', ends: [B.B(dnP), B.B(dnS)], dia: cur.dia, k: K.kAfterCat };
+          turbDone = true;
         }
         if (cur === null) break;
       }
@@ -212,6 +226,12 @@ function esEngine(ES) {
     if ((m === 'x' || m === 'h') && ends.length !== 2) m = 'y';
     if (m === 'none') {
       for (g = 0; g < ends.length; g++) if (ends[g]) chain(E.tail, ends[g], 'ex:t' + g);
+    } else if (m === 'pair') {
+      // 4 parallel turbo groups (bank 0: 0 & 2, bank 1: 1 & 3) merge by bank right after their turbines into 2 rear lines
+      for (g = 0; g < 2; g++) {
+        var pe = [toEnd(ends[g], 'ex:p' + g + 'a').end, toEnd(ends[g + 2], 'ex:p' + g + 'b').end];
+        chain(E.tail, { kind: 'multi', ends: pe, dia: E.hPipe.dia, k: K.kAfterCat }, 'ex:t' + g);
+      }
     } else if (m === 'y') {
       var es = [];
       for (g = 0; g < ends.length; g++) es.push(toEnd(ends[g], 'ex:y' + g).end);
@@ -239,6 +259,10 @@ function esEngine(ES) {
     if (!cfg.boosted) return;
     var IK = ES.IK, ind = ES.createInduction({ units: cfg.induction }, seed, fs), u0 = cfg.induction[0];
     S.ind = ind; S.boostKPa = u0.boost_kPa; S.boostReq = 1; S.tqLim = 1; S.tqEst = 0; S.tqK = IK.tqEff0; S.richMap = K.P0 / 1000 + IK.richKPa;
+    S.isSeq = u0.type === 'turbo' && u0.arrangement === 'sequential';
+    S.stageLo = S.isSeq ? u0.stageLo : 0; S.stageHi = S.isSeq ? u0.stageHi : 0;
+    S.stageU = S.isSeq ? ES.smoothstep(S.stageLo, S.stageHi, rpm0) : 1;
+    S.aStage = 1 - Math.exp(-1 / (IK.stageTau * fs));
     if (cfg.tqCap > 0 && u0.boost_kPa > 0) {
       var bmepCap = 4 * Math.PI * cfg.tqCap / cfg.vdTotal, bmepRef = cfg.fuel === 'diesel' ? IK.bmepRefD : IK.bmepRef;
       // no IK.prFactor (the target has it): the feed-forward aims under the cap and the trim lifts it; with the factor
@@ -251,8 +275,15 @@ function esEngine(ES) {
     if (!warm || ind.turbos === 0) return;
     // turbos at 1.1 x the equilibrium speed of the target at this engine speed, wastegate balanced there (§11)
     var PR = 1 + u0.boost_kPa * 1000 / K.P0, Tout = K.T0 * (1 + (Math.pow(PR, IK.expC) - 1) / IK.etaC), Tic = K.T0 + IK.icK * (Tout - K.T0);
-    var mAir = (K.P0 * PR) / (K.R * Tic) * cfg.vdTotal * rpm0 / 120 * IK.fillNom / ind.turbos, Tgas = K.T0 + (S.Tport - K.T0) * K.kCollector;
-    for (var k = 0; k < ind.turbos; k++) { var cda = ind.warm(k, PR, mAir, Tgas); if (S.turbOrf[k] >= 0) S.N.oCda[S.turbOrf[k]] = cda; }
+    var nAct = S.isSeq ? (ind.turbos >> 1) * (1 + S.stageU) : ind.turbos;
+    var mAir = (K.P0 * PR) / (K.R * Tic) * cfg.vdTotal * rpm0 / 120 * IK.fillNom / nAct, Tgas = K.T0 + (S.Tport - K.T0) * K.kCollector;
+    for (var k = 0; k < ind.turbos; k++) {
+      var cda;
+      // 0.05: estimate, below it a secondary starts shut (flap closed)
+      if (S.isSeq && ind.isSecondary(k)) cda = S.stageU > 0.05 ? ind.warm(k, PR, mAir, Tgas) * S.stageU : 0;
+      else cda = ind.warm(k, PR, mAir, Tgas);
+      if (S.turbOrf[k] >= 0) S.N.oCda[S.turbOrf[k]] = cda;
+    }
     S.tOutF = Tout; S.Tchg = Tic; ES.netSetTemps(S.N, K.T0, S.Tport, true, Tic);
   }
 
