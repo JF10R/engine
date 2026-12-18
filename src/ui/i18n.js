@@ -589,13 +589,13 @@ var I18N = (function () {
   // Units: semantic name -> text per language. Anything else (kPa, mm, km/h, °) is the same in both.
   var UNITS = { fr: { rpm: 'tr/min', hp: 'ch', krpm: 'k tr/min' }, en: { rpm: 'rpm', hp: 'hp', krpm: 'k rpm' } };
 
-  // Known French strings from src/audio/host.js, shown in English when lang === 'en'.
+  // Known English strings from src/audio/host.js, shown in French when lang === 'fr'.
   var HOST = {
-    'Fil principal (tampons programmés)': 'Main thread (scheduled buffers)',
-    'Web Audio indisponible dans ce navigateur.': 'Web Audio is not available in this browser.',
-    'Le moteur audio (worklet) s’est arrêté.': 'The audio engine (worklet) has stopped.',
-    'Aucune configuration moteur.': 'No engine configuration.',
-    'AudioWorklet indisponible': 'AudioWorklet is not available'
+    'Main thread (scheduled buffers)': 'Fil principal (tampons programmés)',
+    'Web Audio is not available in this browser.': 'Web Audio indisponible dans ce navigateur.',
+    'The audio engine (worklet) has stopped.': 'Le moteur audio (worklet) s’est arrêté.',
+    'No engine configuration.': 'Aucune configuration moteur.',
+    'AudioWorklet is not available': 'AudioWorklet indisponible'
   };
 
   var lang = 'en', listeners = [];
@@ -624,7 +624,7 @@ var I18N = (function () {
     if (typeof o === 'string') return o;
     return lang === 'en' ? (o.labelEn || o.label || '') : (o.label || o.labelEn || '');
   }
-  function host(m) { return lang === 'fr' ? m : (HOST[m] || String(m).replace(/ : délai dépassé$/, ': timed out')); }
+  function host(m) { return lang === 'en' ? m : (HOST[m] || String(m).replace(/: timed out$/, ' : délai dépassé')); }
 
   function apply(root) {
     var doc = typeof document !== 'undefined' ? document : null;
