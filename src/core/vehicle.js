@@ -45,10 +45,10 @@ function esVehicle(ES) {
     var mass = num(pick(tv.mass_kg, sv.mass_kg), 80, 8000, 'mass (kg)');
     var moto = (typeof sv.mass_kg === 'number' ? sv.mass_kg : mass) < MOTO_KG;
     var drive = moto ? 'rwd' : oneOf(pick(tv.drive, sv.drive || 'fwd'), ['fwd', 'rwd', 'awd'], 'drive');
-    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct'], 'gearbox');
-    // quickshifter (sport bikes): manual boxes only, ignored on the others
-    var qs = given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
-    if (type !== 'manual') qs = null;
+    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct', 'sequential'], 'gearbox');
+    // quickshifter (sport bikes): manual boxes only; sequential race boxes inherently cut up and blip down with clutch closed
+    var qs = type === 'sequential' ? 'updown' : given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
+    if (type !== 'manual' && type !== 'sequential') qs = null;
     var ratios = pick(tv.ratios, sg.ratios);
     if (!Array.isArray(ratios) || ratios.length < 1 || ratios.length > 12) fail('gearbox ratios must be an array of 1 to 12 numbers');
     for (var k = 0; k < ratios.length; k++) {
@@ -274,10 +274,12 @@ function esVehicle(ES) {
       if (shDur > 0) {
         var shT = S.shT + dt, dw = we - wg, synced = dw < 0.03 * wg && dw > -0.03 * wg;
         S.shT = shT;
-        if (qsSh === 1) {      // quickshifter up: clutch closed, gas held, ignition cut until the engine is on the new gear, wheel torque kept
-          cut = true; c = 1; hi = S.shLim; slipCl = true;
+        if (qsSh === 1) {      // quickshifter / sequential up: clutch closed, gas held, ignition cut until synced, never drags the wheel below gear speed
+          c = 1; hi = S.shLim; lo = 0; slipCl = true;
+          var wpU = we + 0.012 * aE;   // 12 ms deceleration lead: restore ignition just before wg so combustion catches cleanly without undershoot
+          cut = wpU > wg && dw > 0.002 * wg;
           var on1 = dw < 0.01 * wg && dw > -0.01 * wg;   // lock only on the gear: closing on a 3 % gap kicks the bike
-          if ((shT >= shDur && on1) || shT >= QS_MAX) { shDur = 0; qsSh = 0; lock = on1; }
+          if ((shT >= shDur && on1) || (shT >= 0.04 && !cut && on1) || shT >= QS_MAX) { shDur = 0; qsSh = 0; lock = on1; }
         } else if (!auto && !dct && qsSh === 0) {   // manual: lift, clutch open 0.20 s (0.05 s after the lift on an upshift), closed over 0.15 s, gas back over GAS_T
           pS = 0; S.gas = 0;
           if (!shUp && wg > 1) pMin = unit(-4 * dw / wg) * 0.7;   // heel-and-toe blip to the lower gear's speed

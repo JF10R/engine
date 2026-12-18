@@ -289,6 +289,7 @@ var I18N = (function () {
     'o.box.manual': 'Manuelle',
     'o.box.auto': 'Automatique',
     'o.box.dct': 'Double embrayage',
+    'o.box.sequential': 'Séquentielle',
     'o.grip.street': 'Route',
     'o.grip.sport': 'Sport',
     'o.grip.track': 'Piste'
@@ -579,6 +580,7 @@ var I18N = (function () {
     'o.box.manual': 'Manual',
     'o.box.auto': 'Automatic',
     'o.box.dct': 'Dual-clutch',
+    'o.box.sequential': 'Sequential',
     'o.grip.street': 'Street',
     'o.grip.sport': 'Sport',
     'o.grip.track': 'Track'
