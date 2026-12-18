@@ -134,7 +134,8 @@ function esSim(ES) {
           S.mapI += dI < 0 ? hold * dI : dI; S.mapI = S.mapI < 12 ? 12 : S.mapI > 80 ? 80 : S.mapI;
           // the loop-rate law (kpN) holds unloaded; a converter or clutch load adds speed damping (dT/dN = 2T/N), main's gain stays
           var mFF = ffMap * S.tLoad, mapT = S.mapI + K.idleMapKp * (S.tLoad > 0 ? 1 : S.kpN) * eP + mFF;
-          var mLo = rpmF < idle + K.idleFloorBand && S.mapFloor > 12 ? S.mapFloor : 12;
+          var fw = (idle + K.idleFloorBand - rpmF) / (2 * K.idleFloorBand); fw = fw < 0 ? 0 : fw > 1 ? 1 : fw;   // the floor fades in around idle
+          var mLo = S.mapFloor > 12 ? 12 + (S.mapFloor - 12) * fw : 12;
           mapT = mapT < mLo ? mLo : mapT > 90 ? 90 : mapT;
           // no plenum (ITB): runner-average pressure is not a usable MAP, so the speed error drives the throttle directly (scaled by inertia ratio below idle)
           var jItb = eN < 0 ? 1 : jR;

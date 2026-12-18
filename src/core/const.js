@@ -53,7 +53,7 @@ function esConst(ES) {
     idleFloorBase: 28,      // kPa at idleOvlFloor: = idleMapI0, the start MAP of a mild cam
     idleFloorPerOvl: 1.0,   // kPa per degree: estimate
     idleFloorMax: 44,       // ... at most 44 kPa: estimate
-    idleFloorBand: 250,     // rpm above idle where the floor still holds: estimate
+    idleFloorBand: 50,      // rpm: the floor is whole at idle - 50 and gone at idle + 50 (estimate; held up to idle + 250, the Jesko and Agera RS sat 21-25 % high)
     idleFloorIdleMax: 1500, // rpm: race idles above this keep 28 kPa (boosted F2, 963 held within 1 % there): estimate
     // light crank: inertia_kgm2 below 0.7 x the default (jBase + jPerL x Vd); a control heuristic, not physics
     idleLightJr: 0.7,       // estimate
