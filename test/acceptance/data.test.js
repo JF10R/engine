@@ -89,7 +89,7 @@ test('vehicles: schema, references and gearing arithmetic', { skip: VEHICLES && 
     assert.ok(e, `${at} no engine with this id`);
     for (const k of ['mass_kg', 'weightFront', 'wheelbase_m', 'cgHeight_m', 'cd', 'frontalArea_m2']) assert.ok(Number.isFinite(v[k]) && v[k] > 0, `${at} ${k}`);
     assert.ok(v.mass_kg > 120 && v.mass_kg < 4500 && v.weightFront > 0.3 && v.weightFront < 0.7 && v.cgHeight_m < 1.1 && v.cd > 0.2 && v.cd < 0.9 && v.frontalArea_m2 > 0.4 && v.frontalArea_m2 < 4.5, `${at} out of range`);
-    assert.ok(['fwd', 'rwd', 'awd'].includes(v.drive) && ['manual', 'auto', 'dct'].includes(v.gearbox.type) && ['street', 'sport', 'track', 'slick'].includes(v.grip), `${at} enums`);
+    assert.ok(['fwd', 'rwd', 'awd'].includes(v.drive) && ['manual', 'auto', 'dct', 'sequential'].includes(v.gearbox.type) && ['street', 'sport', 'track', 'slick'].includes(v.grip), `${at} enums`);
     assert.ok((v.downforce_m2 === undefined || v.downforce_m2 >= 0 && v.downforce_m2 <= 8) && (v.aeroFront === undefined || v.aeroFront > 0 && v.aeroFront < 1), `${at} downforce`);
     const r = v.gearbox.ratios;
     assert.ok(Array.isArray(r) && r.length >= 3 && r.length <= 10 && r.every((x, i) => x > 0 && (i === 0 || x < r[i - 1])) && v.gearbox.final > 1, `${at} ratios must fall from first to top`);

@@ -64,10 +64,10 @@ function esVehicle(ES) {
     var mass = num(pick(tv.mass_kg, sv.mass_kg), 80, 8000, 'mass (kg)');
     var moto = (typeof sv.mass_kg === 'number' ? sv.mass_kg : mass) < MOTO_KG;
     var drive = moto ? 'rwd' : oneOf(pick(tv.drive, sv.drive || 'fwd'), ['fwd', 'rwd', 'awd'], 'drive');
-    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct'], 'gearbox');
-    // quickshifter (sport bikes): manual boxes only, ignored on the others
-    var qs = given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
-    if (type !== 'manual') qs = null;
+    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct', 'sequential'], 'gearbox');
+    // quickshifter (sport bikes): manual boxes only; a sequential race box (dog rings, paddles) cuts up and blips down clutch closed
+    var qs = type === 'sequential' ? 'updown' : given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
+    if (type !== 'manual' && type !== 'sequential') qs = null;
     var rbw = given(sv.rideByWire) ? sv.rideByWire : false;   // the ECU drives the throttle: its quickshifter dips it on an upshift
     if (typeof rbw !== 'boolean') fail('rideByWire must be true or false');
     var ratios = pick(tv.ratios, sg.ratios);
@@ -170,7 +170,7 @@ function esVehicle(ES) {
       shProf = shp; shProfDown = shp.down;
       Je = cf.Je; Kp = Je / 0.03; Ki = Kp / 0.1; cr = cf.curveRpm.slice(); ct = cf.curveNm.slice(); tRev = Math.max.apply(null, ct);
       S.lcW = cf.launchControl ? cf.launchControl.rpm * RPM : 0;
-      qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown'; qsP = cf.rideByWire ? QS_THR : 1;
+      qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown'; qsP = cf.rideByWire && cf.gearboxType !== 'sequential' ? QS_THR : 1;   // a race box cuts the spark with the throttle held
       if (!(S.lcW > 0)) lcSt = 0;
       lastDt = 0;
       launchSpeed();
