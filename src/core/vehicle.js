@@ -7,7 +7,14 @@ function esVehicle(ES) {
   var GRIP = 0.98;                             // a slipping clutch passes at most this share of the torque the tyre can take
   var TC_RET = 300, TC_RMAX = 30, TC_KI = 15, TC_RATE = 6, TC_TD = 0.08, PFLOOR = 0.03;   // traction: retard deg per unit error, max; throttle integral /s, max /s, slip-rate lead s; pedal floor
   var GAS_T = 0.12;                            // manual: gas given back over this time after a shift
-  var REV_BELOW = 15, REV_WC = 4, REV_WI = 1.6, REV_ZMAX = 3.5; // rev governor (PI on log pedal scale): holds redline - 15 rpm; bandwidth & integral rad/s; max log cut (e^-3.5 ≈ 0.03)
+  // rev governor, PI on the log pedal scale (docs/PHYSIQUE.md §16). REV_BELOW: hold point under the redline, rpm (main's value; 40 let R1 2nd and Panigale 6th reach the cut);
+  // REV_WC: loop crossover rad/s (estimate), REV_WI = REV_WC / 4: integral corner two octaves under it (14 deg of phase); REV_BOOST: boosted crossover factor (estimate, boost lag)
+  var REV_BELOW = 60, REV_WC = 4, REV_WI = 1, REV_BOOST = 0.5;
+  var REV_LAG = 0.10;    // speed lead, s: the time constant of the 100 ms speed filter (cancels its lag on a ramp)
+  var REV_FRIC = 0.08;   // engine friction and pumping at the redline, share of peak torque (estimate): part of the torque the throttle sets at the hold
+  var REV_EXP = 1.5;     // throttle area ~ pedal^1.5 (docs/PHYSIQUE.md §8): d ln(torque) / d ln(pedal scale) at part throttle
+  var REV_ZMAX = -Math.log(PFLOOR);   // deepest log cut: the pedal floor
+  var REV_KNEE = Math.log(2), REV_KISAT = 0.12;   // above half throttle the torque barely follows it (estimate): integral at least 0.12 /(rad/s)/s there (estimate)
   var QS_UP = 0.07, QS_DN = 0.12, QS_MAX = 0.4, QS_KI = 300; // quickshifter: shortest cut (s), downshift time (s), longest wait for the engine to reach the gear (s)
   var RMP = 0.70, RMP_T = 0.6, RMP_KP = 10, RMP_Q = 0.65;   // brake release, converter: rpm floor falls 10 % per 0.15 s for RMP_T s; its throttle gain; max traction cut
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
@@ -131,7 +138,7 @@ function esVehicle(ES) {
 
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, kiRev, revWc, revWi, hardCut, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProf, shProfDown;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, jRev, revB, hardCut, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProf, shProfDown;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0, kw = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, revI: 0, sRev: 1, weF: 0, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -143,14 +150,14 @@ function esVehicle(ES) {
     var lcOn = false, lcSt = 0, lcG = 0;             // launch control: requested; 0 off, 1 holding the rpm, 2 launching; launch gear
     var atCap = false, cvSeed = false;               // launch: the clutch has reached the grip cap (engine torque now holds N_L); converter launch seeded
     var running = false, armed = true, moved = false;   // run clock
-    var out = { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false, softLim: false };
+    var out = { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false };
 
     function load(cf) {
       ratios = cf.ratios.slice(); n = ratios.length; fin = cf.final; R = cf.radius; mEff = cf.mEff; Jr = cf.Jr;
       Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; kc = cf.kc; dfK = cf.dfK; F1 = cf.F1; d1 = cf.d1; F2 = cf.F2; d2 = cf.d2; muA = cf.mu; eta = cf.eta;
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; wRev = (redR - REV_BELOW) * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
-      hardCut = !!cf.hardCut; revWc = cf.boost ? REV_WC * 0.5 : REV_WC; revWi = cf.boost ? REV_WI * 0.35 : REV_WI;
+      hardCut = !!cf.hardCut; revB = cf.boost ? REV_BOOST : 1;
       auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
       var shp = SHIFT_PROFILES[cf.shiftProfile] || SHIFT_PROFILES.sport;
       shProf = shp; shProfDown = shp.down;
@@ -162,7 +169,7 @@ function esVehicle(ES) {
       launchSpeed();
     }
     function launchSpeed() { S.wNL = (idleR + 300 + S.pedal * S.pedal * Math.max(0, 0.45 * redR - idleR)) * RPM; }
-    function setGear(k) { g = k; S.iG = k >= 0 ? ratios[k] * fin : 0; var jEq = k >= 0 ? Je + mEff * R * R / (S.iG * S.iG) : 0; kRev = k >= 0 && !hardCut ? revWc * jEq / tRev : 0; kiRev = k >= 0 && !hardCut ? revWi * kRev : 0; S.TgG = k >= 0 ? GRIP * Fmax * (R + Jr / (mEff * R)) / (S.iG * eta) : -1; }   // TgG: clutch torque at the grip in this gear
+    function setGear(k) { g = k; S.iG = k >= 0 ? ratios[k] * fin : 0; jRev = k >= 0 ? Je + mEff * R * R / (S.iG * S.iG) : 0; S.TgG = k >= 0 ? GRIP * Fmax * (R + Jr / (mEff * R)) / (S.iG * eta) : -1; }   // TgG: clutch torque at the grip in this gear
     function unit(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }
 
     function reset() {
@@ -390,14 +397,14 @@ function esVehicle(ES) {
       var B = A * wr + (Tt > 0 ? Tt * iG * eta : Tt * iG);
       var cap = g >= 0 ? c * Tcap : 0, capHi = hi >= 0 && hi < cap ? hi : cap, capLo = lo >= 0 && lo < cap ? lo : cap;
       var ki = kc * iG * (we >= wg ? eta : 1), Kx = FKV / (v > 2 ? v : 2), KR = Kx * R;
-      var Tl = 0, Fx, w1, bt = B + KR * v, at = A + KR * R;
+      var Tl = 0, Fx, w1, bt = B + KR * v, at = A + KR * R, onRoad = true;   // onRoad: the tyre is under its force peak
       if (cap > 0) {
         w1 = (bt + ki * we) / (at + ki * iG); Tl = kc * (we - w1 * iG);
         if (Tl > capHi || Tl < -capLo) { Tl = Tl > 0 ? capHi : -capLo; w1 = (bt + Tl * iG * (Tl > 0 ? eta : 1)) / at; }
       } else w1 = bt / at;
       Fx = Kx * (w1 * R - v);
       if (Fx > FmV || Fx < -FmV) {
-        Fx = Fx > 0 ? FmV : -FmV;
+        Fx = Fx > 0 ? FmV : -FmV; onRoad = false;
         var b2 = B - Fx * R;
         if (cap > 0) {
           w1 = (b2 + ki * we) / (A + ki * iG); Tl = kc * (we - w1 * iG);
@@ -444,25 +451,20 @@ function esVehicle(ES) {
         govI = govI < 0 ? 0 : govI > 1 ? 1 : govI;
         S.govI = govI; sGov = 1 - unit(govI + 30 * eg);
       }
-      // rev governor (PI on log pedal scale + road-load feed-forward): in gear on drive-by-wire engines, holds redline - REV_BELOW on
-      // the 100 ms mean speed; body-acceleration lead anticipates fast lower-gear ramps with zero firing ripple. Hard cut backstop sits above redline.
+      // rev governor: PI on the log pedal scale, gains sized for the inertia of the engaged gear and the torque at the hold.
+      // Only with the driveline on the road (clutch or lock-up closed, tyre under its peak): otherwise the hard cut is the limiter.
       var weF = S.weF + (we - S.weF) * kw, sRev = 1; S.weF = weF;
-      if (!hardCut && g >= 0 && shDur === 0 && pedal >= 0.02) {
-        var er = weF - wRev, weLead = weF + (aF > 0 ? 0.10 * aF * iG / R : 0), erLead = weLead - wRev;
-        if (er > 0 || erLead > 0 || S.revI > 0) {
-          var kiEff = er > 15 * RPM && kiRev < 0.12 ? 0.12 : kiRev;
-          var revI = er < -100 * RPM ? 0 : S.revI + kiEff * er * dt;
-          if (erLead > 0) {
-            var rL = ((kAero * v1 * v1 + Froll) * R / (iG * eta) + 0.08 * tRev) / tRev;
-            if (rL > 0.98) rL = 0.98; else if (rL < 0.05) rL = 0.05;
-            var zFF = -Math.log(rL) * (erLead < 30 * RPM ? erLead / (30 * RPM) : 1);
-            if (revI < zFF) revI = zFF;
-          }
-          if (revI < 0) revI = 0; else if (revI > REV_ZMAX) revI = REV_ZMAX;
-          S.revI = revI;
-          var z = revI + kRev * er;
-          if (z > 0) sRev = Math.exp(z > REV_ZMAX ? -REV_ZMAX : -z);
-        }
+      if (!hardCut && g >= 0 && shDur === 0 && lock && c >= 1 && onRoad && pedal >= 0.02) {
+        var er = weF + REV_LAG * aF * iG / R - wRev, revI = S.revI;
+        var tOp = (kAero * v1 * v1 + Froll) * R / (iG * eta) + REV_FRIC * tRev;   // torque the throttle sets at the hold
+        var kp = REV_WC * revB * jRev / (REV_EXP * tOp);
+        if (er > 0 && revI === 0 && S.sRev === 1) revI = tOp < tRev ? Math.log(tRev / tOp) : 0;   // engaging: start at the road-load throttle
+        var ki = REV_WI * revB * kp;
+        revI += (er > 0 && revI < REV_KNEE && ki < REV_KISAT ? REV_KISAT : ki) * er * dt;
+        revI = revI < 0 ? 0 : revI > REV_ZMAX ? REV_ZMAX : revI;
+        S.revI = revI;
+        var z = revI + kp * er;
+        if (z > 0) sRev = Math.exp(z > REV_ZMAX ? -REV_ZMAX : -z);
       } else S.revI = 0;
       S.sTcs = sTcs; S.sGov = sGov; S.sRev = sRev;
 
@@ -492,7 +494,7 @@ function esVehicle(ES) {
       var sc = pS * sEl;   // electronics never look like a lift: pedal × scale >= PFLOOR while the foot is down
       if (pS > 0 && pedal >= PFLOOR && sc * pedal < PFLOOR) sc = PFLOOR / pedal;
       out.pedalScale = sc;
-      out.pedalMin = pMin; out.ignCut = cut; out.retard_deg = ret; out.revHold = sRev < 0.99; out.softLim = !hardCut && g >= 0;
+      out.pedalMin = pMin; out.ignCut = cut; out.retard_deg = ret; out.revHold = sRev < 0.99;
       return out;
     }
 

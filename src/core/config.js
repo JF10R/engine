@@ -39,7 +39,6 @@ function esConfig(ES) {
     var idle = numIn(pick(tune.idle, spec.idle), 300, 6000, 'idle (rpm)');
     var redline = numIn(pick(tune.redline, spec.redline), 1500, 20000, 'redline (rpm)');
     if (redline < idle + 1000) fail('redline (' + redline + ') must exceed idle (' + idle + ') by at least 1000 rpm');
-    var limiterMode = spec.hardCut === true ? 'hard' : spec.limiter === undefined ? 'soft' : oneOf(spec.limiter, ['soft', 'hard'], 'spec.limiter');
     var valves = spec.valvesPerCyl === undefined ? 4 : numIn(spec.valvesPerCyl, 2, 5, 'valvesPerCyl');
     var injection = oneOf(spec.injection || 'port', ['port', 'direct', 'dual'], 'injection');
     var position = oneOf(spec.position || 'front', ['front', 'mid', 'rear'], 'position');
@@ -246,7 +245,7 @@ function esConfig(ES) {
       breath: numIn(pick(spec.breath, 1), 0.5, 1.6, 'spec.breath'),   // §14 valve-flow coefficient, fitted per engine; tune never sets it
       n: n, bore: bore, stroke: stroke, rod: 1.65 * stroke, cr: cr, vdCyl: vdCyl, vdTotal: vdTotal,
       fire: lay.fire.slice(), bank: lay.bank.slice(),
-      idle: idle, redline: redline, limiter: limiterMode, npp: npp, pEst: pEst, tRated: tRated,
+      idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
       // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)
       tqCap: boosted && !Array.isArray(tune.induction) && rated.torque_Nm > 0 ? Math.max(rated.torque_Nm, pEst * 1000 / (npp * Math.PI / 30)) : 0,
       inertia: spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : K.jBase + K.jPerL * vdL,   // crank+flywheel+clutch at the crank

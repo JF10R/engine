@@ -393,7 +393,8 @@ test('8q. at its redline in top gear the throttle holds the engine: no fuel cut,
   ]) {
     const spec = B.specById(id), run = listen(spec, sec), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4)), n = tr.map(t => t.rpm);
     ck.ok(tr.every(t => t.gear === t.gearCount && t.limiter && !t.fuelCut), `${id}: top gear, limiter lamp on, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut`);
-    ck.ok(Math.min(...n) > spec.redline - 80 && Math.max(...n) < spec.redline + 25, `${id}: held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm around ${spec.redline}`);
+    // band: main's 80 rpm on the GT-R (7100 rpm) as a share of the redline, since the speed ripple of a held engine scales with its speed
+    ck.ok(Math.min(...n) > spec.redline * (1 - 80 / 7100) && Math.max(...n) < spec.redline, `${id}: held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm under ${spec.redline}`);
     ck.ok(chop(lev) <= 3, `${id}: level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
   }
   // manual lower-gear holds: wide throttle band still settles with zero fuel cuts and <= 3 dB level stray

@@ -91,9 +91,7 @@ function esSim(ES) {
       if (S.starterT > 0) S.starterT -= dt;
       if (!starter && rpm < K.stallRpm && S.running) S.stalled = true;
       S.running = C.engineOn && !S.stalled;
-      var soft = veh !== null && vo.softLim;
-      if (rpm > (soft ? redline + K.limiterOver : redline)) S.limiter = true;
-      else if (rpm < (soft ? redline + K.limiterBackLo : redline - K.limiterHyst)) S.limiter = false;
+      if (rpm > redline) S.limiter = true; else if (rpm < redline - K.limiterHyst) S.limiter = false;
       // decel cut re-arms only after the pedal is pressed again, so a resume overshoot cannot cut twice
       if (ped >= 0.02) S.cutArmed = true;
       if (ped < 0.02 && S.cutArmed && rpm > idle + K.decelCutAbove) S.decelCut = true;
@@ -481,7 +479,7 @@ function esSim(ES) {
     var S = ES.engineBuild(cfg, fs, seed, { rpm: opts.rpm, warm: !!opts.warm });
     var M = ES.mixCreate(fs, seed, S);
     var C = { pedal: 0, pedalE: 0, retard: 0, engineOn: true, load: 0, holdW: 2500 * Math.PI / 30, gear: 2, motored: false, thrFix: -1,
-      veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false, softLim: false } };
+      veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false } };
     // cylinders already past intake closing get their combustion now, so the first cycle is fired
     for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };

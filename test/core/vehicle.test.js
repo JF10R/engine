@@ -53,8 +53,7 @@ function fakeEngine(spec, vc, curve, delay = 0) {
     e.thr += (cmd - e.thr) * dt / 0.04;
     let thr = e.thr;
     if (delay > 0) { thr = line[li]; line[li] = e.thr; li = (li + 1) % line.length; }
-    const limHi = o.softLim ? red + 60 : red, limLo = o.softLim ? red + 20 : red - 120;
-    if (n > limHi) e.limCut = true; else if (n < limLo) e.limCut = false;
+    if (n > red) e.limCut = true; else if (n < red - 120) e.limCut = false;
     if (n < 150 && !e.off) e.stalled = true;
     const fired = !(e.off || e.limCut || o.ignCut || ((delay > 0 ? thr : cmd) < 0.02 && n > idle + 600) || e.stalled), f = fr(n);
     e.Tnet = (fired ? (1 - (1 - thr) ** 2) * (Q.torqueAt(curve, n) + f) * (1 - 0.02 * o.retard_deg) : 0) - f * Math.min(1, n / 100);
@@ -787,37 +786,51 @@ test('soft rev limiter: PI holds redline in gear without cutting; hardCut / limi
   assert.strictEqual(ES.buildVehicle({ ...specOf(F458), hardCut: true }, {}).hardCut, true);
   assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: 'hard' }, {}).hardCut, true);
   assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: 'soft' }, {}).hardCut, false);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: null }, {}).hardCut, false);
   assert.throws(() => ES.buildVehicle({ ...specOf(F458), limiter: 'bounce' }, {}), /unknown spec\.limiter 'bounce'/);
 
-  // Manual 2nd gear on Ferrari 458 (wide throttle band): PI soft limiter holds steady with softLim=true and revHold=true
+  // Manual 2nd gear on Ferrari 458 (wide throttle band): the PI holds steady under the redline, the lamp on
   const softRig = rig(F458, { controls: { shiftMode: 'manual', gearReq: 1 } });
   softRig.reset();
   softRig.until(s => s.speed_kmh > 70, 10, { pedal: 1, brake: 0 });
   softRig.set({ gearReq: 2 });
-  let sawSoftLim = false, sawRevHold = false;
-  const softTr = softRig.run(8, undefined, o => { if (o.softLim) sawSoftLim = true; if (o.revHold) sawRevHold = true; });
-  const tail = softTr.slice(-300), nTail = tail.map(s => s.rpm);
-  t.diagnostic(`458 M2 soft: ${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)} / ${softRig.spec.redline} rpm, scale ${minOf(tail, 'scale').toFixed(3)}..${maxOf(tail, 'scale').toFixed(3)}`);
-  assert.ok(sawSoftLim && sawRevHold, 'softLim and revHold active in gear');
-  assert.ok(Math.min(...nTail) > softRig.spec.redline - 60 && Math.max(...nTail) < softRig.spec.redline + 15, `458 M2 held smoothly near redline (${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)})`);
+  let sawRevHold = false;
+  const softTr = softRig.run(8, undefined, o => { if (o.revHold) sawRevHold = true; });
+  const tail = softTr.slice(-300), nTail = tail.map(s => s.rpm), red = softRig.spec.redline;
+  t.diagnostic(`458 M2 soft: ${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)} / ${red} rpm, scale ${minOf(tail, 'scale').toFixed(3)}..${maxOf(tail, 'scale').toFixed(3)}`);
+  assert.ok(sawRevHold, 'revHold active in gear');
+  // the hold point is redline - 60 (vehicle.js REV_BELOW); 20 rpm either side is the band gate 8q allows in top gear
+  assert.ok(Math.min(...nTail) > red - 80 && Math.max(...nTail) < red, `458 M2 held under the redline (${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)})`);
   assert.ok(maxOf(tail, 'scale') < 0.5, `throttle closed cleanly by PI (max scale ${maxOf(tail, 'scale').toFixed(3)})`);
-
-  // Neutral: softLim must be false once in neutral (hard cut owns neutral)
-  softRig.run(0.05, { gearReq: 0, pedal: 0 });
-  let neutSoft = false;
-  softRig.run(0.15, undefined, o => { if (o.softLim) neutSoft = true; });
-  assert.strictEqual(neutSoft, false, 'softLim is false in neutral');
+  assert.ok(!softRig.eng.limCut && softRig.eng.maxRpm <= red + 30, `458 M2: no hard cut in the hold, peak ${softRig.eng.maxRpm.toFixed(0)} rpm`);
 
   // Per-engine hardCut: true keeps pedalScale at 1 and lets the hard cut at redline act
   const hardRig = rig(F458, { spec: { ...specOf(F458), hardCut: true }, controls: { shiftMode: 'manual', gearReq: 2 } });
   hardRig.reset();
-  let hardSoft = false, hardHold = false;
-  const hardTr = hardRig.run(8, { pedal: 1, brake: 0 }, o => { if (o.softLim) hardSoft = true; if (o.revHold) hardHold = true; });
+  let hardHold = false;
+  const hardTr = hardRig.run(8, { pedal: 1, brake: 0 }, o => { if (o.revHold) hardHold = true; });
   const hTail = hardTr.slice(-200);
-  assert.strictEqual(hardSoft, false, 'hardCut: softLim stays false');
   assert.strictEqual(hardHold, false, 'hardCut: revHold stays false');
   assert.ok(hTail.every(s => s.scale > 0.99), 'hardCut: pedalScale stays at 1');
   assert.ok(hardRig.eng.maxRpm >= hardRig.spec.redline, `hardCut: engine hits redline (${hardRig.eng.maxRpm.toFixed(0)} >= ${hardRig.spec.redline})`);
+});
+
+// #22 review: the integral floor made 1st gear oscillate (GT-R throttle 0.03..1.00). The gains now follow the gear's reflected inertia.
+test('soft rev limiter: 1st gear held at full throttle in manual, GT-R and Camry', t => {
+  for (const id of ['nissan-gtr-r35', CAMRY]) {
+    const r = rig(id, { controls: { shiftMode: 'manual', gearReq: 1 } }); r.reset();
+    r.run(6, { pedal: 1, brake: 0 });
+    let n = 0, cut = 0;
+    const tail = r.run(3, undefined, () => { n++; if (r.eng.limCut) cut++; }), red = r.spec.redline, nT = tail.map(s => s.rpm);
+    const sw = maxOf(tail, 'scale') - minOf(tail, 'scale');
+    t.diagnostic(`${id} M1, last 3 s: ${Math.min(...nT).toFixed(0)}..${Math.max(...nT).toFixed(0)} / ${red} rpm, scale ${minOf(tail, 'scale').toFixed(3)}..${maxOf(tail, 'scale').toFixed(3)}, hard cut ${(100 * cut / n).toFixed(1)} %`);
+    assert.ok(tail.every(s => s.gear === 1 && s.speed_kmh > 30), `${id}: still in 1st and moving`);
+    // a held loop keeps one throttle: the oscillation it replaces swung 0.03..1.00; 0.05 is a fifth of the smallest hold throttle seen (estimate)
+    assert.ok(sw < 0.05, `${id}: pedal scale swings ${sw.toFixed(3)} in the hold`);
+    // the hold sits 60 rpm under the hard cut: in a steady hold the cut never fires
+    assert.strictEqual(cut, 0, `${id}: hard cut ${(100 * cut / n).toFixed(1)} % of the last 3 s`);
+    assert.ok(Math.max(...nT) < red, `${id}: ${Math.max(...nT).toFixed(0)} rpm under the redline ${red}`);
+  }
 });
 
 // ---------------------------------------------------------------- shift profiles (#21)
