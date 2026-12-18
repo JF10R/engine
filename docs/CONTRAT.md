@@ -74,7 +74,7 @@ Both files end with `if (typeof module !== 'undefined') module.exports = …;`.
   intake: 'stock',                       // 'stock' | 'open' | 'itb'
   induction: null,                       // null = catalog; [] = naturally aspirated; else list:
                                          // { type:'turbo', count:1..4, boost_kPa, size:0..1, bov:'recirc'|'atmo'|'none' }
-                                         // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa }
+                                         // { type:'supercharger', kind:'roots'|'twinscrew'|'centrifugal', boost_kPa, driveRatio?, blades?, splitter?, bov? }
   exhaust: { variant: 'stock',           // 'stock' | 'sport' | 'straight' | 'open'
              headers: null, crossover: null, layout: null, diameterScale: 1 },
   vehicle: { mass_kg: null, final: null, ratios: null, gearboxType: null, tire: null, cd: null, frontalArea_m2: null,
@@ -127,7 +127,7 @@ Additional telemetry: `spl_dB` (physical level at the mic). Stage 2: `blower_rpm
 `cfg.vehicle` exists if and only if the kernel supports driving: the page uses it to enable Drive mode.
 `ES.features = { induction: bool, drive: bool }`: what this kernel actually simulates. While `induction` is false, the `induction` array is accepted and ignored, and the page states this clearly on the Forced induction group and on boosted engine spec sheets. No silent control without a label.
 `cfg.induction` carries the values resolved by the kernel (`size`, `boost_kPa`): the page displays those.
-Telemetry: `{ rpm, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `torque_Nm` and `power_kW`: averaged over 720°.
+Telemetry: `{ rpm, crank_deg, pedal, throttle, map_kPa, boost_kPa, torque_Nm, power_kW, airflow_gps, lambda, egt_K, ve, residual, pmax_bar, backpressure_kPa, turbo_rpm: [], fuelCut, limiter, running, stemRms: { exhaust, intake, mech } }`. `crank_deg`: crank angle in degrees, `0 <= crank_deg < 720`; 0 = cylinder 1 at firing top dead centre (cylinder i fires at `cfg.fire[i]`, `fire[0] = 0`). Like every field, it is the state after the last sample of the last block `process` rendered. `torque_Nm` and `power_kW`: averaged over 720°.
 
 Loading: `src/core/index.js` defines `var ES_PARTS = [esConst, …]` (load order) and `function esLoad() { const ES = {}; for (const f of ES_PARTS) f(ES); return ES; }`.
 In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.
@@ -137,6 +137,7 @@ In Node, `require('./src/core/index.js')` returns an already-loaded `ES`.
 No sound, no dependency on the rest of the kernel: tested standalone with a fake engine (a torque curve).
 ```js
 vcfg = ES.buildVehicle(spec, tune)   // pure, plain JSON-able; spec.vehicle or the generic sedan; applies tune.vehicle; throws a clear Error
+rpm = ES.upshiftRpm(vcfg, pedal)     // pure: the automatic upshift speed decide() uses (PHYSIQUE.md §16)
 veh = ES.createVehicle(vcfg)
 veh.setControls(partial)             // { pedal, brake, shiftMode, gearReq, tcs, runReset, launch }
 out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s); T_net = indicated − friction torque (N·m)
@@ -158,6 +159,7 @@ veh.reconfigure(vcfg)                // keeps speed, gear (clamped), and timers
 
 - AudioWorklet source: `ES_PARTS.map(String).join('\n')`, then `var ES_PARTS=[names]`, `esLoad`, then the bootstrap. Try `Blob`, then `data:`, then fall back to the main thread (scheduled buffers).
 - Messages to the worklet: `{ type: 'config', cfg }`, `{ type: 'controls', … }`. To the page: `{ type: 'telemetry', … }` at 30 Hz.
+- The host adds `audio_t` to each telemetry message: the `AudioContext` time (s) at which the telemetry's sample (the last one rendered) ends on the render timeline (worklet: block start `currentTime` + block length; main thread: end of the last scheduled chunk). `host.audioLead(audio_t)` gives the seconds until it is heard (`audio_t − ctx.currentTime + baseLatency + outputLatency`; 0 when unknown); the engine view draws `crank_deg − 6 · rpm · lead`.
 - `AudioContext` created on click only. No download button.
 - Placeholder core: `src/audio/stub-core.js` exposes the same `ES_PARTS` and `esLoad`, with the same API.
 
