@@ -383,8 +383,38 @@ test('8p. a quickshift bike: the cut is never louder than the pull, downshifts l
 
 // #22: the full cut of the rev limiter banged about 12 times a second on a car at its redline in top gear (GT-R, 307 km/h).
 test('8q. at its redline in top gear the throttle holds the engine: no fuel cut, a steady speed and level', opt, () => {
-  const spec = B.specById('nissan-gtr-r35'), run = listen(spec, 40), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4)), n = tr.map(t => t.rpm);
-  assert.ok(tr.every(t => t.gear === t.gearCount && t.limiter && !t.fuelCut), `top gear, limiter lamp on, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut`);
-  assert.ok(Math.min(...n) > spec.redline - 80 && Math.max(...n) < spec.redline, `held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm under ${spec.redline}`);
-  assert.ok(chop(lev) <= 3, `level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+  const ck = checks();
+  for (const [id, sec] of [
+    ['nissan-gtr-r35', 40],
+    ['ferrari-458-italia-f136fb', 42],
+    ['ducati-panigale-1199-superquadro', 34],
+    ['porsche-911-gt3-r-992', 32],
+    ['oreca-07-gk428', 32]
+  ]) {
+    const spec = B.specById(id), run = listen(spec, sec), tr = run.tr.slice(-rows(4)), lev = run.lev.slice(-rows(4)), n = tr.map(t => t.rpm);
+    ck.ok(tr.every(t => t.gear === t.gearCount && t.limiter && !t.fuelCut), `${id}: top gear, limiter lamp on, ${tr.filter(t => t.fuelCut).length} row(s) of fuel cut`);
+    ck.ok(Math.min(...n) > spec.redline - 80 && Math.max(...n) < spec.redline + 25, `${id}: held at ${Math.min(...n).toFixed(0)} to ${Math.max(...n).toFixed(0)} rpm around ${spec.redline}`);
+    ck.ok(chop(lev) <= 3, `${id}: level strays ${chop(lev).toFixed(1)} dB from its 140 ms median`);
+  }
+  // manual lower-gear holds: wide throttle band still settles with zero fuel cuts and <= 3 dB level stray
+  for (const [id, gear, maxSec] of [['nissan-gtr-r35', 5, 35], ['toyota-camry-a25a', 4, 45], ['lamborghini-aventador-l539', 6, 35]]) {
+    const spec = B.specById(id), c = car(spec, {}, { mic: 'rear' }), tr = [], lev = []; c.reset();
+    let locked = false, held = 0;
+    for (let t = 0, ctl = { pedal: 1, brake: 0 }; t < maxSec; t += 0.5, ctl = undefined) {
+      const r = c.run(0.5, ctl), per = r.L.length / r.trace.length;
+      if (!locked && r.trace[r.trace.length - 1].gear >= gear) { c.sim.setControls({ shiftMode: 'manual', gearReq: gear }); locked = true; }
+      r.trace.forEach((x, k) => { let e = 0; const i0 = Math.round(k * per), i1 = Math.round((k + 1) * per); for (let i = i0; i < i1; i++) { const m = 0.5 * (r.L[i] + r.R[i]); e += m * m; } lev.push(10 * Math.log10(Math.max(e / (i1 - i0), 1e-24))); });
+      tr.push(...r.trace);
+      if (locked && r.trace[r.trace.length - 1].rpm > spec.redline - 150 && ++held >= 12) break;
+    }
+    const tail = tr.slice(-rows(4)), tailLev = lev.slice(-rows(4));
+    ck.ok(tail.every(t => t.gear === gear && t.limiter && !t.fuelCut), `${id} manual ${gear}: limiter lamp on, ${tail.filter(t => t.fuelCut).length} row(s) of fuel cut`);
+    ck.ok(chop(tailLev) <= 3, `${id} manual ${gear}: level strays ${chop(tailLev).toFixed(1)} dB from its 140 ms median`);
+  }
+  // per-engine hardCut: true keeps the classic fuel-cut rev limiter
+  const hardSpec = { ...B.specById('nissan-gtr-r35'), hardCut: true };
+  const hRun = listen(hardSpec, 12, { shiftMode: 'manual', gearReq: 1 });
+  const hTail = hRun.tr.slice(-rows(3));
+  ck.ok(hTail.some(t => t.fuelCut && t.limiter), 'hardCut: true takes fuel cuts at redline');
+  ck.done();
 });

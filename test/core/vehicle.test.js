@@ -53,7 +53,8 @@ function fakeEngine(spec, vc, curve, delay = 0) {
     e.thr += (cmd - e.thr) * dt / 0.04;
     let thr = e.thr;
     if (delay > 0) { thr = line[li]; line[li] = e.thr; li = (li + 1) % line.length; }
-    if (n > red) e.limCut = true; else if (n < red - 120) e.limCut = false;
+    const limHi = o.softLim ? red + 60 : red, limLo = o.softLim ? red + 20 : red - 120;
+    if (n > limHi) e.limCut = true; else if (n < limLo) e.limCut = false;
     if (n < 150 && !e.off) e.stalled = true;
     const fired = !(e.off || e.limCut || o.ignCut || ((delay > 0 ? thr : cmd) < 0.02 && n > idle + 600) || e.stalled), f = fr(n);
     e.Tnet = (fired ? (1 - (1 - thr) ** 2) * (Q.torqueAt(curve, n) + f) * (1 - 0.02 * o.retard_deg) : 0) - f * Math.min(1, n / 100);
@@ -776,4 +777,45 @@ test('downforce: at 250 km/h it adds mu·Fd to the brakes and the traction limit
   const vt = go('track'), vs = go('slick');
   t.diagnostic(`458 after 1 s: track ${vt.toFixed(1)} km/h, slick ${vs.toFixed(1)} km/h`);
   assert.ok(vs > vt * 1.03, `slick ${vs.toFixed(2)} km/h, track ${vt.toFixed(2)} km/h after 1 s`);
+});
+
+// ---------------------------------------------------------------- PI soft rev limiter & hardCut (#22)
+
+test('soft rev limiter: PI holds redline in gear without cutting; hardCut / limiter: "hard" bypasses it', t => {
+  // Per-engine field parsing and validation
+  assert.strictEqual(ES.buildVehicle(specOf(F458), {}).hardCut, false);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), hardCut: true }, {}).hardCut, true);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: 'hard' }, {}).hardCut, true);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: 'soft' }, {}).hardCut, false);
+  assert.throws(() => ES.buildVehicle({ ...specOf(F458), limiter: 'bounce' }, {}), /unknown spec\.limiter 'bounce'/);
+
+  // Manual 2nd gear on Ferrari 458 (wide throttle band): PI soft limiter holds steady with softLim=true and revHold=true
+  const softRig = rig(F458, { controls: { shiftMode: 'manual', gearReq: 1 } });
+  softRig.reset();
+  softRig.until(s => s.speed_kmh > 70, 10, { pedal: 1, brake: 0 });
+  softRig.set({ gearReq: 2 });
+  let sawSoftLim = false, sawRevHold = false;
+  const softTr = softRig.run(8, undefined, o => { if (o.softLim) sawSoftLim = true; if (o.revHold) sawRevHold = true; });
+  const tail = softTr.slice(-300), nTail = tail.map(s => s.rpm);
+  t.diagnostic(`458 M2 soft: ${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)} / ${softRig.spec.redline} rpm, scale ${minOf(tail, 'scale').toFixed(3)}..${maxOf(tail, 'scale').toFixed(3)}`);
+  assert.ok(sawSoftLim && sawRevHold, 'softLim and revHold active in gear');
+  assert.ok(Math.min(...nTail) > softRig.spec.redline - 60 && Math.max(...nTail) < softRig.spec.redline + 15, `458 M2 held smoothly near redline (${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)})`);
+  assert.ok(maxOf(tail, 'scale') < 0.5, `throttle closed cleanly by PI (max scale ${maxOf(tail, 'scale').toFixed(3)})`);
+
+  // Neutral: softLim must be false once in neutral (hard cut owns neutral)
+  softRig.run(0.05, { gearReq: 0, pedal: 0 });
+  let neutSoft = false;
+  softRig.run(0.15, undefined, o => { if (o.softLim) neutSoft = true; });
+  assert.strictEqual(neutSoft, false, 'softLim is false in neutral');
+
+  // Per-engine hardCut: true keeps pedalScale at 1 and lets the hard cut at redline act
+  const hardRig = rig(F458, { spec: { ...specOf(F458), hardCut: true }, controls: { shiftMode: 'manual', gearReq: 2 } });
+  hardRig.reset();
+  let hardSoft = false, hardHold = false;
+  const hardTr = hardRig.run(8, { pedal: 1, brake: 0 }, o => { if (o.softLim) hardSoft = true; if (o.revHold) hardHold = true; });
+  const hTail = hardTr.slice(-200);
+  assert.strictEqual(hardSoft, false, 'hardCut: softLim stays false');
+  assert.strictEqual(hardHold, false, 'hardCut: revHold stays false');
+  assert.ok(hTail.every(s => s.scale > 0.99), 'hardCut: pedalScale stays at 1');
+  assert.ok(hardRig.eng.maxRpm >= hardRig.spec.redline, `hardCut: engine hits redline (${hardRig.eng.maxRpm.toFixed(0)} >= ${hardRig.spec.redline})`);
 });

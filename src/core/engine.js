@@ -285,12 +285,12 @@ function esEngine(ES) {
     S.cm = f64(); S.cT = f64(); S.cmb = f64(); S.cV = f64(); S.cP = f64(); S.cPhi = f64(); S.cH = f64();
     S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
     S.cQ1 = f64(); S.cA1 = f64(); S.cD1 = f64(); S.cX1 = f64(); S.cQ2 = f64(); S.cA2 = f64(); S.cD2 = f64(); S.cX2 = f64();
-    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
+    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cIvc = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
     S.theta = 0; S.omega = rpm0 * Math.PI / 30;
     for (i = 0; i < n; i++) {
       var ph = -cfg.fire[i]; ph -= 720 * Math.floor(ph / 720);
       var V = S.tab.V[Math.round(ph * 4) % ES.TAB_N];
-      S.cPhi[i] = ph; S.cV[i] = V; S.cT[i] = K.T0; S.cm[i] = initP * V / (K.R * K.T0); S.cmb[i] = 0.05 * S.cm[i];
+      S.cPhi[i] = ph; S.cIvc[i] = ph >= cfg.cam.ivc ? 1 : 0; S.cV[i] = V; S.cT[i] = K.T0; S.cm[i] = initP * V / (K.R * K.T0); S.cmb[i] = 0.05 * S.cm[i];
       S.cP[i] = initP; S.tpN[i] = 0; S.tpD[i] = 0;
     }
     // chunk stems

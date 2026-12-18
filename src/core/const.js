@@ -25,7 +25,7 @@ function esConst(ES) {
     holdBw: 4, holdIw: 0.8,
     // §8 ECU
     idleCdaMin: 0.002, idleCdaMax: 0.08, idleMapKp: 0.04, idleMapKi: 0.02, idleItbGain: 0.25, idleHoldoff: 1, idleSoftWind: 1, idleBandT: 1.5, idleMapI0: 28, idleUKp: 4, idleUKi: 6, idleRpmHz: 10, mapHz: 20, lambdaRich: 0.88, ca50Base: 8, ca50Idle: 14, ca50PerKPa: 0.06,
-    limiterHyst: 120, decelCutAbove: 600, decelMap: 22, decelResume: 250, popsAbove: 900, popsThrottle: 0.06, popsProb: 0.35,
+    limiterHyst: 120, limiterOver: 60, limiterBackLo: 20, decelCutAbove: 600, decelMap: 22, decelResume: 250, popsAbove: 900, popsThrottle: 0.06, popsProb: 0.35,
     vvtOvl: 10, dieselGovKp: 0.5, dieselGovKi: 1,
     // tunables: idle load feed-forward (indicated efficiency x VE), P gain multiplier below the setpoint, manifold fill (MAP deficit threshold, gain)
     idleFfEta: 0.38, idleKpUp: 3, idleFillE: 0.1, idleFillK: 300,
