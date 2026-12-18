@@ -332,7 +332,11 @@
   function buildPicker() {
     var root = $('engine-picker'), btn = $('engine-pick'), panel = $('engine-panel'), input = $('engine-input'), list = $('engine-list'), hint = $('engine-hint');
     // Rows are built once; filtering only hides them, so 100 entries stay cheap.
-    var opts = CATALOG.map(function (s, i) {
+    // Shown in alphabetical order of the name (it starts with the make, then the model); the row id keeps the catalogue index.
+    var byName = CATALOG.map(function (s, i) { return { s: s, i: i, k: norm(engineName(s)) }; });
+    byName.sort(function (a, b) { return a.k.localeCompare(b.k, 'en', { numeric: true }) || a.i - b.i; });
+    var opts = byName.map(function (e) {
+      var s = e.s, i = e.i;
       var cur = el('span', { class: 'est cur', text: tr('picker.current') });
       var nm = el('span', { class: 'opt-name', text: engineName(s) }, [cur]), ft = el('span', { class: 'opt-facts', text: factsOf(s, true) });
       var li = el('li', { id: 'engine-opt-' + i, role: 'option', 'aria-selected': 'false' }, [nm, ft]);
