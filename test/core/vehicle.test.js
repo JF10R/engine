@@ -812,6 +812,61 @@ test('downforce: at 250 km/h it adds mu·Fd to the brakes and the traction limit
   assert.ok(vs > vt * 1.03, `slick ${vs.toFixed(2)} km/h, track ${vt.toFixed(2)} km/h after 1 s`);
 });
 
+// ---------------------------------------------------------------- PI soft rev limiter & hardCut (#22)
+
+test('soft rev limiter: PI holds redline in gear without cutting; hardCut / limiter: "hard" bypasses it', t => {
+  // Per-engine field parsing and validation
+  assert.strictEqual(ES.buildVehicle(specOf(F458), {}).hardCut, false);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), hardCut: true }, {}).hardCut, true);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: 'hard' }, {}).hardCut, true);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: 'soft' }, {}).hardCut, false);
+  assert.strictEqual(ES.buildVehicle({ ...specOf(F458), limiter: null }, {}).hardCut, false);
+  assert.throws(() => ES.buildVehicle({ ...specOf(F458), limiter: 'bounce' }, {}), /unknown spec\.limiter 'bounce'/);
+
+  // Manual 2nd gear on Ferrari 458 (wide throttle band): the PI holds steady under the redline, the lamp on
+  const softRig = rig(F458, { controls: { shiftMode: 'manual', gearReq: 1 } });
+  softRig.reset();
+  softRig.until(s => s.speed_kmh > 70, 10, { pedal: 1, brake: 0 });
+  softRig.set({ gearReq: 2 });
+  let sawRevHold = false;
+  const softTr = softRig.run(8, undefined, o => { if (o.revHold) sawRevHold = true; });
+  const tail = softTr.slice(-300), nTail = tail.map(s => s.rpm), red = softRig.spec.redline;
+  t.diagnostic(`458 M2 soft: ${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)} / ${red} rpm, scale ${minOf(tail, 'scale').toFixed(3)}..${maxOf(tail, 'scale').toFixed(3)}`);
+  assert.ok(sawRevHold, 'revHold active in gear');
+  // the hold point is redline - 60 (vehicle.js REV_BELOW); 20 rpm either side is the band gate 8q allows in top gear
+  assert.ok(Math.min(...nTail) > red - 80 && Math.max(...nTail) < red, `458 M2 held under the redline (${Math.min(...nTail).toFixed(0)}..${Math.max(...nTail).toFixed(0)})`);
+  assert.ok(maxOf(tail, 'scale') < 0.5, `throttle closed cleanly by PI (max scale ${maxOf(tail, 'scale').toFixed(3)})`);
+  assert.ok(!softRig.eng.limCut && softRig.eng.maxRpm <= red + 30, `458 M2: no hard cut in the hold, peak ${softRig.eng.maxRpm.toFixed(0)} rpm`);
+
+  // Per-engine hardCut: true keeps pedalScale at 1 and lets the hard cut at redline act
+  const hardRig = rig(F458, { spec: { ...specOf(F458), hardCut: true }, controls: { shiftMode: 'manual', gearReq: 2 } });
+  hardRig.reset();
+  let hardHold = false;
+  const hardTr = hardRig.run(8, { pedal: 1, brake: 0 }, o => { if (o.revHold) hardHold = true; });
+  const hTail = hardTr.slice(-200);
+  assert.strictEqual(hardHold, false, 'hardCut: revHold stays false');
+  assert.ok(hTail.every(s => s.scale > 0.99), 'hardCut: pedalScale stays at 1');
+  assert.ok(hardRig.eng.maxRpm >= hardRig.spec.redline, `hardCut: engine hits redline (${hardRig.eng.maxRpm.toFixed(0)} >= ${hardRig.spec.redline})`);
+});
+
+// #22 review: the integral floor made 1st gear oscillate (GT-R throttle 0.03..1.00). The gains now follow the gear's reflected inertia.
+test('soft rev limiter: 1st gear held at full throttle in manual, GT-R and Camry', t => {
+  for (const id of ['nissan-gtr-r35', CAMRY]) {
+    const r = rig(id, { controls: { shiftMode: 'manual', gearReq: 1 } }); r.reset();
+    r.run(6, { pedal: 1, brake: 0 });
+    let n = 0, cut = 0;
+    const tail = r.run(3, undefined, () => { n++; if (r.eng.limCut) cut++; }), red = r.spec.redline, nT = tail.map(s => s.rpm);
+    const sw = maxOf(tail, 'scale') - minOf(tail, 'scale');
+    t.diagnostic(`${id} M1, last 3 s: ${Math.min(...nT).toFixed(0)}..${Math.max(...nT).toFixed(0)} / ${red} rpm, scale ${minOf(tail, 'scale').toFixed(3)}..${maxOf(tail, 'scale').toFixed(3)}, hard cut ${(100 * cut / n).toFixed(1)} %`);
+    assert.ok(tail.every(s => s.gear === 1 && s.speed_kmh > 30), `${id}: still in 1st and moving`);
+    // a held loop keeps one throttle: the oscillation it replaces swung 0.03..1.00; 0.05 is a fifth of the smallest hold throttle seen (estimate)
+    assert.ok(sw < 0.05, `${id}: pedal scale swings ${sw.toFixed(3)} in the hold`);
+    // the hold sits 60 rpm under the hard cut: in a steady hold the cut never fires
+    assert.strictEqual(cut, 0, `${id}: hard cut ${(100 * cut / n).toFixed(1)} % of the last 3 s`);
+    assert.ok(Math.max(...nT) < red, `${id}: ${Math.max(...nT).toFixed(0)} rpm under the redline ${red}`);
+  }
+});
+
 // ---------------------------------------------------------------- shift profiles (#21)
 
 test('shift profiles: auto-derived by car class, Camry light-throttle shifts in the estimated band, WOT 0-100 and top speed identical', t => {
@@ -890,8 +945,8 @@ test('shift profiles: which catalogue cars each class takes (docs/PHYSIQUE.md §
   for (const e of ENGINES) if (VEHICLES[e.id]) by[ES.buildVehicle(specOf(e.id), {}).shiftProfile].push(e.id);
   assert.deepStrictEqual(by.economy.sort(), ['ford-f150-35-ecoboost-gen2', 'harley-davidson-milwaukee-eight-114', 'honda-civic-si-fc1-l15b7', 'jeep-wrangler-jl-36-pentastar',
     'ram-2500-cummins-67', 'subaru-wrx-fa24f', 'toyota-camry-a25a', 'vw-golf-tdi-ea288']);
-  assert.deepStrictEqual(by.race.sort(), ['abarth-f4-t421', 'mecachrome-v634-f3', 'mecachrome-v634t-f2', 'mercedes-amg-gt3-m159', 'oreca-07-gk428', 'porsche-911-gt3-r-992', 'porsche-963-9rd']);
-  assert.strictEqual(by.sport.length, 48);
+  assert.deepStrictEqual(by.race.sort(), ['abarth-f4-t421', 'cadillac-v-series-r-lmc55r', 'ferrari-296-gt3-f163', 'mecachrome-v634-f3', 'mecachrome-v634t-f2', 'mercedes-amg-gt3-m159', 'oreca-07-gk428', 'porsche-911-gt3-r-992', 'porsche-963-9rd']);
+  assert.strictEqual(by.sport.length, 50);
 });
 
 test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatever its class (#21)', t => {
@@ -913,5 +968,5 @@ test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatev
   const pull = (id, tune) => { const r = rig(id, { tune }); r.reset(); return r.until(s => s.speed_kmh >= 100, 30, { pedal: 1, brake: 0 }).concat(r.run(4)).map(s => [s.gear, s.rpm, s.speed_kmh]); };
   for (const id of moved) assert.deepStrictEqual(pull(id, {}), pull(id, { vehicle: { shiftProfile: 'sport' } }), `${id}: full-throttle pull differs from main's law`);
   t.diagnostic(`${cars} cars (${autos} automatic / dual clutch), ${moved.length} outside the sport class pulled: ${moved.join(', ')}`);
-  assert.ok(cars === 63 && autos === 34 && moved.length === 15, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
+  assert.ok(cars === 67 && autos === 37 && moved.length === 17, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
 });

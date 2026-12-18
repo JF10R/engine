@@ -150,7 +150,7 @@ out = veh.step(dt, omega_e, T_net)   // every sample; omega_e crank speed (rad/s
 //                         pedalMin,          // 0..1, floor on the pedal (downshift blip)
 //                         ignCut,            // true: no ignition this cycle (shift cut, launch limiter)
 //                         retard_deg,        // ignition retard requested (automatic shift)
-//                         revHold }          // true: the rev governor is closing the throttle (telemetry `limiter`)
+//                         revHold }          // true: the rev governor cuts the pedal by more than 1 %, above or below its hold point (telemetry `limiter`, with the full cut)
 veh.telemetry(t)                     // writes the stage 1b fields of §4 into t
 veh.reconfigure(vcfg)                // keeps speed, gear (clamped), and timers
 ```
