@@ -777,3 +777,49 @@ test('downforce: at 250 km/h it adds mu·Fd to the brakes and the traction limit
   t.diagnostic(`458 after 1 s: track ${vt.toFixed(1)} km/h, slick ${vs.toFixed(1)} km/h`);
   assert.ok(vs > vt * 1.03, `slick ${vs.toFixed(2)} km/h, track ${vt.toFixed(2)} km/h after 1 s`);
 });
+
+test('direct drive and hybrid electric: single-speed lock-up, torque blending within grip, and Regera 0-100 / 0-400 within 10%', t => {
+  // Regera: single-speed direct drive + hybrid electric motors
+  const reg = rig('koenigsegg-regera'); reg.reset();
+  assert.strictEqual(reg.vc.gearboxType, 'direct');
+  assert.strictEqual(reg.vc.ratios.length, 1);
+  assert.ok(reg.vc.electric && reg.vc.electric.maxPower_kW > 0);
+  let t100 = 0, t400 = 0, vmax = 0, maxSlip = 0, slipLow = false, maxErr = 0, lockedN = 0, sawWhine = false;
+  const rows = []; let k = 0;
+  reg.run(28, { pedal: 1, brake: 0 }, (o, e) => {
+    if (o.eLoad > 0.1 && o.eSpeed > 5) sawWhine = true;
+    if (k++ % 480 === 0) {
+      const s = reg.veh.telemetry({});
+      rows.push({ t: s.run.t_s, v: s.speed_kmh, gear: s.gear, cl: s.clutch, slip: s.slip, rpm: e.w / RPM });
+      if (!t100 && s.run.t100_s > 0) t100 = s.run.t100_s;
+      if (!t400 && s.speed_kmh >= 400) t400 = s.run.t_s;
+      if (s.speed_kmh > vmax) vmax = s.speed_kmh;
+      if (s.speed_kmh > 5) maxSlip = Math.max(maxSlip, s.slip);
+      const wheelRpm = (s.speed_kmh / 3.6 + s.slip * Math.max(s.speed_kmh / 3.6, 2)) / reg.vc.radius * reg.vc.ratios[0] * reg.vc.final / RPM;
+      if (s.speed_kmh > 10 && s.speed_kmh < 40 && s.clutch < 0.5 && e.w / RPM > wheelRpm * 1.3) slipLow = true;
+      if (s.speed_kmh >= 120 && s.clutch >= 0.99) { lockedN++; maxErr = Math.max(maxErr, Math.abs(e.w / RPM / wheelRpm - 1)); }
+    }
+  });
+  t.diagnostic(`Regera: 0-100 ${t100.toFixed(2)} s (pub 2.8), 0-400 ${t400.toFixed(2)} s (pub 20.68), vmax ${vmax.toFixed(1)} km/h, locked ${lockedN} rows maxErr ${(maxErr * 100).toFixed(2)} %, maxSlip ${maxSlip.toFixed(3)}`);
+  assert.ok(rows.every(x => x.gear === 1), 'single-speed direct drive never shifts out of gear 1');
+  assert.ok(slipLow, 'hydraulic coupling slips at low speed while electric motors launch');
+  assert.ok(lockedN > 50 && maxErr < 0.01, `above lock-up engine follows road speed (${(maxErr * 100).toFixed(2)} % error)`);
+  assert.ok(maxSlip < 0.25, `combined ICE + electric stays within TCS grip limit (slip ${maxSlip.toFixed(3)})`);
+  assert.ok(sawWhine, 'electric drive reports non-zero load/speed for inverter whine');
+  assert.ok(t100 > 0 && Math.abs(t100 / 2.8 - 1) < 0.10, `Regera 0-100 ${t100.toFixed(2)} s within 10% of 2.8 s`);
+  assert.ok(t400 > 0 && Math.abs(t400 / 20.68 - 1) < 0.10, `Regera 0-400 ${t400.toFixed(2)} s within 10% of 20.68 s`);
+  // Braking back to standstill unlocks cleanly and never stalls
+  reg.until(s => s.speed_kmh < 1, 15, { pedal: 0, brake: 1 });
+  assert.ok(!reg.eng.stalled && reg.veh.telemetry({}).clutch === 0, 'braking to rest unlocks coupling without stalling');
+
+  // Gemera TFG: AWD hybrid direct drive reaches 400 km/h cleanly
+  const gem = rig('koenigsegg-gemera-tfg'); gem.reset();
+  let g100 = 0, gMax = 0;
+  gem.run(22, { pedal: 1, brake: 0 }, () => {
+    const s = gem.veh.telemetry({});
+    if (!g100 && s.run.t100_s > 0) g100 = s.run.t100_s;
+    if (s.speed_kmh > gMax) gMax = s.speed_kmh;
+  });
+  t.diagnostic(`Gemera TFG: 0-100 ${g100.toFixed(2)} s (pub 1.9), vmax ${gMax.toFixed(1)} km/h (pub 400)`);
+  assert.ok(g100 > 0 && g100 < 2.5 && gMax >= 395, `Gemera TFG 0-100 ${g100.toFixed(2)} s, vmax ${gMax.toFixed(1)} km/h`);
+});

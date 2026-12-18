@@ -100,6 +100,8 @@ var I18N = (function () {
     'veh.gearbox': 'Boîte',
     'veh.gearboxVal': '{type} · {n} rapports',
     'veh.final': 'Rapport final',
+    'veh.electric': 'Électrique',
+    'veh.electricVal': '{kw} kW · {nm} N·m (élec.)',
     'veh.tires': 'Pneus',
     'veh.cd': 'Cx · surface',
     'veh.cdVal': 'Cx {cd} · {a} m²',
@@ -289,6 +291,7 @@ var I18N = (function () {
     'o.box.manual': 'Manuelle',
     'o.box.auto': 'Automatique',
     'o.box.dct': 'Double embrayage',
+    'o.box.direct': 'Prise directe',
     'o.grip.street': 'Route',
     'o.grip.sport': 'Sport',
     'o.grip.track': 'Piste'
@@ -390,6 +393,8 @@ var I18N = (function () {
     'veh.gearbox': 'Gearbox',
     'veh.gearboxVal': '{type} · {n} gears',
     'veh.final': 'Final drive',
+    'veh.electric': 'Electric drive',
+    'veh.electricVal': '{kw} kW · {nm} N·m (elec.)',
     'veh.tires': 'Tires',
     'veh.cd': 'Cd · frontal area',
     'veh.cdVal': 'Cd {cd} · {a} m²',
@@ -579,6 +584,7 @@ var I18N = (function () {
     'o.box.manual': 'Manual',
     'o.box.auto': 'Automatic',
     'o.box.dct': 'Dual-clutch',
+    'o.box.direct': 'Direct drive',
     'o.grip.street': 'Street',
     'o.grip.sport': 'Sport',
     'o.grip.track': 'Track'

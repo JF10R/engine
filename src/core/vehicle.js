@@ -45,10 +45,21 @@ function esVehicle(ES) {
     var mass = num(pick(tv.mass_kg, sv.mass_kg), 80, 8000, 'mass (kg)');
     var moto = (typeof sv.mass_kg === 'number' ? sv.mass_kg : mass) < MOTO_KG;
     var drive = moto ? 'rwd' : oneOf(pick(tv.drive, sv.drive || 'fwd'), ['fwd', 'rwd', 'awd'], 'drive');
-    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct'], 'gearbox');
+    var type = oneOf(pick(tv.gearboxType, sg.type || 'manual'), ['manual', 'auto', 'dct', 'direct'], 'gearbox');
     // quickshifter (sport bikes): manual boxes only, ignored on the others
     var qs = given(sg.quickshift) ? oneOf(sg.quickshift, ['up', 'updown'], 'quickshifter') : null;
     if (type !== 'manual') qs = null;
+    // hybrid electric drive (optional): steady full-charge power curve blended at the wheels within tyre grip & TCS
+    var els = sv.electric, el = null;
+    if (given(els)) {
+      if (typeof els !== 'object') fail('electric must be an object { maxPower_kW, maxTorque_Nm }');
+      el = {
+        maxPower_kW: num(els.maxPower_kW, 1, 5000, 'electric maxPower_kW'),
+        maxTorque_Nm: num(els.maxTorque_Nm, 1, 20000, 'electric maxTorque_Nm'),
+        axle: given(els.axle) ? oneOf(els.axle, ['fwd', 'rwd', 'awd'], 'electric axle') : drive,
+        maxSpeed_kmh: given(els.maxSpeed_kmh) ? num(els.maxSpeed_kmh, 20, 600, 'electric maxSpeed_kmh') : 450
+      };
+    }
     var ratios = pick(tv.ratios, sg.ratios);
     if (!Array.isArray(ratios) || ratios.length < 1 || ratios.length > 12) fail('gearbox ratios must be an array of 1 to 12 numbers');
     for (var k = 0; k < ratios.length; k++) {
@@ -103,8 +114,8 @@ function esVehicle(ES) {
       drive: drive, gearboxType: type, quickshift: qs, ratios: ratios.slice(), final: fin,
       tire: tire, radius: radius, grip: grip, mu: mu, cd: cd, area: area, downforce_m2: df, aeroFront: af,
       dfK: 0.5 * RHO * df, F1: F1, d1: d1, F2: F2, d2: d2,
-      weightFront: a, wheelbase: wb, cgHeight: h, limiter_kmh: limiter, launchControl: lc,
-      eta: (type === 'auto' ? 0.90 : 0.92) - (drive === 'awd' ? 0.03 : 0),
+      weightFront: a, wheelbase: wb, cgHeight: h, limiter_kmh: limiter, launchControl: lc, electric: el,
+      eta: (type === 'direct' ? 0.95 : type === 'auto' ? 0.90 : 0.92) - (drive === 'awd' ? 0.03 : 0),
       Jr: nDriven * jw, Fmax: Fmax, Tcap: 1.6 * tMax, kc: 3.2 * tMax, Je: spec.inertia_kgm2 > 0 ? spec.inertia_kgm2 : 0.06 + 0.04 * vdL,
       cvK: 1.6 * tMax * KCAL,   // converter capacity: Tp = cvK * we^2 * (1 - sr^4)
       boost: Array.isArray(ind) && ind.length > 0,   // supercharged or turbocharged: torque lags the throttle
@@ -114,7 +125,7 @@ function esVehicle(ES) {
 
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, direct, eMaxW, eMaxTq, eMaxV, Je, Kp, Ki, cr, ct;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0, kw = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, sRev: 1, weF: 0, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -126,14 +137,15 @@ function esVehicle(ES) {
     var lcOn = false, lcSt = 0, lcG = 0;             // launch control: requested; 0 off, 1 holding the rpm, 2 launching; launch gear
     var atCap = false, cvSeed = false;               // launch: the clutch has reached the grip cap (engine torque now holds N_L); converter launch seeded
     var running = false, armed = true, moved = false;   // run clock
-    var out = { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false };
+    var out = { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false, eLoad: 0, eSpeed: 0 };
 
     function load(cf) {
       ratios = cf.ratios.slice(); n = ratios.length; fin = cf.final; R = cf.radius; mEff = cf.mEff; Jr = cf.Jr;
       Fmax = cf.Fmax; FK = Fmax / KAPPA; Tcap = cf.Tcap; cvK = cf.cvK; tcK = cf.boost ? 0.5 : 1; kc = cf.kc; dfK = cf.dfK; F1 = cf.F1; d1 = cf.d1; F2 = cf.F2; d2 = cf.d2; muA = cf.mu; eta = cf.eta;
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; wRev = (redR - REV_BELOW) * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
-      auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
+      auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct'; direct = cf.gearboxType === 'direct';
+      eMaxW = cf.electric ? cf.electric.maxPower_kW * 1000 : 0; eMaxTq = cf.electric ? cf.electric.maxTorque_Nm : 0; eMaxV = cf.electric ? cf.electric.maxSpeed_kmh / 3.6 : 0;
       Je = cf.Je; Kp = Je / 0.03; Ki = Kp / 0.1; cr = cf.curveRpm.slice(); ct = cf.curveNm.slice(); tRev = Math.max.apply(null, ct);
       S.lcW = cf.launchControl ? cf.launchControl.rpm * RPM : 0;
       qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown';
@@ -214,6 +226,13 @@ function esVehicle(ES) {
     function decide(T) {
       S.since += T;
       if (S.shDur > 0) return;
+      if (direct) {   // single-speed direct drive: no gear shifts (neutral or single ratio)
+        if (manualMode) {
+          var wantD = Math.min(n, Math.max(0, Math.floor(S.req) || 0)) - 1;
+          if (wantD !== g) { setGear(wantD); if (wantD < 0) { lock = false; S.c = 0; } }
+        } else if (g < 0) setGear(0);
+        return;
+      }
       var v = S.v, w = S.wr * fin / RPM, pedal = S.pedal, brake = S.brake;   // w: gearbox-side rpm per unit gear ratio
       if (manualMode) {
         var want = Math.min(n, Math.max(0, Math.floor(S.req) || 0)) - 1;
@@ -321,7 +340,11 @@ function esVehicle(ES) {
         }
         S.shDur = shDur;
       } else if (g < 0) { c = 0; lock = false; }
-      else if (auto) {
+      else if (direct) {       // single-speed direct drive: hydraulic coupling slips below ~50 km/h, locks smoothly above
+        if (hold) { c = 0; lock = false; }
+        else if (lock) { if (wg < 1.05 * idleW) { lock = false; c = 0; } else if (c < 1) { c += dt / 0.35; if (c > 1) c = 1; slipCl = true; } }
+        else if (v >= 14 && wg > 1.2 * idleW) lock = true;
+      } else if (auto) {
         if (lock) { if (wg < 1.1 * idleW) { lock = false; c = 0; } else if (c < 1) { c += dt * 5; if (c > 1) c = 1; } }
         else if (wg > (g > 0 ? 0.85 : 0.9) * we && wg > 1.2 * idleW) lock = true;   // near the coupling point, never lugging
       } else if (hold) { c = 0; lock = false; S.lnI = 0; }
@@ -338,26 +361,36 @@ function esVehicle(ES) {
         if (wg >= 0.97 * we) lock = true;
       }
       if (!launch) atCap = false;
-      if (!auto && !(shDur > 0) && pedal < 0.02 && we > 1.03 * wg) hi = 0;   // lifted with the clutch slipping (a launch): it drags, never pushes
+      if (!auto && !direct && !(shDur > 0) && pedal < 0.02 && we > 1.03 * wg) hi = 0;   // lifted with the clutch slipping (a launch): it drags, never pushes
       if (!(shDur > 0) && S.gas < 1) { var gs = S.gas + dt / GAS_T; S.gas = gs > 1 ? 1 : gs; pS = S.gas; }
       if (slipCl && Tg >= 0 && (hi < 0 || Tg < hi)) hi = Tg;
       if (hold && we > wNL) cut = true;
 
-      // torque converter (explicit: its stiffness is small); bypassed during a shift, where c is the gearbox clutch
+      // torque converter / direct-drive hydraulic coupling (explicit); bypassed during a shift, where c is the gearbox clutch
       var Tp = 0, Tt = 0, wcM = -1;
-      if (auto && g >= 0 && shDur === 0) {   // launch control too: a brake-torque start, the converter loaded
+      if ((auto || (direct && !hold && pedal >= 0.02)) && g >= 0 && shDur === 0) {   // direct: HydraCoup opens at idle/standstill (zero idle drag/stall)
         var sr = we > 1 ? wg / we : wg;
         if (sr > 1.5) sr = 1.5; else if (sr < 0) sr = 0;
         var s2 = sr * sr;
-        Tp = cvK * we * we * (1 - s2 * s2);
+        Tp = (direct ? 0.25 * cvK : cvK) * we * we * (1 - s2 * s2);
         if (Tp > Tcap) Tp = Tcap; else if (Tp < -Tcap) Tp = -Tcap;
-        var kt = sr < 0.85 ? 1.8 - sr * 0.8 / 0.85 : 1;
+        var kt = direct ? 1 : sr < 0.85 ? 1.8 - sr * 0.8 / 0.85 : 1;
         Tt = Tp * kt;
         // engine speed at which the turbine reaches the grip: the traction regulator holds the engine there (no flare, then no fall)
-        if (Tg > 0 && !lock && !hold && brake < 0.1 && pedal >= 0.05 && sr < 0.95) {
+        if (auto && Tg > 0 && !lock && !hold && brake < 0.1 && pedal >= 0.05 && sr < 0.95) {
           wcM = Math.sqrt(Tg / (cvK * (1 - s2 * s2) * kt));
           if (!cvSeed && lcSt === 0 && we > 0.8 * wcM) { cvSeed = true; seedThr(Tg / kt, we); }   // start the throttle where the engine makes what the converter takes there
         }
+      }
+
+      // hybrid electric drive: constant-torque / constant-power wheel torque, modulated by TCS, speed governor, and rev governor
+      var Te = 0;
+      if (eMaxW > 0 && g >= 0 && brake < 0.05 && pedal >= 0.02) {
+        var sElPrev = S.sTcs < S.sGov ? S.sTcs : S.sGov; if (S.sRev < sElPrev) sElPrev = S.sRev;
+        var tLim = eMaxW / (wr > 1 ? wr : 1);
+        if (tLim > eMaxTq) tLim = eMaxTq;
+        if (eMaxV > 0 && v > 0.94 * eMaxV) { var tf = (eMaxV - v) / (0.06 * eMaxV); tLim *= tf > 0 ? tf : 0; }
+        Te = tLim * pedal * sElPrev;
       }
 
       if (pedal < 0.05 || brake >= 0.1) cvSeed = false;   // a new press, a new converter launch
@@ -367,7 +400,7 @@ function esVehicle(ES) {
       }
 
       // driven wheels: implicit in the clutch and the tyre slope, then saturation
-      var B = A * wr + (Tt > 0 ? Tt * iG * eta : Tt * iG);
+      var B = A * wr + (Tt > 0 ? Tt * iG * eta : Tt * iG) + Te;
       var cap = g >= 0 ? c * Tcap : 0, capHi = hi >= 0 && hi < cap ? hi : cap, capLo = lo >= 0 && lo < cap ? lo : cap;
       var ki = kc * iG * (we >= wg ? eta : 1), Kx = FKV / (v > 2 ? v : 2), KR = Kx * R;
       var Tl = 0, Fx, w1, bt = B + KR * v, at = A + KR * R;
@@ -390,7 +423,7 @@ function esVehicle(ES) {
       var Fb = brake * (Fd > 0 ? muMG + muA * Fd : muMG);
       var v1 = v + dt * (Fx - kAero * v * v - Froll - Fb) / mEff;
       if (v1 < 0) v1 = 0;
-      if (v1 === 0 && brake > 0.05 && (Tl + Tt) * iG < (Fb + FmV) * R) w1 = 0;   // the brakes hold the wheels at rest: a driven wheel must beat its brake and its tyre on the road
+      if (v1 === 0 && brake > 0.05 && (Tl + Tt) * iG + Te < (Fb + FmV) * R) w1 = 0;   // the brakes hold the wheels at rest: a driven wheel must beat its brake and its tyre on the road
       var aF = S.aF + ((v1 - v) * invDt - S.aF) * ka;
       var slip = (w1 * R - v1) / (v1 > 2 ? v1 : 2);
       S.v = v1; S.wr = w1; S.c = c; S.aF = aF; S.slip = slip;
@@ -456,6 +489,7 @@ function esVehicle(ES) {
       if (pS > 0 && pedal >= PFLOOR && sc * pedal < PFLOOR) sc = PFLOOR / pedal;
       out.pedalScale = sc;
       out.pedalMin = pMin; out.ignCut = cut; out.retard_deg = ret; out.revHold = sRev < 0.99;
+      out.eLoad = eMaxTq > 0 ? Te / eMaxTq : 0; out.eSpeed = eMaxW > 0 ? w1 : 0;
       return out;
     }
 

@@ -3,7 +3,7 @@
 // No waves, no clutch dynamics. It tells a driveline fault from an engine-torque fault.
 const G = 9.81, RHO = 1.2, CRR = 0.013, DRIVER = 75;
 const MU = { street: 1.0, sport: 1.3, track: 1.45 };
-const GAP = { manual: 0.35, auto: 0.25, dct: 0.09 };
+const GAP = { manual: 0.35, auto: 0.25, dct: 0.09, direct: 0 };
 
 function tireRadius(tire) {
   const m = /^(\d{3})\/(\d{2})Z?R(\d{2})$/.exec(tire);
@@ -13,7 +13,7 @@ function tireRadius(tire) {
 
 function derive(spec) {
   const v = spec.vehicle, m = v.mass_kg + DRIVER, R = tireRadius(v.tire), mu = MU[v.grip || 'street'];
-  const eta = (v.gearbox.type === 'auto' ? 0.90 : 0.92) - (v.drive === 'awd' ? 0.03 : 0);
+  const eta = (v.gearbox.type === 'direct' ? 0.95 : v.gearbox.type === 'auto' ? 0.90 : 0.92) - (v.drive === 'awd' ? 0.03 : 0);
   const k = mu * v.cgHeight_m / v.wheelbase_m, a = v.weightFront;
   let Fmax = v.drive === 'awd' ? mu * m * G : v.drive === 'rwd' ? mu * m * G * (1 - a) / (1 - k) : mu * m * G * a / (1 + k);
   if (v.drive === 'rwd') Fmax = Math.min(Fmax, m * G * a * v.wheelbase_m / v.cgHeight_m);

@@ -202,7 +202,7 @@
   // ---------- vehicle ----------
   var GENERIC_VEHICLE = { mass_kg: 1500, drive: 'fwd', gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 }, grip: 'street' };
   var DRIVES = [{ v: 'fwd', k: 'o.drive.fwd' }, { v: 'rwd', k: 'o.drive.rwd' }, { v: 'awd', k: 'o.drive.awd' }];
-  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }];
+  var BOXES = [{ v: 'manual', k: 'o.box.manual' }, { v: 'auto', k: 'o.box.auto' }, { v: 'dct', k: 'o.box.dct' }, { v: 'direct', k: 'o.box.direct' }];
   var GRIPS = [{ v: 'street', k: 'o.grip.street' }, { v: 'sport', k: 'o.grip.sport' }, { v: 'track', k: 'o.grip.track' }];
   function nameOf(list, v) { var r = list.filter(function (o) { return o.v === v; })[0]; return r ? optText(r) : String(v); }
   function baseVehicle() { return spec.vehicle || GENERIC_VEHICLE; }
@@ -234,6 +234,7 @@
     sheetRow(dl, tr('veh.drive'), nameOf(DRIVES, v.drive), ['drive'], e);
     sheetRow(dl, tr('veh.gearbox'), tr('veh.gearboxVal', { type: nameOf(BOXES, g.type), n: g.ratios ? g.ratios.length : '—' }), ['gearbox.type', 'gearbox.ratios', 'gearbox'], e);
     sheetRow(dl, tr('veh.final'), fmt(g.final, 3), ['gearbox.final', 'gearbox'], e);
+    if (v.electric) sheetRow(dl, tr('veh.electric'), tr('veh.electricVal', { kw: Math.round(v.electric.maxPower_kW), nm: Math.round(v.electric.maxTorque_Nm) }), ['electric', 'electric.maxPower_kW', 'electric.maxTorque_Nm'], e);
     sheetRow(dl, tr('veh.tires'), v.tire || '—', ['tire'], e);
     sheetRow(dl, tr('veh.cd'), tr('veh.cdVal', { cd: fmt(v.cd, 2), a: fmt(v.frontalArea_m2, 2) }), ['cd', 'frontalArea_m2'], e);
     sheetRow(dl, tr('veh.limiter'), v.limiter_kmh ? fmt(v.limiter_kmh) + ' km/h' : tr('veh.noLimiter'), ['limiter_kmh'], e);

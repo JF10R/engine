@@ -459,6 +459,22 @@ var VEHICLE_CATALOG = {
   tire: '345/30R20', grip: 'track', downforce_m2: 1.61, aeroFront: 0.40, cd: 0.37, frontalArea_m2: 1.873,
   limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 447 },
   sources: ['https://www.koenigsegg.com/technical-specifications-agera-rs', 'https://en.wikipedia.org/wiki/Koenigsegg_Agera'],
-  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] }
+  estimated: ['cgHeight_m', 'gearbox', 'cd', 'aeroFront', 'limiter_kmh'] },
+'koenigsegg-regera': {
+  mass_kg: 1590, drive: 'rwd', weightFront: 0.44, wheelbase_m: 2.662, cgHeight_m: 0.45,
+  gearbox: { type: 'direct', ratios: [1.0], final: 2.73 },
+  electric: { maxPower_kW: 280, maxTorque_Nm: 4800, axle: 'rwd', maxSpeed_kmh: 415 },
+  tire: '345/30R20', grip: 'track', downforce_m2: 1.50, aeroFront: 0.40, cd: 0.35, frontalArea_m2: 1.87,
+  limiter_kmh: null, rated: { zeroTo100_s: 2.8, topSpeed_kmh: 404 },
+  sources: ['https://www.koenigsegg.com/model/regera', 'https://en.wikipedia.org/wiki/Koenigsegg_Regera'],
+  estimated: ['weightFront', 'cgHeight_m', 'downforce_m2', 'aeroFront', 'cd', 'electric.maxPower_kW', 'electric.maxTorque_Nm'] },
+'koenigsegg-gemera-tfg': {
+  mass_kg: 1850, drive: 'awd', weightFront: 0.45, wheelbase_m: 3.000, cgHeight_m: 0.46,
+  gearbox: { type: 'direct', ratios: [1.0], final: 2.75 },
+  electric: { maxPower_kW: 820, maxTorque_Nm: 9000, axle: 'awd', maxSpeed_kmh: 410 },
+  tire: '315/30R22', grip: 'track', cd: 0.28, frontalArea_m2: 2.10,
+  limiter_kmh: null, rated: { zeroTo100_s: 1.9, topSpeed_kmh: 400 },
+  sources: ['https://www.koenigsegg.com/model/gemera', 'https://en.wikipedia.org/wiki/Koenigsegg_Gemera'],
+  estimated: ['weightFront', 'cgHeight_m', 'gearbox.final', 'frontalArea_m2', 'electric.maxTorque_Nm'] }
 };
 if (typeof module !== 'undefined') module.exports = VEHICLE_CATALOG;

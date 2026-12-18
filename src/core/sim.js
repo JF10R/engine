@@ -280,7 +280,7 @@ function esSim(ES) {
       var tauS = starter ? K.starterT * Math.max(0, 1 - rpm / K.starterFade) : 0;
       var tauNet = tauInd - tauF;
       if (S.ind !== null) tauNet -= S.tauB;   // §11 blower drive
-      if (veh) { vo = veh.step(dt, omega, tauNet); tauL = vo.T_clutch; }
+      if (veh) { vo = veh.step(dt, omega, tauNet); tauL = vo.T_clutch; S.eLoad = vo.eLoad || 0; S.eSpeed = vo.eSpeed || 0; } else { S.eLoad = 0; S.eSpeed = 0; }
       omega += (tauNet - tauL + tauS) / J * dt;
       if (!(omega >= 0)) { omega = 0; if (loadMode === 1 && S.holdI < 0) S.holdI = 0; }
       theta = thNew;
@@ -477,7 +477,7 @@ function esSim(ES) {
     var S = ES.engineBuild(cfg, fs, seed, { rpm: opts.rpm, warm: !!opts.warm });
     var M = ES.mixCreate(fs, seed, S);
     var C = { pedal: 0, pedalE: 0, retard: 0, engineOn: true, load: 0, holdW: 2500 * Math.PI / 30, gear: 2, motored: false, thrFix: -1,
-      veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false } };
+      veh: cfg.vehicle ? ES.createVehicle(cfg.vehicle) : null, vOut: { T_clutch: 0, pedalScale: 1, pedalMin: 0, ignCut: false, retard_deg: 0, revHold: false, eLoad: 0, eSpeed: 0 } };
     // cylinders already past intake closing get their combustion now, so the first cycle is fired
     for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };

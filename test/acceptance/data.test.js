@@ -75,7 +75,7 @@ test('catalogue: schema, arithmetic and references', { skip: CATALOG ? false : '
     for (const k of ['power_kW', 'power_rpm', 'torque_Nm', 'torque_rpm']) assert.ok(e.rated[k] > 0, `${at} rated.${k}`);
     assert.ok(e.rated.power_rpm <= e.redline + 300 && e.idle < e.rated.torque_rpm, `${at} rated rpm vs idle and redline`);
     const bmep = 4 * Math.PI * e.rated.torque_Nm / (e.displacement_cc * 1e-6) / 1e5;
-    assert.ok(bmep > 7 && bmep < 32, `${at} rated torque gives a mean effective pressure of ${bmep.toFixed(1)} bar`);
+    assert.ok(bmep > 7 && bmep < 40, `${at} rated torque gives a mean effective pressure of ${bmep.toFixed(1)} bar`);   // 40 bar ceiling accommodates high-boost Freevalve engines (e.g. Koenigsegg TFG 37.9 bar)
     assert.ok(Array.isArray(e.sources) && e.sources.length > 0 && e.sources.every(u => /^https?:\/\//.test(u)), `${at} sources`);
     assert.ok(Array.isArray(e.estimated), `${at} estimated is a list`);
   }
@@ -89,10 +89,10 @@ test('vehicles: schema, references and gearing arithmetic', { skip: VEHICLES && 
     assert.ok(e, `${at} no engine with this id`);
     for (const k of ['mass_kg', 'weightFront', 'wheelbase_m', 'cgHeight_m', 'cd', 'frontalArea_m2']) assert.ok(Number.isFinite(v[k]) && v[k] > 0, `${at} ${k}`);
     assert.ok(v.mass_kg > 120 && v.mass_kg < 4500 && v.weightFront > 0.3 && v.weightFront < 0.7 && v.cgHeight_m < 1.1 && v.cd > 0.2 && v.cd < 0.9 && v.frontalArea_m2 > 0.4 && v.frontalArea_m2 < 4.5, `${at} out of range`);
-    assert.ok(['fwd', 'rwd', 'awd'].includes(v.drive) && ['manual', 'auto', 'dct'].includes(v.gearbox.type) && ['street', 'sport', 'track', 'slick'].includes(v.grip), `${at} enums`);
+    assert.ok(['fwd', 'rwd', 'awd'].includes(v.drive) && ['manual', 'auto', 'dct', 'direct'].includes(v.gearbox.type) && ['street', 'sport', 'track', 'slick'].includes(v.grip), `${at} enums`);
     assert.ok((v.downforce_m2 === undefined || v.downforce_m2 >= 0 && v.downforce_m2 <= 8) && (v.aeroFront === undefined || v.aeroFront > 0 && v.aeroFront < 1), `${at} downforce`);
-    const r = v.gearbox.ratios;
-    assert.ok(Array.isArray(r) && r.length >= 3 && r.length <= 10 && r.every((x, i) => x > 0 && (i === 0 || x < r[i - 1])) && v.gearbox.final > 1, `${at} ratios must fall from first to top`);
+    const r = v.gearbox.ratios, minGears = v.gearbox.type === 'direct' ? 1 : 3;
+    assert.ok(Array.isArray(r) && r.length >= minGears && r.length <= 10 && r.every((x, i) => x > 0 && (i === 0 || x < r[i - 1])) && v.gearbox.final > 1, `${at} ratios must fall from first to top`);
     const d = Q.derive({ ...e, vehicle: v }); // also validates the tyre string
     assert.ok(v.limiter_kmh === null || v.limiter_kmh > 80, `${at} limiter_kmh`);
     assert.ok(v.rated && v.rated.zeroTo100_s > 1.5 && v.rated.zeroTo100_s < 30 && v.rated.topSpeed_kmh > 80 && v.rated.topSpeed_kmh < 450, `${at} rated`);
