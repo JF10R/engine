@@ -258,6 +258,9 @@ function esConfig(ES) {
       return out;
     }
 
+      var jRef = K.jBase + K.jPerL * vdL;
+      var inertia = spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : jRef;
+      var idleJr = spec.inertia_kgm2 !== undefined ? clamp(inertia / jRef, 0.15, 2) : 1;
     return {
       kind: 'es-config', version: 1,
       id: spec.id || '', label: spec.label || '', layoutKey: key, layout: lay.layout || 'I',
@@ -268,7 +271,7 @@ function esConfig(ES) {
       idle: idle, redline: redline, npp: npp, pEst: pEst, tRated: tRated,
       // factory ECU mid-range torque ceiling for stock boosted calibrations (never below torque at rated power; lifted on tune.induction)
       tqCap: boosted && !Array.isArray(tune.induction) && tPub ? Math.max(tRated, pEst * 1000 / (npp * Math.PI / 30)) : 0,
-      inertia: spec.inertia_kgm2 !== undefined ? numIn(spec.inertia_kgm2, 0.005, 2, 'spec.inertia_kgm2') : K.jBase + K.jPerL * vdL,   // crank+flywheel+clutch at the crank
+      inertia: inertia, idleJr: idleJr,   // crank+flywheel+clutch at the crank; idle gain ratio (1 exact when default)
       cam: { sc: sc, durI: durI, durE: durE, ivo: ivo, ivc: ivo + durI, evo: evo, evc: evo + durE, overlap: overlap, vvtI: vvtShift * 4 / 7, vvtE: vvtShift * 3 / 7,
         nvi: nvi, nve: nve, dvi: dvi, dve: dve, liftI: (0.26 + 0.08 * sc) * dvi * (1 + 0.5 * camDur / 240), liftE: (0.26 + 0.08 * sc) * dve * (1 + 0.5 * camDur / 240) },
       ignition: { advance: advance, pops: !!ign.pops },

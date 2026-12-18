@@ -3,7 +3,8 @@
 // No waves, no clutch dynamics. It tells a driveline fault from an engine-torque fault.
 const G = 9.81, RHO = 1.2, CRR = 0.013, DRIVER = 75;
 const MU = { street: 1.0, sport: 1.3, track: 1.45 };
-const GAP = { manual: 0.35, auto: 0.25, dct: 0.09 };
+// sequential: the kernel's full-throttle upshifts on F2 and 911 GT3 R, 56 to 94 ms, mean 71 ms (test rig, 1 ms rows), wheel acceleration kept
+const GAP = { manual: 0.35, auto: 0.25, dct: 0.09, sequential: 0.07 };
 
 function tireRadius(tire) {
   const m = /^(\d{3})\/(\d{2})Z?R(\d{2})$/.exec(tire);
@@ -17,7 +18,7 @@ function derive(spec) {
   const k = mu * v.cgHeight_m / v.wheelbase_m, a = v.weightFront;
   let Fmax = v.drive === 'awd' ? mu * m * G : v.drive === 'rwd' ? mu * m * G * (1 - a) / (1 - k) : mu * m * G * a / (1 + k);
   if (v.drive === 'rwd') Fmax = Math.min(Fmax, m * G * a * v.wheelbase_m / v.cgHeight_m);
-  const Je = 0.06 + 0.04 * spec.displacement_cc / 1000;
+  const Je = spec.inertia_kgm2 !== undefined ? spec.inertia_kgm2 : 0.06 + 0.04 * spec.displacement_cc / 1000;
   return { m, R, mu, eta, Fmax, Je, ratios: v.gearbox.ratios, final: v.gearbox.final, type: v.gearbox.type, CdA: v.cd * v.frontalArea_m2, limiter: v.limiter_kmh || Infinity };
 }
 
@@ -66,7 +67,7 @@ function launch(spec, curve, { maxSeconds = 60 } = {}) {
     const locked = rpmAt(d, v, g) >= (g === 0 ? nL : idle), mCar = d.m * 1.03;
     // The crank's inertia loads the car only while the tyres hold: at the grip limit the surplus torque spins up the engine instead.
     const mEff = mCar + (locked ? d.Je * (d.ratios[g] * d.final) ** 2 * d.eta / (d.R * d.R) : 0);
-    const F = gap > 0 && d.type === 'manual' ? 0 : drive(v, g), res = resistance(d, v);   // automatic and dual clutch shift under power
+    const F = gap > 0 && d.type === 'manual' ? 0 : drive(v, g), res = resistance(d, v);   // automatic, dual clutch and sequential shift under power
     v = Math.max(0, v + Math.min((F - res) / mEff, (d.Fmax - res) / mCar) * dt);
     if (v * 3.6 > d.limiter) v = d.limiter / 3.6;
     gap -= dt; t += dt; dist += v * dt;
