@@ -20,7 +20,7 @@ function specOf(id, vehicle) {
 
 // Full-throttle net torque of the fake engine: a smooth curve through the rated points, unlike the module's three-point estimate.
 function fakeCurve(spec) {
-  const r = spec.rated, red = spec.redline, nP = Math.min(red, r.power_rpm), nT = Math.min(nP, r.torque_rpm), Tm = r.torque_Nm;
+  const r = spec.rated, red = spec.redline, nP = Math.min(red, r.power_rpm), nT = Math.min(nP, ES.torqueRefRpm(r, nP)), Tm = ES.torqueRef(r, r.power_kW, nP);   // the kernel's fallback when no torque is published (963)
   const TP = Math.min(Tm, r.power_kW * 1000 / (nP * RPM)), TR = 0.82 * TP, pts = [];
   for (let n = 500; n <= red; n += 250) pts.push(n);
   if (pts[pts.length - 1] !== red) pts.push(red);
@@ -37,7 +37,7 @@ function fakeCurve(spec) {
 // Honours pedalScale, pedalMin, ignCut, and retard_deg (−2 % torque per degree). `delay` s: the throttle reaches the
 // cylinders that much later (the real kernel answers a blip about 50 ms late); ignCut still acts at once.
 function fakeEngine(spec, vc, curve, delay = 0) {
-  const J = vc.Je, idle = vc.idle, red = vc.redline, Tr = spec.rated.torque_Nm;
+  const J = vc.Je, idle = vc.idle, red = vc.redline, Tr = ES.torqueRef(spec.rated, spec.rated.power_kW, Math.min(red, spec.rated.power_rpm));
   const fr = n => Tr * (0.06 + 0.12 * (n / red) ** 2);
   const e = { w: idle * RPM, thr: 0.1, gI: 0.1, limCut: false, stalled: false, minRpm: Infinity, maxRpm: 0, pedal: 0, Tnet: 0, off: false };
   const line = new Float64Array(Math.max(1, Math.round(delay * FS))).fill(e.thr);
