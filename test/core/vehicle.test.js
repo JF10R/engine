@@ -945,8 +945,8 @@ test('shift profiles: which catalogue cars each class takes (docs/PHYSIQUE.md §
   for (const e of ENGINES) if (VEHICLES[e.id]) by[ES.buildVehicle(specOf(e.id), {}).shiftProfile].push(e.id);
   assert.deepStrictEqual(by.economy.sort(), ['ford-f150-35-ecoboost-gen2', 'harley-davidson-milwaukee-eight-114', 'honda-civic-si-fc1-l15b7', 'jeep-wrangler-jl-36-pentastar',
     'ram-2500-cummins-67', 'subaru-wrx-fa24f', 'toyota-camry-a25a', 'vw-golf-tdi-ea288']);
-  assert.deepStrictEqual(by.race.sort(), ['abarth-f4-t421', 'mecachrome-v634-f3', 'mecachrome-v634t-f2', 'mercedes-amg-gt3-m159', 'oreca-07-gk428', 'porsche-911-gt3-r-992', 'porsche-963-9rd']);
-  assert.strictEqual(by.sport.length, 48);
+  assert.deepStrictEqual(by.race.sort(), ['abarth-f4-t421', 'cadillac-v-series-r-lmc55r', 'ferrari-296-gt3-f163', 'mecachrome-v634-f3', 'mecachrome-v634t-f2', 'mercedes-amg-gt3-m159', 'oreca-07-gk428', 'porsche-911-gt3-r-992', 'porsche-963-9rd']);
+  assert.strictEqual(by.sport.length, 50);
 });
 
 test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatever its class (#21)', t => {
@@ -968,5 +968,5 @@ test('shift profiles: at 100 % pedal every car upshifts at main\'s speed, whatev
   const pull = (id, tune) => { const r = rig(id, { tune }); r.reset(); return r.until(s => s.speed_kmh >= 100, 30, { pedal: 1, brake: 0 }).concat(r.run(4)).map(s => [s.gear, s.rpm, s.speed_kmh]); };
   for (const id of moved) assert.deepStrictEqual(pull(id, {}), pull(id, { vehicle: { shiftProfile: 'sport' } }), `${id}: full-throttle pull differs from main's law`);
   t.diagnostic(`${cars} cars (${autos} automatic / dual clutch), ${moved.length} outside the sport class pulled: ${moved.join(', ')}`);
-  assert.ok(cars === 63 && autos === 34 && moved.length === 15, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
+  assert.ok(cars === 67 && autos === 37 && moved.length === 17, `${cars} cars, ${autos} automatic / dual clutch, ${moved.length} outside sport`);
 });
