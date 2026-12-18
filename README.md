@@ -44,6 +44,7 @@ node test/acceptance/data.test.js                 # catalogue schema and consist
 node test/acceptance/catalogue.test.js            # every engine against its rated figures
 node src/ui/dom-selftest.js                       # page logic, without a browser
 node --test "test/tools/*.test.js"                # recording comparison tool and WAV reader
+node --test test/lib/bundle.test.js               # library bundle: API, parity with the kernel, host
 ```
 
 State at publication:
@@ -99,6 +100,35 @@ Inside the kernel, one audio sample goes through these steps:
 | `mix.js` | radiation of exhaust, intake and mechanical noise, microphone, room, output level |
 
 `docs/PHYSIQUE.md` holds the equations and `docs/CONTRAT.md` the interfaces between the parts.
+
+## Use it as a library
+
+The simulator also ships as one file, `engine-sound.js`, with no dependency. Get it from the GitHub releases, or build it with `node tools/build-lib.js` (writes `dist/engine-sound.js`). After a build, `examples/library.html` is a minimal page that uses it.
+
+```html
+<script src="engine-sound.js"></script>
+<script>
+  var host = EngineSound.createHost({ onTelemetry: function (t) { console.log(t.rpm); } });
+  host.setConfig(EngineSound.config('toyota-camry-a25a'));
+  host.setControls({ engineOn: true, loadMode: 'neutral', pedal: 0.4 });
+  document.querySelector('button').onclick = function () { host.start(); };   // audio needs a user gesture
+</script>
+```
+
+With Node, `const EngineSound = require('./engine-sound.js')` gives the same object; `EngineSound.kernel.createSim(cfg, { sampleRate: 48000, seed: 1 })` renders samples offline.
+
+- `version`: string.
+- `kernel`: the simulator (`buildConfig`, `calibrate`, `createSim`, ...).
+- `layouts`: the firing layouts, by key.
+- `engines`: the catalogue, an array of engine specs.
+- `vehicles`: the vehicle of each engine, by engine id.
+- `spec(id)`: a catalogue entry with its vehicle and breath; throws `unknown engine: <id>`.
+- `config(specOrId, tune)`: the simulator config for a catalogue id or your own spec object. The first call for an engine calibrates it (0.2 to 0.6 s); the result is kept per id, or per spec object.
+- `createHost(opts)`: the browser audio host (`start`, `setConfig`, `setControls`, `setVolume`, `close`).
+
+Controls and telemetry fields are in [docs/CONTRAT.md](docs/CONTRAT.md).
+
+Limits: the model is not validated against real engines. Audio starts only after a user gesture. Copy the file into your static folder and load it with a script tag, not through a bundler or a minifier: the audio worklet is rebuilt from the source text of the kernel functions (`host.getPath()` tells which audio path is live). There is no ESM `import` build. Some host error messages are still in French.
 
 ## Known limitations
 
