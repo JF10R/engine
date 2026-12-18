@@ -13,6 +13,14 @@ function esVehicle(ES) {
   var DCT_RET = 60;                            // dual clutch upshift: spark retard (deg) that takes the torque off
   var KCAL = 1 / Math.pow(2400 * RPM, 2);      // converter: 1 / omega_cal^2
   var MOTO_KG = 500;                           // catalogue mass under which the vehicle is a motorcycle
+  // Automatic upshift / coast-downshift profiles (docs/PHYSIQUE.md §16).
+  // Economy calibrated to Toyota Camry 2.5 (A25A-FKS / UB80E 8-speed, U.S. EPA / SAE 2020-01-1286):
+  // ~2000–2500 rpm upshifts at 20–30 % pedal, ~1500 rpm light-load cruise. All profiles meet at redline - 150 at 100 % pedal.
+  var SHIFT_PROFILES = {
+    economy: { lo: 0.14, exp: 1.45, down: 0.16 },
+    sport:   { lo: 0.35, exp: 0.70, down: 0.22 },
+    race:    { lo: 0.45, exp: 0.55, down: 0.28 }
+  };
   var DECIM = 16;                              // gearbox decisions every 16 samples
   var GENERIC = { mass_kg: 1500, drive: 'fwd', weightFront: 0.60, wheelbase_m: 2.70, cgHeight_m: 0.55,
     gearbox: { type: 'manual', ratios: [3.6, 2.1, 1.4, 1.05, 0.85, 0.7], final: 3.7 },
@@ -98,9 +106,13 @@ function esVehicle(ES) {
     else if (drive === 'fwd') d1 = mu * af / (1 + kk);
     else { F1 = mu * m * G * (1 - a) / Math.max(0.05, 1 - kk); d1 = mu * (1 - af) / Math.max(0.05, 1 - kk); F2 = m * G * a * wb / h; d2 = af * wb / h; }
     var jw = moto ? 0.6 : 1.0, nFree = moto ? 1 : drive === 'awd' ? 0 : 2, nDriven = moto ? 1 : drive === 'awd' ? 4 : 2;
+    var pwrToMass = pKW * 1000 / m;
+    var defaultShift = grip === 'slick' || df >= 2 ? 'race' : (grip === 'street' && pwrToMass < 180 && redline < 7500) ? 'economy' : 'sport';
+    var sp = pick(tv.shiftProfile, sv.shiftProfile);
+    var shiftProfile = given(sp) ? oneOf(sp, ['economy', 'sport', 'race'], 'shiftProfile') : defaultShift;
     return {
       generic: generic, moto: moto, mass: mass, m: m, mEff: m + nFree * jw / (radius * radius),
-      drive: drive, gearboxType: type, quickshift: qs, ratios: ratios.slice(), final: fin,
+      drive: drive, gearboxType: type, quickshift: qs, shiftProfile: shiftProfile, ratios: ratios.slice(), final: fin,
       tire: tire, radius: radius, grip: grip, mu: mu, cd: cd, area: area, downforce_m2: df, aeroFront: af,
       dfK: 0.5 * RHO * df, F1: F1, d1: d1, F2: F2, d2: d2,
       weightFront: a, wheelbase: wb, cgHeight: h, limiter_kmh: limiter, launchControl: lc,
@@ -114,7 +126,7 @@ function esVehicle(ES) {
 
   ES.createVehicle = function (vcfg) {
     // configuration, reloaded by reconfigure
-    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct;
+    var n, ratios, fin, R, mEff, Jr, Fmax, FK, Tcap, cvK, tcK, dfK, F1, d1, F2, d2, muA, kc, eta, kAero, Froll, muMG, mGR, idleR, redR, idleW, wRev, tRev, kRev, vLim, auto, dct, Je, Kp, Ki, cr, ct, shProfLo, shProfExp, shProfDown;
     var lastDt = 0, invDt = 0, A = 0, kq = 0, ka = 0, kw = 0;
     // state: doubles in one object (fields updated in place, no boxing per sample); integers and flags in the closure
     var S = { v: 0, wr: 0, c: 0, aF: 0, slip: 0, tqF: 0, lnI: 0, tcsI: 0, sTcs: 1, govI: 0, sGov: 1, sRev: 1, weF: 0, iG: 0, wNL: 0, lcW: 0, weP: 0, aE: 0,
@@ -134,6 +146,8 @@ function esVehicle(ES) {
       kAero = 0.5 * RHO * cf.cd * cf.area; Froll = CRR * cf.m * G; muMG = cf.mu * cf.m * G; mGR = cf.m * G * R;
       idleR = cf.idle; redR = cf.redline; idleW = idleR * RPM; wRev = (redR - REV_BELOW) * RPM; vLim = cf.limiter_kmh ? cf.limiter_kmh / 3.6 : 0;
       auto = cf.gearboxType === 'auto'; dct = cf.gearboxType === 'dct';
+      var shp = SHIFT_PROFILES[cf.shiftProfile] || SHIFT_PROFILES.sport;
+      shProfLo = shp.lo; shProfExp = shp.exp; shProfDown = shp.down;
       Je = cf.Je; Kp = Je / 0.03; Ki = Kp / 0.1; cr = cf.curveRpm.slice(); ct = cf.curveNm.slice(); tRev = Math.max.apply(null, ct);
       S.lcW = cf.launchControl ? cf.launchControl.rpm * RPM : 0;
       qsU = cf.quickshift === 'up' || cf.quickshift === 'updown'; qsD = cf.quickshift === 'updown';
@@ -171,7 +185,7 @@ function esVehicle(ES) {
       S.nD = S.t18 === 0 ? 201.168 : S.t14 === 0 ? 402.336 : S.t12 === 0 ? 804.672 : S.t1m === 0 ? 1609.344 : 1e12;
     }
 
-    function upRpm(p) { return idleR + (redR - 150 - idleR) * (0.35 + 0.65 * Math.pow(p, 0.7)); }
+    function upRpm(p) { return idleR + (redR - 150 - idleR) * (shProfLo + (1 - shProfLo) * Math.pow(p, shProfExp)); }
     // Full-throttle thrust in gear k at road speed s, from the three-point rated curve.
     function thrustEst(k, s) {
       var rpm = s / R * ratios[k] * fin / RPM;
@@ -230,9 +244,9 @@ function esVehicle(ES) {
         var lim = Math.min(0.9 * redR, 0.95 * up);
         for (k = 0; k < g; k++) if (w * ratios[k] < lim) { shiftTo(k); return; }
       }
-      var low = g > 1 ? Math.max(1.4 * idleR, 0.22 * redR) : 1.4 * idleR;   // coasting: come down before the engine lugs; first gear only near idle
+      var low = g > 1 ? Math.max(1.4 * idleR, shProfDown * redR) : 1.4 * idleR;   // coasting: come down before the engine lugs; first gear only near idle
       if (g > 0 && rpm < low + brake * (0.4 * redR - low) && w * ratios[g - 1] < 0.85 * redR) { shiftTo(g - 1); return; }
-      if (brake < 0.02 && pedal >= 0.05 && g < n - 1 && rpmUp >= up) {   // every gearbox holds its gear on lift-off
+      if (brake < 0.02 && pedal >= 0.02 && g < n - 1 && rpmUp >= up) {   // every gearbox holds its gear on lift-off (pedal < 2 %)
         var s = pG > 0.8 && rpmUp > 0 ? v * redR / rpmUp : v;   // full throttle: the next gear must hold the speed this gear reaches at redline
         if (thrustEst(g + 1, s) > kAero * s * s + Froll) shiftTo(g + 1);
       }

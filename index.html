@@ -72,11 +72,11 @@
       </div>
 
       <div class="pedal" id="pedal">
-        <button type="button" class="gas" id="gas" aria-pressed="false"><span data-i18n="gas">Throttle</span><small data-i18n="gas.hint">hold, or space bar</small></button>
+        <button type="button" class="gas" id="gas" aria-pressed="false"><span data-i18n="gas">Throttle</span><small data-i18n="gas.hint">hold or Space (100%) · Shift+Space (30%)</small></button>
         <button type="button" class="gas brake" id="brake" aria-pressed="false" hidden><span data-i18n="brake">Brake</span> <kbd>F</kbd><small data-i18n="brake.hint">hold</small></button>
         <div class="pedal-hold">
           <div class="row" style="margin:0">
-            <label class="lbl" for="pedal-hold" data-i18n="pedal.hold">Pedal hold</label>
+            <label class="lbl" for="pedal-hold" data-i18n="pedal.hold">Pedal hold (0–9)</label>
             <output id="pedal-hold-out" for="pedal-hold">0&#8239;%</output>
             <div class="ctl"><input type="range" id="pedal-hold" min="0" max="100" step="1" value="0"></div>
           </div>

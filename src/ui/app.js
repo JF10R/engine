@@ -635,8 +635,8 @@
   }
 
   // ---------- pedal ----------
-  var gasPtr = false, gasKey = false, ped = 0, lastSent = 0, lastSendAt = 0;
-  function releaseGas() { gasPtr = false; gasKey = false; brakePtr = false; brakeKey = false; }
+  var gasPtr = false, gasKey = 0, ped = 0, lastSent = 0, lastSendAt = 0;
+  function releaseGas() { gasPtr = false; gasKey = 0; brakePtr = false; brakeKey = false; }
   function buildPedal() {
     var g = $('gas');
     g.addEventListener('pointerdown', function (e) { gasPtr = true; try { g.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
@@ -648,8 +648,14 @@
       // Picker shortcuts: "/" (e.key, so AZERTY layouts work) or Ctrl+K; only these two keys are taken.
       if ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); openPicker(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space') { gasKey = true; e.preventDefault(); }
+      if (e.code === 'Space') { gasKey = e.shiftKey ? 0.3 : 1; e.preventDefault(); }
       else if (e.repeat) return;
+      else if (/^[0-9]$/.test(e.key) || (!e.shiftKey && /^(?:Digit|Numpad)([0-9])$/.test(e.code || ''))) {
+        var dm = /^[0-9]$/.test(e.key) ? e.key : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)[1];
+        var pv = parseInt(dm, 10) * 10;
+        $('pedal-hold').value = String(pv);
+        $('pedal-hold-out').textContent = fmt(pv) + '\u202f%';
+      }
       else if (e.key === 'b' || e.key === 'B') { if (prevVariant !== curVariant) setVariant(prevVariant); }
       else if (controls.loadMode === 'drive') {
         var k = e.key.toLowerCase();
@@ -659,7 +665,7 @@
         else if (k === 'r') doRunReset();
       }
     });
-    document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = false; if (!textual(e.target)) e.preventDefault(); } });
+    document.addEventListener('keyup', function (e) { if (e.key === 'f' || e.key === 'F') brakeKey = false; if (e.code === 'Space') { gasKey = 0; if (!textual(e.target)) e.preventDefault(); } });
     window.addEventListener('blur', releaseGas);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
@@ -671,9 +677,9 @@
       }
     });
   }
-  function gasTarget() { return Math.max(gasPtr || gasKey ? 1 : 0, parseFloat($('pedal-hold').value) / 100); }
+  function gasTarget() { return Math.max(gasPtr ? 1 : gasKey, parseFloat($('pedal-hold').value) / 100); }
   function pedalStep(dt, now) {
-    var held = gasPtr || gasKey, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
+    var held = gasPtr || gasKey > 0, target = gasTarget(), bh = brakePtr || brakeKey, go = false;
     ped = target > ped ? Math.min(target, ped + dt * 6) : Math.max(target, ped - dt * 8);
     // Auto-hold: at rest in drive mode with no throttle the page holds the brake, so nothing creeps and the next press is a standing start.
     // It lets go in the message that carries the pedal past the clock's 0.2 threshold: earlier, a car that creeps leaves rest before the clock starts.

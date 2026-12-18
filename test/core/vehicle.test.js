@@ -777,3 +777,66 @@ test('downforce: at 250 km/h it adds mu·Fd to the brakes and the traction limit
   t.diagnostic(`458 after 1 s: track ${vt.toFixed(1)} km/h, slick ${vs.toFixed(1)} km/h`);
   assert.ok(vs > vt * 1.03, `slick ${vs.toFixed(2)} km/h, track ${vt.toFixed(2)} km/h after 1 s`);
 });
+
+// ---------------------------------------------------------------- shift profiles (#21)
+
+test('shift profiles: auto-derived by car class, Camry light-throttle shifts in sourced band, WOT 0-100 and top speed identical', t => {
+  // Auto-derivation across economy, sport and race classes, plus explicit override and validation
+  assert.strictEqual(ES.buildVehicle(specOf(CAMRY), {}).shiftProfile, 'economy');
+  assert.strictEqual(ES.buildVehicle(specOf('ram-2500-cummins-67'), {}).shiftProfile, 'economy');
+  assert.strictEqual(ES.buildVehicle(specOf(C63), {}).shiftProfile, 'sport');
+  assert.strictEqual(ES.buildVehicle(specOf(F458), {}).shiftProfile, 'sport');
+  assert.strictEqual(ES.buildVehicle(specOf('porsche-911-gt3-r-992'), {}).shiftProfile, 'race');
+  assert.strictEqual(ES.buildVehicle(specOf('oreca-07-gk428'), {}).shiftProfile, 'race');
+  assert.strictEqual(ES.buildVehicle(specOf(CAMRY), { vehicle: { shiftProfile: 'race' } }).shiftProfile, 'race');
+  assert.throws(() => ES.buildVehicle(specOf(CAMRY), { vehicle: { shiftProfile: 'drift' } }), /unknown shiftProfile 'drift'/);
+
+  // Helper: record engine rpm at every upshift during a constant-pedal pull from standstill
+  function upshiftRpms(id, pedal, seconds, tune = {}) {
+    const r = rig(id, { tune }); r.reset();
+    const tr = r.run(seconds, { pedal, brake: 0 }), ups = [];
+    for (let i = 1; i < tr.length; i++) if (tr[i].gear === tr[i - 1].gear + 1 && tr[i - 1].gear >= 1) ups.push({ from: tr[i - 1].gear, to: tr[i].gear, rpm: tr[i - 1].rpm });
+    return { tr, ups };
+  }
+
+  // Toyota Camry 2.5 (UB80E 8-speed, U.S. EPA / SAE 2020-01-1286): 2000–2500 rpm light-throttle upshift band at 20–30 % pedal
+  const cam30 = upshiftRpms(CAMRY, 0.30, 25);
+  assert.ok(cam30.ups.length >= 4, `Camry at 30 % pedal: ${cam30.ups.length} upshifts`);
+  const r30 = cam30.ups.map(u => u.rpm);
+  t.diagnostic(`Camry 30 % pedal upshifts: ${cam30.ups.map(u => `${u.from}→${u.to}@${u.rpm.toFixed(0)}`).join(', ')}`);
+  assert.ok(r30.every(n => n >= 2000 && n <= 2650), `Camry 30 % pedal shifts in sourced band 2000–2650 rpm (got ${r30.map(n => Math.round(n)).join(', ')})`);
+
+  const cam20 = upshiftRpms(CAMRY, 0.20, 30);
+  assert.ok(cam20.ups.length >= 3, `Camry at 20 % pedal: ${cam20.ups.length} upshifts`);
+  t.diagnostic(`Camry 20 % pedal upshifts: ${cam20.ups.map(u => `${u.from}→${u.to}@${u.rpm.toFixed(0)}`).join(', ')}`);
+  assert.ok(cam20.ups.every(u => u.rpm >= 1800 && u.rpm <= 2300), `Camry 20 % pedal shifts in 1800–2300 rpm`);
+
+  // Very light throttle (3 % pedal, below old 5 % floor) still upshifts well below the old 3230 rpm floor
+  const rLight = rig(CAMRY); rLight.reset();
+  rLight.until(s => s.speed_kmh > 40, 20, { pedal: 0.3, brake: 0 });
+  const trLight = rLight.run(6, { pedal: 0.03 });
+  assert.ok(last(trLight).gear > trLight[0].gear && trLight[0].rpm < 2800, `Camry at 3 % pedal upshifts (${trLight[0].gear} → ${last(trLight).gear}) below old 3230 rpm floor`);
+
+  // Class ordering at 30 % pedal: economy < sport < race on the same vehicle
+  const sp30 = upshiftRpms(CAMRY, 0.30, 20, { vehicle: { shiftProfile: 'sport' } });
+  const rc30 = upshiftRpms(CAMRY, 0.30, 20, { vehicle: { shiftProfile: 'race' } });
+  const avgUp = a => a.reduce((s, x) => s + x.rpm, 0) / a.length;
+  t.diagnostic(`Camry 30 % mean upshift: economy ${avgUp(cam30.ups).toFixed(0)}, sport ${avgUp(sp30.ups).toFixed(0)}, race ${avgUp(rc30.ups).toFixed(0)} rpm`);
+  assert.ok(avgUp(cam30.ups) + 1200 < avgUp(sp30.ups) && avgUp(sp30.ups) + 300 < avgUp(rc30.ups), 'economy < sport < race at 30 % pedal');
+
+  // 100 % pedal WOT: 0-100 km/h and ungoverned top speed are bit-identical across profiles; governed steady speed identical
+  const ecoWot = fullRun(CAMRY, { tune: { vehicle: { shiftProfile: 'economy' } } });
+  const sptWot = fullRun(CAMRY, { tune: { vehicle: { shiftProfile: 'sport' } } });
+  const rceWot = fullRun(CAMRY, { tune: { vehicle: { shiftProfile: 'race' } } });
+  const ecoFree = fullRun(CAMRY, { tune: { vehicle: { shiftProfile: 'economy', limiter: false } } });
+  const sptFree = fullRun(CAMRY, { tune: { vehicle: { shiftProfile: 'sport', limiter: false } } });
+  const rceFree = fullRun(CAMRY, { tune: { vehicle: { shiftProfile: 'race', limiter: false } } });
+  t.diagnostic(`Camry WOT (governed): eco ${ecoWot.t100.toFixed(3)}s / ${ecoWot.end.speed_kmh.toFixed(2)} km/h, sport ${sptWot.t100.toFixed(3)}s / ${sptWot.end.speed_kmh.toFixed(2)} km/h, race ${rceWot.t100.toFixed(3)}s / ${rceWot.end.speed_kmh.toFixed(2)} km/h`);
+  t.diagnostic(`Camry WOT (ungoverned): eco ${ecoFree.t100.toFixed(3)}s / ${ecoFree.vmax.toFixed(2)} km/h, sport ${sptFree.t100.toFixed(3)}s / ${sptFree.vmax.toFixed(2)} km/h, race ${rceFree.t100.toFixed(3)}s / ${rceFree.vmax.toFixed(2)} km/h`);
+  assert.strictEqual(ecoWot.t100, sptWot.t100, 'Camry WOT 0-100 identical between economy and sport');
+  assert.strictEqual(ecoWot.t100, rceWot.t100, 'Camry WOT 0-100 identical between economy and race');
+  assert.ok(Math.abs(ecoWot.end.speed_kmh - sptWot.end.speed_kmh) < 0.2 && Math.abs(ecoWot.end.speed_kmh - rceWot.end.speed_kmh) < 0.2, 'Camry governed top speed identical');
+  assert.strictEqual(ecoFree.t100, sptFree.t100, 'Camry ungoverned WOT 0-100 identical');
+  assert.strictEqual(ecoFree.vmax, sptFree.vmax, 'Camry ungoverned WOT top speed bit-identical between economy and sport');
+  assert.strictEqual(ecoFree.vmax, rceFree.vmax, 'Camry ungoverned WOT top speed bit-identical between economy and race');
+});
