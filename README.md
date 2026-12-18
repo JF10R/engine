@@ -42,6 +42,7 @@ node --test test/acceptance/instruments.test.js   # readouts
 node test/acceptance/data.test.js                 # catalogue schema and consistency
 node test/acceptance/catalogue.test.js            # every engine against its rated figures
 node src/ui/dom-selftest.js                       # page logic, without a browser
+node --test "test/tools/*.test.js"                # recording comparison tool and WAV reader
 ```
 
 State at publication:

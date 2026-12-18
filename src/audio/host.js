@@ -4,7 +4,7 @@
   'use strict';
 
   // Text of the worklet bootstrap: runs inside the AudioWorkletGlobalScope, after the kernel parts.
-  // It only uses esLoad, sampleRate, registerProcessor and AudioWorkletProcessor from that scope.
+  // It only uses esLoad, sampleRate, currentTime, registerProcessor and AudioWorkletProcessor from that scope.
   function boot(procName) {
     var ES = esLoad();
     class EngineProcessor extends AudioWorkletProcessor {
@@ -47,6 +47,8 @@
             this.acc = 0;
             var t = this.sim.telemetry(), m = { type: 'telemetry' };
             for (var k in t) m[k] = t[k];
+            // currentTime is this block's start: the telemetry state is the block's last sample (CONTRAT §5 audio_t)
+            if (typeof currentTime === 'number') m.audio_t = currentTime + out[0].length / sampleRate;
             this.port.postMessage(m);
           }
         } catch (err) {
@@ -69,7 +71,7 @@
 
   function withTimeout(p, ms, what) {
     return new Promise(function (resolve, reject) {
-      var t = setTimeout(function () { reject(new Error(what + ' : délai dépassé')); }, ms);
+      var t = setTimeout(function () { reject(new Error(what + ': timed out')); }, ms);
       p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
     });
   }
@@ -87,7 +89,7 @@
 
     function buildGraph() {
       var AC = global.AudioContext || global.webkitAudioContext;
-      if (!AC) throw new Error('Web Audio indisponible dans ce navigateur.');
+      if (!AC) throw new Error('Web Audio is not available in this browser.');
       ctx = new AC({ latencyHint: 'interactive' });
       master = ctx.createGain();
       master.gain.value = volume * volume;
@@ -119,7 +121,7 @@
           if (m.type === 'telemetry') { if (opts.onTelemetry) opts.onTelemetry(m); }
           else if (m.type === 'error') fail(m.message);
         };
-        n.onprocessorerror = function () { fail('Le moteur audio (worklet) s’est arrêté.'); };
+        n.onprocessorerror = function () { fail('The audio engine (worklet) has stopped.'); };
         n.connect(master);
         node = n;
         n.port.postMessage({ type: 'config', cfg: cfg });
@@ -153,22 +155,23 @@
         if (!opts.onTelemetry) return;
         var t = sim.telemetry(), m = { type: 'telemetry' };
         for (var k in t) m[k] = t[k];
+        m.audio_t = nextTime;   // the sim has rendered up to the end of the last scheduled chunk
         opts.onTelemetry(m);
       }, 33));
-      setPath('Fil principal (tampons programmés)');
+      setPath('Main thread (scheduled buffers)');
     }
 
     // Must be called from a click handler: the AudioContext is created synchronously here.
     function start() {
       if (starting) return starting;
-      if (!cfg) return Promise.reject(new Error('Aucune configuration moteur.'));
+      if (!cfg) return Promise.reject(new Error('No engine configuration.'));
       var resumed;
       try {
         if (!ctx) buildGraph();
         resumed = ctx.resume();
       } catch (e) { return Promise.reject(e); }
       starting = Promise.resolve(resumed).then(function () {
-        if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet indisponible');
+        if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet is not available');
         return tryWorklet('blob').catch(function () { return tryWorklet('data'); });
       }).catch(function () {
         startMain();
@@ -194,6 +197,13 @@
       if (master) master.gain.setTargetAtTime(volume * volume, ctx.currentTime, 0.02);
     }
 
+    // Seconds until the sample stamped audio_t reaches the speaker (negative: already heard); 0 when unknown.
+    function audioLead(stamp) {
+      if (!ctx || typeof stamp !== 'number' || !isFinite(stamp)) return 0;
+      var lead = stamp - ctx.currentTime + (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+      return isFinite(lead) ? lead : 0;
+    }
+
     function close() {
       timers.forEach(clearInterval); timers = [];
       if (node) { try { node.disconnect(); } catch (e) {} node = null; }
@@ -207,6 +217,7 @@
       getAnalyser: function () { return analyser; },
       getSampleRate: function () { return ctx ? ctx.sampleRate : 48000; },
       getPath: function () { return path; },
+      audioLead: audioLead,
       isStarted: function () { return !!(node || sim); }
     };
   }

@@ -57,7 +57,7 @@ function esSim(ES) {
     var pin = N.pin, pout = N.pout, Zend = N.Zend, orificeB = ES.orificeB, ob = N.ob;
     var cm = S.cm, cT = S.cT, cmb = S.cmb, cV = S.cV, cP = S.cP, cPhi = S.cPhi, cH = S.cH, bagM = S.bagM, bagB = S.bagB;
     var tpN = S.tpN, tpD = S.tpD, nzE = S.nzE, nzI = S.nzI, nzE2 = S.nzE2, nzI2 = S.nzI2, nzE3 = S.nzE3, nzI3 = S.nzI3, aH = S.coef[8], fire = S.fire, priEnd = S.priEnd, runEnd = S.runEnd;
-    var cOn = S.cOn, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
+    var cOn = S.cOn, cIvc = S.cIvc, cQ1 = S.cQ1, cA1 = S.cA1, cD1 = S.cD1, cX1 = S.cX1, cQ2 = S.cQ2, cA2 = S.cA2, cD2 = S.cD2, cX2 = S.cX2, cFb0 = S.cFb0;
     var ivc = cfg.cam.ivc, evc = cfg.cam.evc, bore = cfg.bore, vdTot = cfg.vdTotal, diesel = cfg.fuel === 'diesel';
     var thr = S.thr, thrFull = S.thrFull, oCda = N.oCda, nthr = thr.length;
     var co = S.coef, aE = co[0], nzNorm = co[1];   // per-chunk constants precomputed by engineBuild
@@ -257,8 +257,10 @@ function esSim(ES) {
         dPsum += (Pn - cP[i]) * fs;
         if (Pn > S.acPmax) S.acPmax = Pn;
         // valve events: combustion decision at IVC, closing clicks
+        // latch per cycle so moving VVT (ivcE shifting as MAP changes) can neither skip nor double-fire decide()
         var phOld = cPhi[i], ivcE = ivc + shI, evcE = evc + shE;
-        if (phOld < ivcE && ph >= ivcE && ph - ivcE < 90) { cm[i] = mn; cmb[i] = mbn; decide(S, C, i, rnd); mbn = cmb[i]; mn = cm[i]; Pn = mn * R * Tn / Vn; click += 1; }
+        if (ph < phOld) cIvc[i] = 0;
+        if (cIvc[i] === 0 && ph >= ivcE && ph - ivcE < 90) { cIvc[i] = 1; cm[i] = mn; cmb[i] = mbn; decide(S, C, i, rnd); mbn = cmb[i]; mn = cm[i]; Pn = mn * R * Tn / Vn; click += 1; }
         if (phOld < evcE && ph >= evcE && ph - evcE < 90) click += 1;
         cm[i] = mn; cT[i] = Tn; cmb[i] = mbn; cV[i] = Vn; cP[i] = Pn; cPhi[i] = ph;
       }
@@ -368,7 +370,7 @@ function esSim(ES) {
         ind.whistle(k); wh += io[16];
       }
       if (ind.blowerKind === 'centrifugal') {
-        io[0] = pf; io[1] = Pv; io[22] = 0; io[23] = 0; io[6] = omega; io[7] = K.T0;
+        io[0] = pf; io[1] = Pv; io[22] = 0; io[23] = 0; io[6] = omega; io[7] = K.T0; io[25] = lift;
         ind.blower(); mc += io[17]; tw += io[17] * io[13]; S.tauB = io[18];
         ind.whistle(nt); wh += io[16];
       }
@@ -435,7 +437,7 @@ function esSim(ES) {
       Bn.ind.copyFrom(A.ind);
     }
     if (A.n === Bn.n) {
-      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cVe', 'cXr'];
+      var arr = ['cm', 'cT', 'cmb', 'cPhi', 'cH', 'bagM', 'bagB', 'tpN', 'tpD', 'nzE', 'nzI', 'nzE2', 'nzI2', 'nzE3', 'nzI3', 'cQ1', 'cA1', 'cD1', 'cX1', 'cQ2', 'cA2', 'cD2', 'cX2', 'cFb0', 'cOn', 'cIvc', 'cVe', 'cXr'];
       for (i = 0; i < arr.length; i++) { var a = A[arr[i]], b = Bn[arr[i]]; for (j = 0; j < a.length; j++) b[j] = a[j]; }
       for (j = 0; j < Bn.n; j++) {
         var ph = Bn.cPhi[j], x4 = ph * 4, k0 = x4 | 0, fr = x4 - k0, TV = Bn.tab.V;
@@ -491,7 +493,7 @@ function esSim(ES) {
     for (var ci = 0; ci < S.n; ci++) { var p0 = S.cPhi[ci]; if (p0 >= cfg.cam.ivc || p0 < 20) decide(S, C, ci, rnd); }
     var ctl = { pedal: 0, engineOn: true, loadMode: 'neutral', holdRpm: 2500, gear: 2, mic: 'rear', room: 'open', dynamics: 0.3, volume: 1, motored: false };
     var pending = null, pendMap = null, fadeMode = 0, settle = 0;   // 0 none, 1 fading out to swap, 3 muted settle, 2 fading in
-    var tel = { rpm: 0, pedal: 0, throttle: 0, map_kPa: 0, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1, egt_K: 0,
+    var tel = { rpm: 0, crank_deg: 0, pedal: 0, throttle: 0, map_kPa: 0, boost_kPa: 0, torque_Nm: 0, power_kW: 0, airflow_gps: 0, lambda: 1, egt_K: 0,
       ve: 0, residual: 0, pmax_bar: 0, backpressure_kPa: 0, spl_dB: 0, turbo_rpm: [], blower_rpm: 0, fuelCut: false, limiter: false, running: true,
       stemRms: { exhaust: 0, intake: 0, mech: 0 } }, noTurbo = tel.turbo_rpm;
     function num(v, lo, hi, d) { return typeof v === 'number' && isFinite(v) ? (v < lo ? lo : v > hi ? hi : v) : d; }
@@ -539,7 +541,7 @@ function esSim(ES) {
     };
     sim.telemetry = function () {
       var cfgs = S.cfg;
-      tel.rpm = S.omega * 30 / Math.PI; tel.pedal = C.pedal; tel.throttle = cfgs.fuel === 'diesel' ? S.fuelFrac || 0 : S.throttle || 0;
+      tel.rpm = S.omega * 30 / Math.PI; tel.crank_deg = S.theta; tel.pedal = C.pedal; tel.throttle = cfgs.fuel === 'diesel' ? S.fuelFrac || 0 : S.throttle || 0;
       tel.map_kPa = S.mapCyc; tel.boost_kPa = Math.max(0, S.mapCyc - K.P0 / 1000);
       tel.torque_Nm = S.tq; tel.power_kW = S.pw; tel.airflow_gps = S.air * 1000;
       tel.lambda = S.fuelOn ? S.lambda : 9.99; tel.egt_K = S.Tport; tel.ve = S.ve; tel.residual = S.xr; tel.pmax_bar = S.pmax;
