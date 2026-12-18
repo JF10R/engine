@@ -285,7 +285,7 @@ function esEngine(ES) {
     S.cm = f64(); S.cT = f64(); S.cmb = f64(); S.cV = f64(); S.cP = f64(); S.cPhi = f64(); S.cH = f64();
     S.bagM = f64(); S.bagB = f64(); S.tpN = f64(); S.tpD = f64(); S.nzE = f64(); S.nzI = f64(); S.nzE2 = f64(); S.nzI2 = f64(); S.nzE3 = f64(); S.nzI3 = f64();
     S.cQ1 = f64(); S.cA1 = f64(); S.cD1 = f64(); S.cX1 = f64(); S.cQ2 = f64(); S.cA2 = f64(); S.cD2 = f64(); S.cX2 = f64();
-    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
+    S.cFb0 = f64(); S.cOn = new Int32Array(n); S.cIvc = new Int32Array(n); S.cVe = f64(); S.cXr = f64();
     S.theta = 0; S.omega = rpm0 * Math.PI / 30;
     for (i = 0; i < n; i++) {
       var ph = -cfg.fire[i]; ph -= 720 * Math.floor(ph / 720);
@@ -302,6 +302,9 @@ function esEngine(ES) {
     S.jetHp = new Float64Array(N.nop); S.jetLp = new Float64Array(N.nop); S.jetLp2 = new Float64Array(N.nop); S.jetX = new Float64Array(N.nop);
     // controller and crank state (carried by reconfigure)
     S.rpmF = rpm0; S.mapF = (S.plenum >= 0 ? initP : K.P0) / 1000; S.pedalS = 0;
+    var wIvc0 = cfg.vvt ? Math.max(0, Math.min(1, (S.mapF - 45) / 40)) : 1;
+    var ivc0 = cfg.cam.ivc + (cfg.vvt ? cfg.cam.vvtI * (1 - wIvc0) : 0);
+    for (i = 0; i < n; i++) S.cIvc[i] = S.cPhi[i] >= ivc0 ? 1 : 0;
     // idle throttle guess: choked flow that feeds the displacement at 28 kPa, VE 0.75
     var thrA = 0, ti; for (ti = 0; ti < S.thrFull.length; ti++) thrA += S.thrFull[ti];
     var uIdle = (28000 / (K.R * K.T0)) * cfg.vdTotal * cfg.idle / 120 * 0.75 / (K.orK * K.P0 / Math.sqrt(K.R * K.T0) * thrA);
