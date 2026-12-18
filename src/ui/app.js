@@ -188,7 +188,7 @@
     sheetRow(dl, tr('sheet.fuel'), (spec.fuel === 'diesel' ? tr('fuel.diesel') : tr('fuel.gasoline')) + (spec.injection ? tr('sheet.injection', { x: INJ[spec.injection] ? tr('inj.' + spec.injection) : spec.injection }) : ''), ['fuel', 'injection']);
     var ddPow = sheetRow(dl, tr('sheet.power'), tr('sheet.powerVal', { kw: fmt(r.power_kW), hp: fmt(r.power_kW * 1.35962), rpm: fmt(r.power_rpm) }), ['rated.power_kW', 'rated.power_rpm', 'power_kW', 'power_rpm']);
     if (tr('sheet.powerTip')) ddPow.setAttribute('title', tr('sheet.powerTip'));
-    sheetRow(dl, tr('sheet.torque'), tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }), ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
+    sheetRow(dl, tr('sheet.torque'), r.torque_Nm > 0 ? tr('sheet.torqueVal', { nm: fmt(r.torque_Nm), rpm: fmt(r.torque_rpm) }) : '—', ['rated.torque_Nm', 'rated.torque_rpm', 'torque_Nm', 'torque_rpm']);
     sheetRow(dl, tr('sheet.redline'), tr('sheet.rpmVal', { v: fmt(spec.redline) }), ['redline']);
     sheetRow(dl, tr('sheet.idle'), tr('sheet.rpmVal', { v: fmt(spec.idle) }), ['idle']);
     var ul = $('sources'); ul.textContent = '';

@@ -54,7 +54,7 @@ var ENGINE_BREATH = {
   'porsche-911-carrera-s-992': 0.84,
   'porsche-911-gt3-9912': 1.42,
   'porsche-911-gt3-r-992': 1.6,
-  'porsche-963-9rd': 1,
+  'porsche-963-9rd': 0.96,
   'ram-2500-cummins-67': 0.65,
   'subaru-brz-gr86-fa24': 1.12,
   'subaru-wrx-fa24f': 0.77,
