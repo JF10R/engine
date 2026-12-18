@@ -28,6 +28,19 @@ function esInduction(ES) {
     blowerRatio: 2, blowerSwept: 0.57, blowerFill: 0.9, centriNref: 60000,   // swept 0.55 -> 0.57 and / (1 - leak): stage 2 measurement
     lobes: { roots: 6, twinscrew: 8 }, depth: { roots: 0.3, twinscrew: 0.1 }, leak: { roots: 0.15, twinscrew: 0.08 },
     rootsEta: 0.85, teeth: 30, wGear: 0.002,
+    // splitter impeller (exit pass = blades, inducer pass = blades / 2): levels relative to wS, wB, wH
+    splitShaft: 6.0,           // shaft line x wS (+15.6 dB): estimate, to be set against a reference recording (#16)
+    splitInducer: 0.20,        // inducer pass x wB: estimate, to be set against a reference recording (#16)
+    splitExit: 0.28,           // exit pass x wB: estimate, to be set against a reference recording (#16)
+    splitHiss: 0.35,           // hiss x wH: estimate, to be set against a reference recording (#16)
+    // splitter blade-pass fade (Hz): the 12-blade pass at 9.2:1 crosses 8 kHz at 4350 rpm, so the plain 8-10 kHz fade would
+    // drop it over most of the range; 16 kHz stays under fs/2. Bounds: estimate
+    splitFadeLo: 12000, splitFadeHi: 16000,
+    // valveless centrifugal lift-off (bov 'none'): chirp levels relative to wS, wB, wH, and the surge pulse rate
+    chirpShaft: 6.5,           // estimate, to be set against a reference recording (#16)
+    chirpBlade: 0.65,          // estimate, to be set against a reference recording (#16)
+    chirpHiss: 9.0,            // estimate, to be set against a reference recording (#16)
+    surgeHz: 28,               // estimate, fixed: not derived from the charge volume (#16)
     // wiring (stage 2) ⚙: charge volume / Vd, compressor-inlet pressure smoothing (Hz), blow-off valve (area / throttle
     // area, vent pipe length m, opening time s, turbulence n), Roots bypass (area / throttle area, pedal open..shut, time s),
     // intercooler (T = T0 + icK (T_out - T0)), outlet temperature smoothing (s), rich mixture above this boost (kPa)
@@ -155,7 +168,7 @@ function esInduction(ES) {
   // closure variable would be boxed on every call. Slots:
   var IO = { Pin: 0, Pout: 1, mExh: 2, Tup: 3, PtUp: 4, PtDown: 5, wCrank: 6, Tin: 7,
     mdotC: 8, cda: 9, frac: 10, PR: 11, omega: 12, Tout: 13, Pc: 14, Pt: 15, whistle: 16,
-    bMdot: 17, bTorque: 18, bRpm: 19, bPR: 20, gear: 21, Zin: 22, Zout: 23, boostReq: 24 };
+    bMdot: 17, bTorque: 18, bRpm: 19, bPR: 20, gear: 21, Zin: 22, Zout: 23, boostReq: 24, lift: 25 };
   ES.INDUCTION_IO = IO;
 
   // fs: sample rate (Hz), 48000 if omitted; dt = 1/fs for every call.
@@ -178,7 +191,9 @@ function esInduction(ES) {
     for (k = 0; k < nt; k++) { om[k] = tu[k].omegaIdle; At[k] = tu[k].At * tsh[k]; }
     var aH = 1 - Math.exp(-TWO_PI * IK.hissFc / fs), aWg = IK.wgTau > 0 ? 1 - Math.exp(-dt / IK.wgTau) : 1;
     var rpmTel = new Array(nt); for (k = 0; k < nt; k++) rpmTel[k] = 0;
-    var io = new Float64Array(26), st = new Float64Array(5);   // st: blower rotor angle, gear phase, relief integrator, relief opening, outlet pressure
+    // st: blower rotor angle, gear phase, relief integrator, relief opening, outlet pressure (Roots / twin-screw), surge
+    // phase, surge envelope (centrifugal)
+    var io = new Float64Array(26), st = new Float64Array(7);
     io[IO.frac] = 1; io[IO.PR] = 1; io[IO.Tout] = T0; io[IO.bPR] = 1; io[IO.boostReq] = 1;
 
     // One sample of turbo k. In: Pin, Pout (compressor inlet, charge), mExh (exhaust flow through turbine + wastegate,
@@ -208,13 +223,13 @@ function esInduction(ES) {
     }
 
     // Whistle of shaft k (§11), after turbo(k) or, for the centrifugal impeller (k = turbos), after blower(): shaft line,
-    // blade-pass line (full under 8 kHz, gone at 16 kHz) and broadband hiss. Reads io[PR], io[mdotC]. Out: io[whistle],
+    // blade-pass line (full under 8 kHz, gone at 10 kHz; 12 and 16 with a splitter) and broadband hiss. Reads io[PR], io[mdotC]. Out: io[whistle],
     // a mass-flow injection (kg/s).
     function whistle(k) {
       var u = sh[k], f = om[k] / TWO_PI, blN = u.blades || IK.blades, fb = blN * f, PR = io[11], mc = io[8];
       var s = phS[k] + TWO_PI * f * dt; if (s >= TWO_PI) s -= TWO_PI * Math.floor(s / TWO_PI); phS[k] = s;
       var b = phB[k] + TWO_PI * fb * dt; if (b >= TWO_PI) b -= TWO_PI * Math.floor(b / TWO_PI); phB[k] = b;
-      var fLo = u.splitter ? 12000 : IK.fadeLo, fHi = u.splitter ? 16000 : IK.fadeHi;
+      var fLo = u.splitter ? IK.splitFadeLo : IK.fadeLo, fHi = u.splitter ? IK.splitFadeHi : IK.fadeHi;
       var fade = fb <= fLo ? 1 : fb >= fHi ? 0 : (fHi - fb) / (fHi - fLo);
       // both lines ~ the loading m_ref (PR - 1) (stage 2); the blade pass also x (w/w_ref)^2: its rotor-locked field radiates
       // better as the tip Mach rises (cut off at low tip speed), so it is gone at idle (exponent non mesuré).
@@ -228,24 +243,25 @@ function esInduction(ES) {
         var fb2 = 0.5 * fb;
         var b2 = phB2[k] + TWO_PI * fb2 * dt; if (b2 >= TWO_PI) b2 -= TWO_PI * Math.floor(b2 / TWO_PI); phB2[k] = b2;
         var fade2 = fb2 <= fLo ? 1 : fb2 >= fHi ? 0 : (fHi - fb2) / (fHi - fLo);
-        tone = ld * (IK.wS * 6.0 * Math.sin(s) + IK.wB * r2 * (0.20 * fade2 * Math.sin(b2) + 0.28 * fade * Math.sin(b)));
+        tone = ld * (IK.wS * IK.splitShaft * Math.sin(s) + IK.wB * r2 * (IK.splitInducer * fade2 * Math.sin(b2) + IK.splitExit * fade * Math.sin(b)));
       } else {
         tone = ld * (IK.wS * Math.sin(s) + IK.wB * r2 * fade * Math.sin(b));
       }
       // hiss: compressor flow x (shaft / reference speed)^2, tip speed (stage 2: flow alone put the GTI idle at -6.5 dB in 4-10 kHz)
-      var hGain = u.splitter ? 0.35 * IK.wH : IK.wH;
+      var hGain = u.splitter ? IK.splitHiss * IK.wH : IK.wH;
       var out = tone + hGain * (mc > 0 ? mc : 0) * r2 * (h - h2) * 4;
       // valveless centrifugal lift-off surge/flutter chirp (e.g. Ninja H2 bov:'none'): pulsed reverse-flow modulation of impeller & hiss
-      if (centri && k === nt && st[3] > 1e-6) {
-        var ch = st[3] * u.mRef;
-        out += ch * (IK.wS * 6.5 * Math.sin(s) + IK.wB * 0.65 * fade * Math.sin(b) + IK.wH * 9.0 * (h - h2));
+      if (centri && k === nt && st[6] > 1e-6) {
+        var ch = st[6] * u.mRef;
+        out += ch * (IK.wS * IK.chirpShaft * Math.sin(s) + IK.wB * IK.chirpBlade * fade * Math.sin(b) + IK.wH * IK.chirpHiss * (h - h2));
       }
       io[16] = out;
     }
 
     // Crank-driven blower: speed = ratio x crank. Roots/twin-screw: displacement flow pulsed at lobe pass, minus leakage,
     // solved with the port impedances Zin, Zout (pipe ends: P_in = a_in - Zin m, P_out = a_out + Zout m; 0 = given pressures);
-    // centrifugal: the turbo compressor map at the given pressures. In: Pin, Pout (a_in, a_out), Zin, Zout, wCrank, Tin.
+    // centrifugal: the turbo compressor map at the given pressures. In: Pin, Pout (a_in, a_out), Zin, Zout, wCrank, Tin,
+    // boostReq (Roots / twin-screw relief), lift (1 = driver lift-off: centrifugal surge with bov 'none').
     // Out: bMdot, bTorque (taken from the crank), bRpm, bPR, Tout; centrifugal also mdotC and PR for whistle(turbos).
     function blower() {
       var b = bl, aIn = io[0], aOut = io[1], wCrank = io[6], Tin = io[7], Zi = io[22], Zo = io[23];
@@ -255,16 +271,16 @@ function esInduction(ES) {
         var r = wc / b.omegaRef, prm = 1 + (b.PRref - 1) * r * r, ec = PR > 1 ? (PR - 1) / (prm - 1) : 0;
         m = prm <= 1 || ec >= 1 ? 0 : b.mRef * r * Math.sqrt(1 - ec * ec);
         // valveless centrifugal supercharger (bov === 'none'): on closed-throttle lift-off under boost, trapped charge
-        // surges back across the stalled impeller at ~28 Hz, relieving charge pressure and exciting the lift-off chirp
-        if (b.bov === 'none' && io[24] < 0.05 && PR > 1.04) {
-          var sph = st[2] + TWO_PI * 28 * dt; if (sph >= TWO_PI) sph -= TWO_PI * Math.floor(sph / TWO_PI); st[2] = sph;
+        // surges back across the stalled impeller at IK.surgeHz, relieving charge pressure and exciting the lift-off chirp
+        if (b.bov === 'none' && io[25] > 0.5 && PR > 1.04) {
+          var sph = st[5] + TWO_PI * IK.surgeHz * dt; if (sph >= TWO_PI) sph -= TWO_PI * Math.floor(sph / TWO_PI); st[5] = sph;
           var pulse = 0.5 + 0.5 * Math.sin(sph);
           var envT = Math.min(1, (PR - 1) / 0.45) * (0.25 + 0.75 * pulse);
-          st[3] += Math.min(1, 60 * dt) * (envT - st[3]);
-          m -= b.mRef * 0.25 * st[3];
-        } else if (st[3] > 0) {
-          st[3] -= Math.min(st[3], 18 * dt * st[3] + 1e-6);
-          if (b.bov === 'none' && PR > 1.01) m -= b.mRef * 0.25 * st[3];
+          st[6] += Math.min(1, 60 * dt) * (envT - st[6]);
+          m -= b.mRef * 0.25 * st[6];
+        } else if (st[6] > 0) {
+          st[6] -= Math.min(st[6], 18 * dt * st[6] + 1e-6);
+          if (b.bov === 'none' && PR > 1.01) m -= b.mRef * 0.25 * st[6];
         }
         P = PR > 1 && m > 0 ? m * CP * Tin * (Math.pow(PR, IK.expC) - 1) / IK.etaC : 0;
         om[nt] = wc; io[8] = m; io[11] = PR;

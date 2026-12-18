@@ -183,10 +183,16 @@ test('blowers: locked to the crank, sized by the target, lobe pulsation, torque 
   const h2u = ES.buildInduction({ ...I4, redline: 14000 }, { induction: [{ type: 'supercharger', kind: 'centrifugal', boost_kPa: 80, driveRatio: 9.2, blades: 12, splitter: true, bov: 'none' }] }).units[0];
   assert.ok(Math.abs(h2u.ratio - 9.2) < 1e-12 && Math.abs(h2u.nRef - 9.2 * 14000) < 1e-9 && h2u.blades === 12 && h2u.splitter === true && h2u.bov === 'none', 'published centrifugal ratio, blades, splitter and bov');
   const h2i = ES.createInduction({ units: [h2u] }, 1);
-  h2i.io[IO.boostReq] = 0; // lift-off into surge (PR >= prm) triggers reverse surge backflow & chirp
+  h2i.io[IO.lift] = 1; // lift-off into surge (PR >= prm) triggers reverse surge backflow & chirp
   let rev = 0;
   for (let i = 0; i < 400; i++) { const o = Bl(h2i, 10000 * RPM, K.P0, K.T0, K.P0 * h2u.PRref); if (o[IO.bMdot] < 0) rev++; }
   assert.ok(rev > 300, `valveless centrifugal lift-off relieves pressure via surge backflow (${rev}/400 samples)`);
+  // the surge follows the lift slot alone: a zero boost request (the Roots relief input) must not start it
+  const h2j = ES.createInduction({ units: [h2u] }, 1);
+  h2j.io[IO.lift] = 0; h2j.io[IO.boostReq] = 0;
+  let revNo = 0;
+  for (let i = 0; i < 400; i++) { const o = Bl(h2j, 10000 * RPM, K.P0, K.T0, K.P0 * h2u.PRref); if (o[IO.bMdot] < 0) revNo++; }
+  assert.strictEqual(revNo, 0, 'no surge backflow without a lift, whatever the boost request');
 });
 
 // Run in a child process: the test runner's own activity (and the polymorphism left by the tests above) adds GCs.
