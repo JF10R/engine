@@ -108,7 +108,9 @@ function pick(q) { reg['engine-pick'].fire('click'); reg['engine-input'].value =
   ok(vis().length === 1 && /Subaru/.test(vis()[0].children[0].textContent) && reg['engine-hint'].textContent === '1 résultat', 'layout word "boxer" filters: ' + reg['engine-hint'].textContent);
   I.value = 'zzz'; I.fire('input'); I.fire('keydown', { key: 'Enter' });
   ok(vis().length === 0 && A(I, 'aria-activedescendant') === undefined && /Aucun moteur/.test(reg['engine-hint'].textContent) && P.hidden === false, 'no match: message, Enter does nothing');
-  I.value = ''; I.fire('input'); I.fire('keydown', { key: 'ArrowDown' }); I.fire('keydown', { key: 'ArrowDown' }); I.fire('keydown', { key: 'ArrowUp' });
+  I.value = ''; I.fire('input');
+  ok(vis().map((li) => A(li, 'id')).join() === 'engine-opt-1,engine-opt-0,engine-opt-2,engine-opt-3', 'rows are listed by make, then model: ' + vis().map((li) => A(li, 'id') + ' ' + li.children[0].textContent).join(' | '));
+  I.fire('keydown', { key: 'ArrowDown' }); I.fire('keydown', { key: 'ArrowUp' }); I.fire('keydown', { key: 'ArrowUp' });   // Kia -> Subaru -> Kia -> Ford
   ok(A(I, 'aria-activedescendant') === 'engine-opt-1' && A(reg['engine-opt-0'], 'aria-selected') === 'false', 'arrows move the active row: ' + A(I, 'aria-activedescendant'));
   I.fire('keydown', { key: 'Enter' });
   ok(/Mustang/.test(reg['engine-name'].textContent) && /Mustang/.test(reg['engine-pick-name'].textContent), 'Enter chooses the active row');
