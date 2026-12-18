@@ -32,12 +32,18 @@ function esStubCore(ES) {
     if (!(idle >= 300 && idle <= 6000)) throw new Error('Idle out of range (300 to 6000 rpm).');
     if (!(redline >= idle + 1000)) throw new Error('Redline must exceed idle by at least 1000 rpm.');
     var ind = tune.induction === null || tune.induction === undefined ? (spec.induction || []) : tune.induction;
-    var boost = 0, turbos = 0, blower = null;
+    var boost = 0, turbos = 0, blower = null, turboArr = 'single';
+    // same rules as the kernel: one entry (config.js), count 2/3/4 else 1, parallel from 2 turbos (induction.js)
+    if (ind.length > 1) throw new Error('induction: one entry only is simulated (got ' + ind.length + ')');
     for (var i = 0; i < ind.length; i++) {
       var b = num(ind[i].boost_kPa, 0);
       if (b < 0 || b > 400) throw new Error('Boost pressure out of range (0 to 400 kPa).');
       if (b > boost) boost = b;
-      if (ind[i].type === 'turbo') { var tc = ind[i].count | 0; turbos += (tc >= 1 && tc <= 4 ? tc : 1); }
+      if (ind[i].type === 'turbo') {
+        var tc = ind[i].count;
+        turbos = tc === 2 || tc === 3 || tc === 4 ? tc : 1;
+        turboArr = ind[i].arrangement === 'parallel' || ind[i].arrangement === 'sequential' || turbos >= 2 ? 'parallel' : 'single';
+      }
       else blower = ind[i].kind || 'roots';
     }
     var ex = tune.exhaust || {};
@@ -75,7 +81,7 @@ function esStubCore(ES) {
       fire: L.fire.slice(), bank: L.bank.slice(),
       fuel: spec.fuel || 'gasoline',
       idle: idle, redline: redline,
-      boost_kPa: boost, turbos: turbos, blower: blower, turboSize: num(ind[0] && ind[0].size, 0.5),
+      boost_kPa: boost, turbos: turbos, turboArrangement: turboArr, blower: blower, turboSize: num(ind[0] && ind[0].size, 0.5),
       variant: variant, diameterScale: dscale,
       headers: pick(ex.headers, spec.exhaust && spec.exhaust.headers),
       overlap: num(cam.overlap, 0), duration: num(cam.duration, 0),

@@ -30,6 +30,8 @@ var EngineView = (function () {
   function tr(k, vars) { return (typeof I18N !== 'undefined' && I18N.t) ? I18N.t(k, vars) : k; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function mod720(a) { a %= 720; return a < 0 ? a + 720 : a; }
+  // Telemetry comes every ~33 ms (host.js, 30 Hz): 0.25 s is about 7 missed samples (estimate) before the anchor counts as stale.
+  var ANCHOR_STALE_S = 0.25;
   function diff720(target, current) { var d = mod720(target - current); return d > 360 ? d - 720 : d; }
 
   // Valve lift normalized 0..1 over [open, close] on the 720 deg cycle (same curve as src/core/geometry.js).
@@ -161,7 +163,10 @@ var EngineView = (function () {
       }
     } else if (cfg.stub) {
       boostTarget = cfg.boost_kPa || 0;
-      if (cfg.turbos > 0) { indKind = 'turbo'; turboCount = clamp(Math.round(cfg.turbos), 1, 4); }
+      if (cfg.turbos > 0) {
+        indKind = 'turbo'; turboCount = clamp(Math.round(cfg.turbos), 1, 4);
+        arrangement = cfg.turboArrangement || (turboCount >= 2 ? 'parallel' : 'single');
+      }
       else if (cfg.blower) { indKind = 'sc'; scKind = cfg.blower; }
     }
 
@@ -270,16 +275,23 @@ var EngineView = (function () {
     var anchorCrank = 0;
     var anchorAge = 0;
     var phaseLocked = false;
+    var lastTelStamp = null;     // audio_t of the last sample seen
+    var snapNext = false;        // set by setConfig: land on the next new sample instead of slewing to it
 
     function setConfig(cfg, spec, layouts) {
       model = normalize(cfg, spec, layouts);
+      // keep the last-seen sample: the old engine's sample still held by the page must not become the snap target
+      snapNext = true;
     }
 
-    function step(dt, tel, reduced) {
+    // lead (s, optional): how long until the newest telemetry sample is heard; missing or non-finite = 0.
+    function step(dt, tel, reduced, lead) {
       var t = tel || {};
       var rpm = (typeof t.rpm === 'number' && isFinite(t.rpm) && t.rpm > 0) ? t.rpm : 0;
       var live = !!(t.running || rpm > 30);
       var hasCrank = typeof t.crank_deg === 'number' && isFinite(t.crank_deg);
+      var leadS = (typeof lead === 'number' && isFinite(lead)) ? lead : 0;
+      var stamp = (typeof t.audio_t === 'number' && isFinite(t.audio_t)) ? t.audio_t : null;
       if (reduced) {
         slowFactor = 1;
         theta = 24;
@@ -300,30 +312,32 @@ var EngineView = (function () {
       var prevSlow = slowFactor;
       slowFactor = slowFactorFor(rpm, slowFactor);
 
-      // Update telemetry crank anchor whenever a new 30 Hz crank_deg sample arrives
+      // Update the crank anchor whenever a new 30 Hz sample arrives. The anchor is the angle HEARD at that
+      // frame: the sample minus the crank travel during its lead (latched here; anchorAge then counts on).
       var justAnchored = false;
       if (hasCrank) {
         var rawCrank = mod720(t.crank_deg);
-        if (!hasCrankAnchor) {
-          anchorCrank = rawCrank;
+        var isNew = rawCrank !== lastTelCrank || (stamp !== null && stamp !== lastTelStamp);
+        if (!hasCrankAnchor || isNew) {
+          anchorCrank = mod720(rawCrank - rpm * 6 * leadS);
           lastTelCrank = rawCrank;
+          lastTelStamp = stamp;
           anchorAge = 0;
+          justAnchored = !hasCrankAnchor || snapNext;
+          snapNext = false;
           hasCrankAnchor = true;
-          justAnchored = true;
-        } else if (rawCrank !== lastTelCrank) {
-          anchorCrank = rawCrank;
-          lastTelCrank = rawCrank;
-          anchorAge = 0;
         } else {
-          anchorAge = Math.min(anchorAge + dt, 0.1);
+          anchorAge += dt;
         }
       } else {
         hasCrankAnchor = false;
         lastTelCrank = null;
+        lastTelStamp = null;
       }
 
-      // Phase-lock smoothly to crank_deg at <= 1800 rpm (slowFactor === 1); switch seamlessly to slow-motion above 1800 rpm
-      if (slowFactor === 1 && hasCrank && hasCrankAnchor) {
+      // Phase-lock smoothly to crank_deg at <= 1800 rpm (slowFactor === 1); switch seamlessly to slow-motion above 1800 rpm.
+      // No new sample for ANCHOR_STALE_S: free-run on rpm (unlocked) rather than chase an anchor that no longer moves.
+      if (slowFactor === 1 && hasCrank && hasCrankAnchor && anchorAge <= ANCHOR_STALE_S) {
         if (justAnchored) {
           theta = anchorCrank;
         } else {
@@ -896,7 +910,8 @@ var EngineView = (function () {
       drawExhaustSystem(g, x + 4, exY, w - 8, exH, t, live, c, reduced);
     }
 
-    function drawImpeller(g, cx, cy, r, ang, blades, strokeCol, fillCol) {
+    // thin: the small wheels of the 3- and 4-turbo grid; 1 and 2 turbos keep main's strokes and hub.
+    function drawImpeller(g, cx, cy, r, ang, blades, strokeCol, fillCol, thin) {
       g.save();
       g.translate(cx, cy);
       // Volute housing
@@ -905,12 +920,12 @@ var EngineView = (function () {
       g.fillStyle = fillCol;
       g.fill();
       g.strokeStyle = strokeCol;
-      g.lineWidth = r < 7 ? 1.0 : 1.5;
+      g.lineWidth = thin && r < 7 ? 1.0 : 1.5;
       g.stroke();
       // Blades
       g.rotate(ang);
       g.strokeStyle = strokeCol;
-      g.lineWidth = r < 7 ? 0.9 : 1.2;
+      g.lineWidth = thin && r < 7 ? 0.9 : 1.2;
       for (var i = 0; i < blades; i++) {
         var a = (i / blades) * TWO_PI;
         g.beginPath();
@@ -920,7 +935,7 @@ var EngineView = (function () {
       }
       // Hub
       g.beginPath();
-      g.arc(0, 0, Math.max(1.3, r * 0.22), 0, TWO_PI);
+      g.arc(0, 0, Math.max(thin ? 1.3 : 1.8, r * 0.22), 0, TWO_PI);
       g.fillStyle = strokeCol;
       g.fill();
       g.restore();
@@ -970,39 +985,54 @@ var EngineView = (function () {
           g.fillText(Math.round(maxTrpm / 1000) + 'k', x + w, y);
         }
 
-        // Reserve right strip for intercooler; lay out 1, 2, 3 (1 row) or 4 (2x2 twin-bank grid) turbos cleanly
-        var icW = Math.min(24, w * 0.16);
-        var availW = Math.max(40, w - icW - 6);
-        var topY = y + 11;
-        var availH = Math.max(22, h - 12);
-        var rows = cnt === 4 ? 2 : 1;
-        var cols = cnt === 4 ? 2 : cnt;
-        var r = clamp(Math.min((availH / rows) * 0.43, (availW / cols) / 3.8), 4.8, cnt >= 3 ? 11 : 15);
+        // 1 or 2 turbos: main's layout (457109a). 3 in one row, 4 as a 2x2 grid, beside the intercooler strip.
+        var grid = cnt >= 3;
+        var icW = Math.min(24, w * 0.16), icH, icX = x + w - icW - 1, icY;
+        var r, rows = 1, cols = cnt, availW = 0, availH = 0, topY = 0;
+        if (grid) {
+          availW = Math.max(40, w - icW - 6);
+          topY = y + 11;
+          availH = Math.max(22, h - 12);
+          rows = cnt === 4 ? 2 : 1;
+          cols = cnt === 4 ? 2 : cnt;
+          r = clamp(Math.min((availH / rows) * 0.43, (availW / cols) / 3.8), 4.8, 11);
+        } else {
+          r = clamp(Math.min((h - 14) * 0.42, (w - 42) / (cnt === 2 ? 4.8 : 2.8)), 7, 15);
+        }
         var eCol = egtColor(t.egt_K || 300, live, c);
         var hotCol = live ? eCol : c.exhaust;
 
         for (var i = 0; i < cnt; i++) {
-          var colIdx = i % cols;
-          var rowIdx = Math.floor(i / cols);
-          var cx = x + availW * ((colIdx + 0.5) / cols);
-          var cy = topY + availH * ((rowIdx + 0.5) / rows);
+          var cx, cy;
+          if (grid) {
+            cx = x + availW * ((i % cols + 0.5) / cols);
+            cy = topY + availH * ((Math.floor(i / cols) + 0.5) / rows);
+          } else {
+            cx = cnt === 2 ? (x + w * (i === 0 ? 0.24 : 0.62)) : (x + w * 0.34);
+            cy = midY;
+          }
           var shaftLen = r * 1.15;
           // Shaft linking hot turbine (left) and cold compressor (right)
           g.strokeStyle = c.steel;
-          g.lineWidth = r < 7 ? 1.4 : 2;
+          g.lineWidth = grid && r < 7 ? 1.4 : 2;
           g.beginPath();
           g.moveTo(cx - shaftLen * 0.5, cy);
           g.lineTo(cx + shaftLen * 0.5, cy);
           g.stroke();
           // Hot turbine wheel (exhaust amber)
-          drawImpeller(g, cx - shaftLen * 0.65, cy, r * 0.88, -turboAng[i], 6, hotCol, 'rgba(255,143,38,0.10)');
+          drawImpeller(g, cx - shaftLen * 0.65, cy, r * 0.88, -turboAng[i], 6, hotCol, 'rgba(255,143,38,0.10)', grid);
           // Cold compressor wheel (intake blue)
-          drawImpeller(g, cx + shaftLen * 0.65, cy, r, turboAng[i], 7, c.intake, boost > 10 ? 'rgba(94,176,240,0.22)' : 'rgba(94,176,240,0.09)');
+          drawImpeller(g, cx + shaftLen * 0.65, cy, r, turboAng[i], 7, c.intake, boost > 10 ? 'rgba(94,176,240,0.22)' : 'rgba(94,176,240,0.09)', grid);
         }
 
         // Intercooler / charge box on right
-        var icH = Math.max(14, Math.min(availH * 0.85, r * (rows > 1 ? 2.8 : 1.6)));
-        var icX = x + w - icW - 1, icY = topY + (availH - icH) * 0.5;
+        if (grid) {
+          icH = Math.max(14, Math.min(availH * 0.85, r * (rows > 1 ? 2.8 : 1.6)));
+          icY = topY + (availH - icH) * 0.5;
+        } else {
+          icH = Math.max(14, r * 1.6);
+          icY = midY - icH * 0.5;
+        }
         g.fillStyle = boost > 15 ? 'rgba(94,176,240,0.22)' : 'rgba(94,176,240,0.08)';
         g.fillRect(icX, icY, icW, icH);
         g.strokeStyle = c.intake;
