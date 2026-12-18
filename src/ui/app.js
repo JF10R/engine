@@ -834,7 +834,7 @@
     }
     // animated engine view (page-side only; static on prefers-reduced-motion; paused when document.hidden)
     if (engineView) {
-      engineView.step(dt, t, REDUCED);
+      engineView.step(dt, t, REDUCED, host.audioLead(t.audio_t));   // lead read this frame: the view draws the angle heard now
       var vm = engineView.meta(t, REDUCED);
       var vmEl = $('view-meta');
       if (vmEl) {
