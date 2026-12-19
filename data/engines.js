@@ -765,7 +765,7 @@ var ENGINE_CATALOG = [
   valvesPerCyl: 4, vvt: false, fuel: 'gasoline', injection: 'port',
   idle: 1100, redline: 8250, position: 'mid',
   induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 130 }],
-  exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
+  exhaust: { layout: 'dual', headers: 'equal', crossover: 'x' },   // modelling choice: two joined lines. One line (95 mm cap) sent 820-955 kW through one tip, and jet noise led the stock sound
   firingOrder: '1-8-4-3-6-5-7-2',
   rated: { power_kW: 865, power_rpm: 7800, torque_Nm: 1280, torque_rpm: 4100 },
   sources: ['https://www.koenigsegg.com/technical-specifications-agera-rs', 'https://en.wikipedia.org/wiki/Koenigsegg_Agera', 'https://www.koenigsegg.com/engines'],
@@ -789,7 +789,7 @@ var ENGINE_CATALOG = [
   valvesPerCyl: 4, vvt: false, fuel: 'gasoline', injection: 'port',
   idle: 1100, redline: 8500, position: 'mid',
   induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 170 }],
-  exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
+  exhaust: { layout: 'dual', headers: 'equal', crossover: 'x' },   // modelling choice: two joined lines. One line (95 mm cap) sent 820-955 kW through one tip, and jet noise led the stock sound
   firingOrder: '1-4-3-8-7-6-5-2',
   rated: { power_kW: 955, power_rpm: 7800, torque_Nm: 1200, torque_rpm: 5100 },
   sources: ['https://www.koenigsegg.com/technical-specifications-jesko-attack', 'https://www.koenigsegg.com/model/jesko-attack', 'https://en.wikipedia.org/wiki/Koenigsegg_Jesko'],
@@ -825,7 +825,7 @@ var ENGINE_CATALOG = [
   valvesPerCyl: 4, vvt: false, fuel: 'gasoline', injection: 'port',
   idle: 1100, redline: 8250, position: 'mid',   // maker's page: '1100 hp at 7800 rpm – redline at 8250 rpm'
   induction: [{ type: 'turbo', count: 2, arrangement: 'parallel', boost_kPa: 160 }],   // maker's page: '1.6 bar boost pressure'
-  exhaust: { layout: 'single', headers: 'equal', crossover: 'none' },
+  exhaust: { layout: 'dual', headers: 'equal', crossover: 'x' },   // modelling choice: two joined lines. One line (95 mm cap) sent 820-955 kW through one tip, and jet noise led the stock sound
   firingOrder: '1-8-4-3-6-5-7-2',
   rated: { power_kW: 820, power_rpm: 7800, torque_Nm: 1280, torque_rpm: 4100 },
   sources: ['https://www.koenigsegg.com/technical-specifications-regera', 'https://en.wikipedia.org/wiki/Koenigsegg_Regera'],
