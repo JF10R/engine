@@ -170,8 +170,8 @@ test('9n. the stock torque ceiling holds through a full-throttle pull in the gea
 });
 
 // User report (2026-12-18): the boost stuttered at full throttle. Half the spread of the manifold pressure over 2 s at a held speed:
-// 0.7 kPa at most on the 32 boosted cars; with tqKp at 4.5 these five read 6.2 to 11.1. Bound 2 kPa.
-const HUNT = [['bugatti-chiron-w16', 6700], ['mecachrome-v634t-f2', 7450], ['mclaren-720s-m840t', 3850], ['koenigsegg-jesko', 7250], ['bmw-b58-m340i', 5000]].filter(h => B.CATALOG.some(e => e.id === h[0]));
+// 0.7 kPa at most on the 32 boosted cars; with tqKp at 4.5 these read 2.5 to 11.1 (the Chiron: 2.5, 5.5 and 11.1). Bound 2 kPa.
+const HUNT = [['bugatti-chiron-w16', 5850], ['bugatti-chiron-w16', 6500], ['bugatti-chiron-w16', 6700], ['mecachrome-v634t-f2', 7450], ['mclaren-720s-m840t', 3850], ['koenigsegg-jesko', 7250], ['bmw-b58-m340i', 5000]].filter(h => B.CATALOG.some(e => e.id === h[0]));
 test('9o. the torque ceiling does not make the boost hunt at a held speed', !ready ? opt : HUNT.length ? opt : { skip: 'none of the cars is in the catalogue' }, t => {
   const bad = [];
   for (const [id, rpm] of HUNT) {
