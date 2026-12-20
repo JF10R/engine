@@ -33,7 +33,7 @@ var ENGINE_BREATH = {
   'kawasaki-ninja-zx-10r-2021': 1.6,
   'kia-stinger-33t': 0.92,
   'koenigsegg-agera-rs': 1.26,
-  'koenigsegg-jesko': 1.6,
+  'koenigsegg-jesko': 1.51,
   'koenigsegg-regera': 1.26,
   'lamborghini-aventador-l539': 1.6,
   'lamborghini-huracan-lp610': 1.6,
