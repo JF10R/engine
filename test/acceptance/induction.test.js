@@ -238,7 +238,7 @@ test('9m. the whistle keeps its place: silent at idle, discreet at full load, a 
   assert.ok(bad.length === 0, `${bad.length} check(s) failed:\n  - ${bad.join('\n  - ')}`);
 });
 
-test('9n. the Kawasaki H2 spins at its 9.2:1 ratio with 6/12-blade spectral peaks and valveless lift-off chirp', H2 ? opt : { skip: 'no H2 in the catalogue' }, t => {
+test('9p. the Kawasaki H2 spins at its 9.2:1 ratio with 6/12-blade spectral peaks and valveless lift-off chirp', H2 ? opt : { skip: 'no H2 in the catalogue' }, t => {
   const mic = { controls: { mic: 'front' } };
   const on8 = wot(H2, {}, 8000, mic), off8 = wot(H2, NA, 8000, mic);
   const on11 = wot(H2, {}, 11000, mic), off11 = wot(H2, NA, 11000, mic);

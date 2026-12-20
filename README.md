@@ -47,17 +47,21 @@ node --test "test/tools/*.test.js"                # recording comparison tool an
 node --test test/lib/bundle.test.js               # library bundle: API, parity with the kernel, host
 ```
 
-State at publication:
+State on 2026-12-20:
 
 | Suite | Result |
 |---|---|
-| `test/core` | 61 of 61 |
-| `gates` | 29 pass, 5 fail, 2 to do |
-| `induction` | 13 of 13 |
-| `drive` | 20 of 22 |
+| `test/core` | 85 pass, 3 to do |
+| `gates` | 33 pass, 2 fail (`3d`, `3e`), 1 to do |
+| `induction` | 16 of 16 |
+| `drive` | 22 pass, 1 fail (`8p`) |
+| `idle` | 2 of 2 |
 | `instruments` | 8 of 8 |
 | `data` | 5 of 5 |
-| `catalogue` | red, 8 known lines |
+| `catalogue` | red, 2 known lines |
+| `dom-selftest` | passes |
+| `test/tools` | 7 of 7 |
+| `test/lib` | 7 of 7 |
 
 The red tests are kept red on purpose: each one encodes a known defect and is referenced from its issue. Please do not loosen a bound to make one pass.
 

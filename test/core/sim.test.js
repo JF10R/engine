@@ -160,3 +160,35 @@ test('VVT IVC latch: rising MAP across the VVT band never skips combustion', () 
   }
   assert.ok(worst < 6, `single-cycle misfire spike during VVT MAP ramp: +${worst.toFixed(1)} dB`);
 });
+
+test('VVT IVC latch: one combustion decision per cylinder per cycle while the manifold sweeps the VVT band', () => {
+  // decide() runs where the latch goes 0 -> 1 (src/core/sim.js), so the latch's rising edges count the decisions.
+  // Basis (seed 1): 697 whole cycles, each with one edge; with the edge test of before #29, one cycle has none.
+  const cfg = ES.buildConfig(F.I4, {}, LAYOUTS);
+  const blk = 32, bl = new Float32Array(blk), br = new Float32Array(blk);
+  const sim = ES.createSim(cfg, { sampleRate: 48000, seed: 1, rpm: 3500 });
+  sim.setControls({ dynamics: 0, mic: 'rear', loadMode: 'hold', holdRpm: 3500, pedal: 0.12 });
+  for (let k = 0; k < 480; k++) sim.process(bl, br);
+  const S = sim._state(), n = S.cIvc.length;
+  const ph = Array.from(S.cPhi).slice(0, n), lat = Array.from(S.cIvc), edges = new Array(n).fill(0), open = new Array(n).fill(false);
+  let cycles = 0, mapLo = Infinity, mapHi = -Infinity, crossings = 0, was = S.mapF, up = false;
+  const bad = [];
+  for (let k = 0; k < 9000; k++) {   // 6 s; the pedal toggles every 120 ms
+    if (k % 180 === 0) { up = !up; sim.setControls({ pedal: up ? 0.6 : 0.12 }); }
+    sim.process(bl, br);
+    mapLo = Math.min(mapLo, S.mapF); mapHi = Math.max(mapHi, S.mapF);
+    if ((was < 65) !== (S.mapF < 65)) crossings++;
+    was = S.mapF;
+    for (let i = 0; i < n; i++) {
+      if (S.cPhi[i] < ph[i]) {   // cycle wrap: judge the cycle that just ended
+        if (open[i]) { cycles++; if (edges[i] !== 1) bad.push(`cylinder ${i + 1}: ${edges[i]} decision(s) in the cycle ending at ${(k * blk / 48000).toFixed(3)} s`); }
+        open[i] = true; edges[i] = 0;
+      }
+      if (S.cIvc[i] && !lat[i]) edges[i]++;
+      ph[i] = S.cPhi[i]; lat[i] = S.cIvc[i];
+    }
+  }
+  assert.ok(mapLo < 45 && mapHi > 85 && crossings >= 40, `the manifold must sweep the VVT band: ${mapLo.toFixed(1)} to ${mapHi.toFixed(1)} kPa, ${crossings} crossings of 65 kPa`);
+  assert.ok(cycles > 600, `${cycles} whole cycles judged`);
+  assert.deepStrictEqual(bad, []);
+});

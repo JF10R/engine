@@ -11,7 +11,8 @@
 <p><select id="engine"></select> <button id="start">Start</button></p>
 <p><label>Pedal <input id="pedal" type="range" min="0" max="1" step="0.01" value="0"></label></p>
 <p>rpm: <output id="rpm">0</output> <span id="status"></span></p>
-<script src="../dist/engine-sound.js" onerror="document.getElementById('status').textContent = 'dist/engine-sound.js is missing. Build it first: node tools/build-lib.js'"></script>
+<p id="need" hidden>This page needs <code>dist/engine-sound.js</code>, which is built, not kept in the repository. Build it with <code>node tools/build-lib.js</code>, or save <code>engine-sound.js</code> from the <a href="https://github.com/JF10R/engine/releases">releases</a> as <code>dist/engine-sound.js</code>, then reload.</p>
+<script src="../dist/engine-sound.js" onerror="document.getElementById('need').hidden = false; document.getElementById('start').disabled = true"></script>
 <script>
 if (typeof EngineSound !== 'undefined') (function () {
   var sel = document.getElementById('engine'), host = null;
