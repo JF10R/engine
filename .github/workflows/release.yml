@@ -1,0 +1,27 @@
+# A pushed tag vX.Y.Z builds dist/engine-sound.js and attaches it to a GitHub release of that name.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches package.json
+        run: |
+          node --version
+          test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Test the bundle
+        run: node --test test/lib/bundle.test.js
+      - name: Build
+        run: node tools/build-lib.js
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in v0.*|*-*) flags="--prerelease" ;; esac   # 0.x and -rc tags: pre-release
+          gh release create "$GITHUB_REF_NAME" dist/engine-sound.js --verify-tag --generate-notes --title "engine-sound $GITHUB_REF_NAME" $flags

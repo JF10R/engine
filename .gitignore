@@ -1,3 +1,6 @@
 # local tool caches
 .impeccable/
 node_modules/
+
+# built library (attached to releases)
+dist/

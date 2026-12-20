@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>engine-sound library example</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="font-family: sans-serif; max-width: 30em; margin: 2em auto">
+<h1>engine-sound</h1>
+<p><em>Physical model still being tuned, not validated.</em></p>
+<p><select id="engine"></select> <button id="start">Start</button></p>
+<p><label>Pedal <input id="pedal" type="range" min="0" max="1" step="0.01" value="0"></label></p>
+<p>rpm: <output id="rpm">0</output> <span id="status"></span></p>
+<script src="../dist/engine-sound.js" onerror="document.getElementById('status').textContent = 'dist/engine-sound.js is missing. Build it first: node tools/build-lib.js'"></script>
+<script>
+if (typeof EngineSound !== 'undefined') (function () {
+  var sel = document.getElementById('engine'), host = null;
+  EngineSound.engines.forEach(function (e) {
+    var o = document.createElement('option'); o.value = e.id; o.textContent = e.labelEn || e.label; sel.appendChild(o);
+  });
+  function load() { host.setConfig(EngineSound.config(sel.value)); }
+  document.getElementById('start').onclick = function () {
+    if (host) host.close();
+    host = EngineSound.createHost({
+      onTelemetry: function (t) { document.getElementById('rpm').textContent = Math.round(t.rpm); },
+      onError: function (m) { document.getElementById('status').textContent = m; }
+    });
+    load();
+    host.setControls({ engineOn: true, loadMode: 'neutral', pedal: +document.getElementById('pedal').value });
+    host.start();   // inside the click handler: audio needs a user gesture
+  };
+  sel.onchange = function () { if (host) load(); };
+  document.getElementById('pedal').oninput = function () { if (host) host.setControls({ pedal: +this.value }); };
+})();
+</script>
+</body>
+</html>
