@@ -103,7 +103,7 @@ Inside the kernel, one audio sample goes through these steps:
 
 ## Use it as a library
 
-The simulator also ships as one file, `engine-sound.js`, with no dependency. Get it from the GitHub releases, or build it with `node tools/build-lib.js` (writes `dist/engine-sound.js`). After a build, `examples/library.html` is a minimal page that uses it.
+The simulator also ships as one file, `engine-sound.js`, with no dependency. Get it from the GitHub releases (pushing a `vX.Y.Z` tag builds and attaches it: `.github/workflows/release.yml`), or build it with `node tools/build-lib.js` (writes `dist/engine-sound.js`). After a build, `examples/library.html` is a minimal page that uses it.
 
 ```html
 <script src="engine-sound.js"></script>
@@ -128,7 +128,7 @@ With Node, `const EngineSound = require('./engine-sound.js')` gives the same obj
 
 Controls and telemetry fields are in [docs/CONTRAT.md](docs/CONTRAT.md).
 
-Limits: the model is not validated against real engines. Audio starts only after a user gesture. Copy the file into your static folder and load it with a script tag, not through a bundler or a minifier: the audio worklet is rebuilt from the source text of the kernel functions (`host.getPath()` tells which audio path is live). There is no ESM `import` build. Some host error messages are still in French.
+Limits: the model is not validated against real engines. Audio starts only after a user gesture. Copy the file into your static folder and load it with a script tag, not through a bundler or a minifier: the audio worklet is rebuilt from the source text of the kernel functions (`host.getPath()` tells which audio path is live). There is no ESM `import` build.
 
 ## Known limitations
 
